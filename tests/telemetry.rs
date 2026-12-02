@@ -453,7 +453,7 @@ fn body_entries_are_kept_and_written_back() {
 }
 
 #[test]
-fn body_keeps_floats_and_passes_over_tags() {
+fn body_keeps_floats_and_tags_for_typed_decoders() {
     let mut value = record_value(&record(full_header()));
     *field_mut(&mut value, "body") = map(vec![
         (text("ratio"), Value::Float(0.5)),
@@ -464,8 +464,8 @@ fn body_keeps_floats_and_passes_over_tags() {
         ),
     ]);
     let decoded = Record::from_bytes(&encode(&value)).unwrap();
-    // A tag other than a bignum is passed over: its value stays, the tag
-    // does not.
+    // An ordinary typed read passes over tags, while a decoder using the
+    // tag protocol can still inspect them after RecordBody has read them.
     assert_eq!(
         decoded.body.decode::<Value>().unwrap(),
         map(vec![
@@ -474,6 +474,20 @@ fn body_keeps_floats_and_passes_over_tags() {
             (text("tagged"), text("https://example.test/")),
         ])
     );
+    #[derive(Deserialize)]
+    struct TaggedBody {
+        tagged: ciborium::tag::Captured<String>,
+    }
+    let tagged = decoded.body.decode::<TaggedBody>().unwrap().tagged;
+    assert_eq!(tagged.0, Some(32));
+    assert_eq!(tagged.1, "https://example.test/");
+    assert_eq!(decoded.to_bytes().unwrap(), encode(&value));
+
+    let mut untagged = value.clone();
+    *field_mut(field_mut(&mut untagged, "body"), "tagged") = text("https://example.test/");
+    let untagged = Record::from_bytes(&encode(&untagged)).unwrap();
+    assert_ne!(decoded.body, untagged.body);
+    assert_ne!(decoded, untagged);
 }
 
 #[test]
@@ -654,6 +668,30 @@ fn body_keeps_integers_of_every_width() {
     }
     assert_eq!(decoded.body.decode::<Big>().unwrap(), Big { x: 1 << 127 });
     assert_eq!(decoded.to_bytes().unwrap(), record_with_raw_body(&body));
+}
+
+#[test]
+fn body_preserves_bignums_beyond_128_bits_for_typed_decoders() {
+    for tag in [0xc2, 0xc3] {
+        // A 17-byte magnitude with a nonzero leading byte exceeds 128 bits.
+        let mut body = vec![0xa1, 0x61, b'x', tag, 0x51, 1];
+        body.extend_from_slice(&[0; 16]);
+        let bytes = record_with_raw_body(&body);
+        let decoded = Record::from_bytes(&bytes).unwrap();
+        assert_eq!(decoded.to_bytes().unwrap(), bytes);
+        assert!(
+            decoded
+                .body
+                .decode::<std::collections::BTreeMap<String, u128>>()
+                .is_err()
+        );
+        assert!(
+            decoded
+                .body
+                .decode::<std::collections::BTreeMap<String, i128>>()
+                .is_err()
+        );
+    }
 }
 
 #[test]
@@ -1179,7 +1217,7 @@ fn kind_registry_lists_the_e1_kinds() {
     use OsFamily::{Linux, Windows};
 
     let both = [Windows, Linux];
-    let table: [(u16, u16, &[OsFamily]); 22] = [
+    let table: [(u16, u16, &[OsFamily]); 36] = [
         (kind::SYSMON_PROCESS_CREATE, 1, &both),
         (kind::SYSMON_FILE_CREATE_TIME, 2, &[Windows]),
         (kind::SYSMON_NETWORK_CONNECT, 3, &both),
@@ -1202,6 +1240,20 @@ fn kind_registry_lists_the_e1_kinds() {
         (kind::WINDOWS_EVENT_LOG, 1000, &[Windows]),
         (kind::JOURNALD, 1100, &[Linux]),
         (kind::AUDITD, 1101, &[Linux]),
+        (kind::HOST_OS, 1300, &both),
+        (kind::HOST_HARDWARE, 1301, &both),
+        (kind::HOST_INTERFACE, 1302, &both),
+        (kind::HOST_LISTENING_PORT, 1303, &both),
+        (kind::HOST_SERVICE, 1304, &both),
+        (kind::HOST_SOFTWARE, 1305, &both),
+        (kind::HOST_USER, 1306, &both),
+        (kind::HOST_GROUP, 1307, &both),
+        (kind::HOST_STARTUP_ITEM, 1308, &both),
+        (kind::HOST_KERNEL_MODULE, 1309, &both),
+        (kind::HOST_ROOT_CERTIFICATE, 1310, &both),
+        (kind::HOST_SECURITY_FEATURE, 1311, &both),
+        (kind::HOST_FIREWALL, 1312, &both),
+        (kind::HOST_PATCH, 1313, &both),
     ];
     for (constant, number, os) in table {
         assert_eq!(constant, number);
@@ -1212,7 +1264,7 @@ fn kind_registry_lists_the_e1_kinds() {
         assert_eq!(info.schema(), 1, "{number}");
     }
     let defined: BTreeSet<u16> = table.iter().map(|(number, _, _)| *number).collect();
-    assert_eq!(defined.len(), 22);
+    assert_eq!(defined.len(), 36);
     for number in 0..=u16::MAX {
         assert_eq!(
             kind::info(number).is_some(),
@@ -1248,4 +1300,31 @@ fn accepted_kinds() {
     assert!(kind::accepts(&split, 5, 1));
     assert!(kind::accepts(&split, 5, 5));
     assert!(!kind::accepts(&split, 5, 2));
+}
+
+#[test]
+fn host_state_process_keys_are_refused_only_when_sending() {
+    for kind in [1300, 1313, 1399] {
+        let mut record = Record {
+            header: full_header(),
+            kind,
+            schema: 1,
+            body: RecordBody::encode(&std::collections::BTreeMap::<String, bool>::new()).unwrap(),
+        };
+        assert_eq!(
+            record.validate(),
+            Err(RecordEncodeError::ProcessKeyOnHostStateKind)
+        );
+        assert!(record.to_bytes().is_err());
+        let mut wire = record_value(&Record {
+            kind: 1,
+            ..record.clone()
+        });
+        *field_mut(&mut wire, "kind") = int(i64::from(kind));
+        let bytes = encode(&wire);
+        assert_eq!(Record::from_bytes(&bytes).unwrap(), record);
+        record.header.process_key = None;
+        assert!(record.validate().is_ok());
+        assert!(record.to_bytes().is_ok());
+    }
 }

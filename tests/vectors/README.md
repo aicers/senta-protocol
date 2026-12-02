@@ -4,9 +4,9 @@ The files here are language-neutral test vectors for the trust contracts
 of this crate: JWS verification, the install configuration trust chain,
 the key set, document version and command state machines, enrollment
 results and the hardware identifier hash; and for the CBOR encoding of
-two control messages and of the active list's updates. A signer, a
-verifier, an encoder or a decoder written in another language reads them
-to check that it follows the same rules as the crate: it builds the same
+two control messages, the active list's updates and host-state snapshots.
+A signer, a verifier, an encoder or a decoder written in another language
+reads them to check that it follows the same rules as the crate: it builds the same
 bytes from the same inputs, and reaches the same result for each case.
 
 Everything a reader needs is in the JSON files and this README; nothing
@@ -46,6 +46,7 @@ Each file holds one category, named by the file name without `.json`:
 | `hardware_hash.json` | hardware identifier hash |
 | `control_cbor.json` | CBOR of `EnrollRequest` and `StatusReport` |
 | `active_list.json` | CBOR of the active list's updates |
+| `host_state.json` | host-state snapshot bodies and content hashes |
 
 There are no subdirectories, and no file here other than the JSON
 vector files and this README.
@@ -56,7 +57,7 @@ The files are the output of a generator, in
 `tests/test_vectors/` of this repository. To write them again:
 
 ```sh
-cargo test --no-default-features --features auth,control,test-util \
+cargo test --no-default-features --features auth,control,telemetry,test-util \
   --test test_vectors -- --ignored regenerate_vectors
 ```
 
@@ -77,8 +78,8 @@ UUID and time is fixed, so generating again gives the same bytes.
 
 - Field names are snake_case.
 - Bytes are unpadded base64url (RFC 4648 section 5, no `=`), except in
-  `control_cbor.json` and `active_list.json`, which write bytes in
-  standard base64 (see their section).
+  `control_cbor.json`, `active_list.json` and `host_state.json`, which write
+  bytes in standard base64 (see their section).
 - Times are RFC 3339 UTC strings, such as `2026-01-02T00:00:00Z`.
 - UUIDs are lowercase hyphenated strings.
 - Versions, sequence numbers (`seq`) and recovery epochs are JSON
@@ -94,7 +95,8 @@ Every file is one JSON object with these members, in this order:
 - `format_version`: the format version, an integer (see Versions).
 - `category`: the file's category, as in the table above.
 - `keys`: the keys the file's documents use; an empty list in
-  `hardware_hash.json`, `control_cbor.json` and `active_list.json`,
+  `hardware_hash.json`, `control_cbor.json`, `active_list.json` and
+  `host_state.json`,
   which use none.
 - `cases`: the cases. Each has a `name`, unique within the file, and a
   `description` for people to read.
@@ -250,7 +252,9 @@ same bytes. The order is:
   `collection_mode`, `sysmon_configs`, `existing_sysmon`,
   `windows_sysmon_package` (left out when there is none),
   `field_exclusions`, `audit_settings`, `event_log_channels`,
-  `status_ui`.
+  `status_ui`, `host_state` (left out when there is none).
+- `host_state`: `tables`, keyed by decimal kind strings; each table writes
+  `enabled`, `interval_secs`.
 - an entry of `sysmon_configs`: `os`, `sha256`, `sources`.
 - `windows_sysmon_package`: `version`, `sha256`, `size`, `sources`.
 - `senta-update`: `recovery_epoch`, `version`, `group_id` or
@@ -265,6 +269,7 @@ change of the `valid` content signed by the same key. Every case named
 
 `senta-policy`:
 
+- `valid_host_state`: adds `host_state` with an enabled and a disabled table.
 - `valid_without_windows_sysmon_package`: leaves out
   `windows_sysmon_package`.
 - `valid_empty_sysmon_configs`: `sysmon_configs` is `[]`.
@@ -567,3 +572,37 @@ the same (`typ`, target) or the same endpoint, the previous value + 1.
 Documents that break the rule on purpose, and documents sent again,
 carry the values their case sets, such as the largest integer
 9007199254740991 for a forged `seq`.
+
+## Host-state bodies
+
+`host_state.json` contains Windows and Linux full snapshots for each kind
+1300–1313, a two-part partial snapshot, a single-part partial snapshot,
+an unchanged result, a failed result and invalid row values. Each case has
+`kind`, `os`, a readable `value`, standard-base64 `cbor` bytes and `decodes`.
+Full and unchanged cases also carry `content_hash`. `excluded_fields` lists
+one array of hash-excluded field names per row, in the body's row order.
+The two multipart cases share a snapshot number, hash, partial flag and error;
+compute their hash over all rows from both parts together. `unchanged` refers
+to the `1300:windows` full snapshot.
+
+Hashing omits `os.last_boot`, `listening_port.pid`, `service.state`,
+`service.pid`, `user.last_logon`, `group.member_names`, `firewall.handle`
+and `security_feature.detail` only on rows whose `feature` is
+`defender_signature_age`. The other security-feature row retains its detail.
+No exclusion is implicit in the library: the vector generator passes this
+rule to its public content-hash function.
+
+For each row, omit those keys, encode the copy using RFC 8949 section 4.2.1
+core deterministic CBOR (shortest integer and length encodings, definite
+lengths, map keys in lexicographic order of their encoded bytes), sort the
+encoded row copies lexicographically, concatenate them without a surrounding
+array or separators and take SHA-256. Write the digest as 64 lowercase hex
+characters. The envelope keeps the original rows in that order, including
+the keys omitted from hashing. List elements keep their input order.
+
+The invalid `bytes` case represents its byte-string cell as standard base64
+in the readable view; the other invalid cells use ordinary JSON arrays or
+null. These bodies must fail decoding. All other cases must decode and
+encode back to their given bytes. The `senta-policy:valid_host_state` JWS
+case shows optional `host_state` immediately after `status_ui`, decimal kind
+keys and each table's `enabled`, `interval_secs` member order.

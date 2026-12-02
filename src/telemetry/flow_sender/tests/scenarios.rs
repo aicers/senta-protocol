@@ -2276,3 +2276,88 @@ fn a_store_holding_something_else_is_refused() {
     let error = SenderStream::open(store, SenderConfig::new(10, 10), Duration::ZERO).unwrap_err();
     assert!(matches!(error, SenderError::Corrupt { .. }));
 }
+
+#[test]
+fn dropped_records_count_records_across_merges_moves_and_recovery() {
+    let len = len_of(record(1, 1));
+    let mut h = H::new(SenderConfig::new(100, len).with_retention(SignedDuration::from_secs(10)));
+    h.entries(&[E1]);
+    h.stream.register(EP).unwrap();
+    h.establish(E1, K1);
+    h.close();
+    h.collect_n(1, 1..=4);
+    assert_eq!(h.stream.dropped_records(), 3);
+    assert_eq!(h.stream.status().dropped_ranges, 1);
+    h.advance(10);
+    h.stream.tick(h.wall, h.now).unwrap();
+    assert_eq!(h.stream.dropped_records(), 4);
+    assert_eq!(h.restart().stream.dropped_records(), 4);
+    let recovered = SenderStream::recover(
+        h.stream.store().clone(),
+        h.stream.core.config,
+        vec![],
+        h.now,
+    )
+    .unwrap();
+    assert_eq!(recovered.dropped_records(), 4);
+    // A reset carries existing losses without incrementing the counter.
+    let old = h.flow().stream;
+    h.connect();
+    h.hello(E1, K1);
+    h.resume(old, 100, None);
+    assert_eq!(h.stream.dropped_records(), 4);
+    let stream = h.flow().stream;
+    let first = h.flow().assigned + 1;
+    for seq in first..first + 2 {
+        h.collect(record_of_len(1, seq, MAX_RECORD_LEN + 1, stream, seq));
+    }
+    assert_eq!(h.stream.dropped_records(), 6);
+    assert_eq!(h.restart().stream.dropped_records(), 6);
+    h.collect_n(2, 10..=12);
+    h.advance(10);
+    h.stream.tick(h.wall, h.now).unwrap();
+    assert!(h.stream.status().unsupported > 0);
+    assert_eq!(h.stream.dropped_records(), 6);
+}
+
+#[test]
+fn sender_opens_legacy_metadata_without_a_dropped_record_count() {
+    let mut h = registered();
+    h.establish(E1, K1);
+    h.collect(record_of_len(1, 1, MAX_RECORD_LEN + 1, h.flow().stream, 1));
+    assert_eq!(h.stream.dropped_records(), 1);
+    let mut store = MemorySenderStore::new();
+    let puts = h
+        .stream
+        .store()
+        .load()
+        .unwrap()
+        .into_iter()
+        .map(|(key, entry)| {
+            let mut value = ciborium::Value::serialized(&entry).unwrap();
+            if let ciborium::Value::Map(outer) = &mut value {
+                for (name, value) in outer {
+                    if name.as_text() == Some("Meta") {
+                        let ciborium::Value::Map(fields) = value else {
+                            panic!()
+                        };
+                        let before = fields.len();
+                        fields.retain(|(key, _)| key.as_text() != Some("dropped_records"));
+                        assert_eq!(before, fields.len() + 1);
+                    }
+                }
+            }
+            let bytes = cbor::to_vec(&value).unwrap();
+            (key, cbor::from_slice(&bytes).unwrap())
+        })
+        .collect();
+    store
+        .commit(&SenderStateChange {
+            puts,
+            removes: vec![],
+        })
+        .unwrap();
+    let opened = SenderStream::open(store, h.stream.core.config, h.now).unwrap();
+    assert_eq!(opened.dropped_records(), 0);
+    assert_eq!(opened.status().dropped_ranges, 1);
+}

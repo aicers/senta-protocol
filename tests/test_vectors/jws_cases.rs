@@ -132,6 +132,29 @@ fn policy_variants(content: &J) -> Vec<FieldVariant> {
     let with_package = |package: J| content.with("windows_sysmon_package", package);
     vec![
         valid_variant(
+            "valid_host_state",
+            "A host-state policy serialized immediately after status_ui, including a disabled table.",
+            content.with(
+                "host_state",
+                J::obj([(
+                    "tables",
+                    J::obj([
+                        (
+                            "1300",
+                            J::obj([("enabled", J::Bool(true)), ("interval_secs", J::Int(300))]),
+                        ),
+                        (
+                            "1312",
+                            J::obj([
+                                ("enabled", J::Bool(false)),
+                                ("interval_secs", J::Int(86400)),
+                            ]),
+                        ),
+                    ]),
+                )]),
+            ),
+        ),
+        valid_variant(
             "valid_without_windows_sysmon_package",
             "A valid senta-policy without windows_sysmon_package, which deploys no standalone Sysmon.",
             content.without("windows_sysmon_package"),

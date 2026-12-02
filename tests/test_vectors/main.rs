@@ -5,16 +5,22 @@
 //! `tests/vectors/README.md` describes the files. To write them again:
 //!
 //! ```sh
-//! cargo test --no-default-features --features auth,control,test-util \
+//! cargo test --no-default-features --features auth,control,telemetry,test-util \
 //!   --test test_vectors -- --ignored regenerate_vectors
 //! ```
-#![cfg(all(feature = "auth", feature = "control", feature = "test-util"))]
+#![cfg(all(
+    feature = "auth",
+    feature = "control",
+    feature = "test-util",
+    feature = "telemetry"
+))]
 
 mod cbor_cases;
 mod chain_cases;
 mod fixtures;
 mod generate;
 mod hardware_cases;
+mod host_state_cases;
 mod json;
 mod jws_cases;
 mod model;
@@ -40,7 +46,7 @@ use crate::model::{
 use crate::reproduce::reproduce;
 
 /// The command that writes the vector files again.
-const REGENERATE: &str = "cargo test --no-default-features --features auth,control,test-util \
+const REGENERATE: &str = "cargo test --no-default-features --features auth,control,telemetry,test-util \
      --test test_vectors -- --ignored regenerate_vectors";
 
 fn vectors_dir() -> PathBuf {

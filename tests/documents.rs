@@ -572,6 +572,7 @@ fn policy_content() -> PolicyContent {
             (text("Security"), vec![0, 4624, 65535]),
         ]),
         status_ui: StatusUi::Tray,
+        host_state: None,
     }
 }
 
@@ -3248,4 +3249,82 @@ fn window_never_panics_at_the_ends_of_time() {
         ),
         Ok(())
     );
+}
+
+#[test]
+fn host_state_policy_is_optional_ordered_and_strict() {
+    use senta_protocol::auth::documents::{HostStatePolicy, HostStateTable};
+    let mut policy = policy_content();
+    let old_bytes = serde_json::to_vec(&policy).unwrap();
+    assert!(
+        !String::from_utf8(old_bytes.clone())
+            .unwrap()
+            .contains("host_state")
+    );
+    assert_eq!(
+        strict::from_slice::<PolicyContent>(&old_bytes).unwrap(),
+        policy
+    );
+    policy.host_state = Some(HostStatePolicy {
+        tables: BTreeMap::from([
+            (
+                KindNumber::new(1300).unwrap(),
+                HostStateTable {
+                    enabled: true,
+                    interval_secs: positive(1),
+                },
+            ),
+            (
+                KindNumber::new(1312).unwrap(),
+                HostStateTable {
+                    enabled: false,
+                    interval_secs: positive(700_000),
+                },
+            ),
+        ]),
+    });
+    let json = serde_json::to_string(&policy).unwrap();
+    assert!(json.contains(r#""status_ui":"tray","host_state":{"tables":{"1300":{"enabled":true,"interval_secs":1},"1312":{"enabled":false,"interval_secs":700000}}}"#));
+    assert_eq!(
+        strict::from_slice::<PolicyContent>(json.as_bytes()).unwrap(),
+        policy
+    );
+    let base = serde_json::to_value(policy_content()).unwrap();
+    for host in [
+        serde_json::json!({"tables":{}}),
+        serde_json::json!({"tables":{"1":{"enabled":true,"interval_secs":1},"2000":{"enabled":false,"interval_secs":700000}}}),
+    ] {
+        let mut v = base.clone();
+        v["host_state"] = host;
+        assert!(verify_policy(&sign_value(Typ::Policy, &v), &source()).is_ok());
+    }
+    for host in [
+        serde_json::json!(null),
+        serde_json::json!({}),
+        serde_json::json!({"tables":{},"future":true}),
+        serde_json::json!({"tables":{"future":true}}),
+        serde_json::json!({"tables":[]}),
+        serde_json::json!({"tables":{"1300":{}}}),
+        serde_json::json!({"tables":{"1300":{"enabled":true}}}),
+        serde_json::json!({"tables":{"1300":{"interval_secs":1}}}),
+        serde_json::json!({"tables":{"1300":{"enabled":true,"interval_secs":0}}}),
+        serde_json::json!({"tables":{"1300":{"enabled":true,"interval_secs":1,"future":true}}}),
+        serde_json::json!({"tables":{"1300":{"enabled":"true","interval_secs":1}}}),
+        serde_json::json!({"tables":{"1300":{"enabled":true,"interval_secs":1.5}}}),
+    ] {
+        let mut v = base.clone();
+        v["host_state"] = host;
+        assert!(
+            verify_policy(&sign_value(Typ::Policy, &v), &source()).is_err(),
+            "{v}"
+        );
+    }
+    for key in ["0", "01300", "65536"] {
+        let mut v = base.clone();
+        v["host_state"] = serde_json::json!({"tables":{key:{"enabled":true,"interval_secs":1}}});
+        assert!(
+            verify_policy(&sign_value(Typ::Policy, &v), &source()).is_err(),
+            "{key}"
+        );
+    }
 }

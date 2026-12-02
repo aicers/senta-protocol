@@ -46,10 +46,11 @@ pub enum Category {
     HardwareHash,
     ControlCbor,
     ActiveList,
+    HostState,
 }
 
 impl Category {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Jws,
         Self::TrustChain,
         Self::Keyset,
@@ -60,6 +61,7 @@ impl Category {
         Self::HardwareHash,
         Self::ControlCbor,
         Self::ActiveList,
+        Self::HostState,
     ];
 
     /// Returns the category's name, which is also its file's name without
@@ -76,6 +78,7 @@ impl Category {
             Self::HardwareHash => "hardware_hash",
             Self::ControlCbor => "control_cbor",
             Self::ActiveList => "active_list",
+            Self::HostState => "host_state",
         }
     }
 

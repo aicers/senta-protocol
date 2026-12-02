@@ -11,7 +11,7 @@ use serde::{
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::{ip, logs};
+use super::{ip, kind, logs};
 use crate::connection::cbor::put_head;
 use crate::connection::{ClockOffset, DecodeError, EncodeError, cbor};
 use crate::host::{CollectionMode, OsFamily, OsInfo};
@@ -30,6 +30,7 @@ const MAJOR_BYTES: u8 = 2;
 const MAJOR_TEXT: u8 = 3;
 const MAJOR_ARRAY: u8 = 4;
 const MAJOR_MAP: u8 = 5;
+const MAJOR_TAG: u8 = 6;
 const MAJOR_SIMPLE: u8 = 7;
 const SIMPLE_UNDEFINED: u8 = 23;
 
@@ -161,14 +162,15 @@ pub struct ProcessKey {
 /// nested values included, without looking at what they mean, so a kind's
 /// own type can read them with [`RecordBody::decode`]; encoding writes the
 /// same entries back. A body that is not a map fails to decode, as does
-/// one holding the same key twice at any depth. CBOR tags other than the
-/// bignums, indefinite lengths and the width a float was encoded at are not
+/// one holding the same key twice at any depth. Tags are retained so typed
+/// bodies can reject tagged values. Indefinite lengths and float widths are not
 /// kept: the record's hash is taken over the bytes received, so it does not
 /// depend on them.
 ///
-/// An integer is kept whatever its width, and a bignum as the integer it
-/// holds: every integer from `-2^127` up to `2^128 - 1`, the range
-/// [`cbor::from_slice`] reads.
+/// Native CBOR integers are kept losslessly. Bignums are kept as tags and
+/// byte strings without checking their size; typed decoding enforces the
+/// target integer type's range. Tags on entries participate in equality,
+/// so otherwise identical tagged and untagged entries compare unequal.
 /// `undefined` is kept apart from `null`: [`RecordBody::decode`] refuses
 /// it wherever [`cbor::from_slice`] would, an optional field included, and
 /// [`Record::to_bytes`] writes it back as `undefined`.
@@ -187,7 +189,7 @@ impl RecordBody {
     /// key twice at some depth.
     pub fn encode<T: Serialize + ?Sized>(value: &T) -> Result<Self, EncodeError> {
         let bytes = cbor::to_vec(value)?;
-        match cbor::from_slice::<BodyValue>(&bytes) {
+        match cbor::from_slice::<BodyValue>(&bytes).map(BodyValue::without_outer_tags) {
             Ok(BodyValue::Map(entries)) => Ok(Self { entries }),
             Ok(_) => Err(EncodeError::new("a record body must serialize as a map")),
             Err(error) => Err(EncodeError::new(format!("record body: {error}"))),
@@ -212,7 +214,7 @@ impl RecordBody {
     }
 }
 
-/// One value in a record's body: CBOR's data model less tags, with
+/// One value in a record's body: CBOR's data model, with
 /// `undefined` kept apart from `null`.
 ///
 /// The crate's decoder hands `null` to a visitor as a unit and `undefined`
@@ -221,6 +223,7 @@ impl RecordBody {
 /// them they hold every integer the decoder reads.
 #[derive(Debug, Clone, PartialEq)]
 enum BodyValue {
+    Tagged(u64, Box<BodyValue>),
     Unsigned(u128),
     Negative(i128),
     Bytes(Vec<u8>),
@@ -231,6 +234,16 @@ enum BodyValue {
     Bool(bool),
     Null,
     Undefined,
+}
+
+impl BodyValue {
+    // An envelope's outer tags remain transparent, as for every CBOR struct.
+    fn without_outer_tags(self) -> Self {
+        match self {
+            Self::Tagged(_, value) => value.without_outer_tags(),
+            value => value,
+        }
+    }
 }
 
 /// Appends the CBOR of a map of body entries.
@@ -250,6 +263,10 @@ fn write_map(out: &mut Vec<u8>, entries: &[(BodyValue, BodyValue)]) -> Result<()
 /// Appends the CBOR of one body value; see [`write_map`].
 fn write_value(out: &mut Vec<u8>, value: &BodyValue) -> Result<(), EncodeError> {
     let scalar = match value {
+        BodyValue::Tagged(tag, value) => {
+            put_head(out, MAJOR_TAG, *tag);
+            return write_value(out, value);
+        }
         BodyValue::Array(items) => {
             put_head(out, MAJOR_ARRAY, len_u64(items.len()));
             for item in items {
@@ -293,7 +310,27 @@ fn len_u64(len: usize) -> u64 {
 
 impl<'de> Deserialize<'de> for BodyValue {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(BodyValueVisitor)
+        Ok(match TaggedBodyValue::deserialize(deserializer)? {
+            TaggedBodyValue::Tagged(tag, value) => Self::Tagged(tag, value),
+            TaggedBodyValue::Untagged(RawBodyValue(value)) => value,
+        })
+    }
+}
+
+// Ciborium's tag protocol retains tags until a typed body reads the value.
+#[derive(Deserialize)]
+#[serde(rename = "@@TAG@@")]
+enum TaggedBodyValue {
+    #[serde(rename = "@@TAGGED@@")]
+    Tagged(u64, Box<BodyValue>),
+    #[serde(rename = "@@UNTAGGED@@")]
+    Untagged(RawBodyValue),
+}
+
+struct RawBodyValue(BodyValue);
+impl<'de> Deserialize<'de> for RawBodyValue {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(BodyValueVisitor).map(Self)
     }
 }
 
@@ -377,7 +414,7 @@ impl<'de> Visitor<'de> for BodyValueVisitor {
 
 impl<'de> Deserialize<'de> for RecordBody {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match BodyValue::deserialize(deserializer)? {
+        match BodyValue::deserialize(deserializer)?.without_outer_tags() {
             BodyValue::Map(entries) => Ok(Self { entries }),
             _ => Err(de::Error::custom("a record body must be a map")),
         }
@@ -395,6 +432,8 @@ pub enum RecordEncodeError {
     /// The record's kind is a log kind (see [`logs::KINDS`]), but the
     /// header has a `process_key`.
     ProcessKeyOnLogKind,
+    /// A host-state kind (1300–1399) carries a process key.
+    ProcessKeyOnHostStateKind,
     /// The record does not encode as CBOR.
     Encode(EncodeError),
 }
@@ -408,6 +447,9 @@ impl fmt::Display for RecordEncodeError {
             Self::ProcessKeyOnLogKind => {
                 f.write_str("a record of a log kind carries a process key in its header")
             }
+            Self::ProcessKeyOnHostStateKind => {
+                f.write_str("a host-state record carries a process key")
+            }
             Self::Encode(error) => write!(f, "record: {error}"),
         }
     }
@@ -416,7 +458,9 @@ impl fmt::Display for RecordEncodeError {
 impl std::error::Error for RecordEncodeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::UnknownNetStateWithAddresses | Self::ProcessKeyOnLogKind => None,
+            Self::UnknownNetStateWithAddresses
+            | Self::ProcessKeyOnLogKind
+            | Self::ProcessKeyOnHostStateKind => None,
             Self::Encode(error) => Some(error),
         }
     }
@@ -434,15 +478,16 @@ impl Record {
     /// When `net_state_source` is [`NetStateSource::Unknown`], `ips` must be
     /// empty and `default_route_ip` absent. When `kind` is a log kind,
     /// 1000, 1100 or 1101 ([`logs::KINDS`]), the header must have no
-    /// `process_key`; other kinds may have one. Decoding does not check
-    /// these: a receiver does not refuse a record for its sender's
+    /// `process_key`; host-state kinds (1300–1399) must also have none.
+    /// Decoding does not check these: a receiver does not refuse a record for its sender's
     /// mistake.
     ///
     /// # Errors
     ///
     /// Returns [`RecordEncodeError::UnknownNetStateWithAddresses`] when the
     /// first rule above is broken, and
-    /// [`RecordEncodeError::ProcessKeyOnLogKind`] when the second is.
+    /// [`RecordEncodeError::ProcessKeyOnLogKind`] or
+    /// [`RecordEncodeError::ProcessKeyOnHostStateKind`] for a forbidden process key.
     pub fn validate(&self) -> Result<(), RecordEncodeError> {
         let header = &self.header;
         if header.net_state_source == NetStateSource::Unknown
@@ -452,6 +497,9 @@ impl Record {
         }
         if header.process_key.is_some() && logs::KINDS.contains(&self.kind) {
             return Err(RecordEncodeError::ProcessKeyOnLogKind);
+        }
+        if header.process_key.is_some() && kind::HOST_STATE_KINDS.contains(&self.kind) {
+            return Err(RecordEncodeError::ProcessKeyOnHostStateKind);
         }
         Ok(())
     }

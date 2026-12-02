@@ -103,6 +103,13 @@ fn reproduce_file(name: &str, bytes: &[u8], report: &mut Report<'_>) {
         }
     }
     match header.category {
+        Category::HostState => {
+            if let Some(file) = parse::<VectorFile<crate::host_state_cases::Case>>(bytes, report) {
+                for error in crate::host_state_cases::check(&file) {
+                    report.fail("host_state", error);
+                }
+            }
+        }
         Category::Jws => {
             if let Some(file) = parse::<VectorFile<JwsCase>>(bytes, report) {
                 let keys = read_keys(&file.keys, report);
