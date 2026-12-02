@@ -30,7 +30,8 @@ system and collection mode an endpoint reports about its host.
 `telemetry` holds the record format: the host header, the open body,
 the fixed record bytes and their hash, the network state source rule,
 the record kind registry, and the bodies of the Windows event log,
-journald and auditd kinds. No other protocol is implemented yet.
+journald and auditd kinds, and host-state snapshot envelopes, field
+definitions and deterministic content hashes.
 
 ## License
 

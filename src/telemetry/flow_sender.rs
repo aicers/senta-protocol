@@ -639,6 +639,16 @@ impl<S: SenderStore> SenderStream<S> {
 }
 
 impl<S> SenderStream<S> {
+    /// Returns the cumulative number of sequenced records dropped.
+    ///
+    /// Counts buffer overflow, retention expiry and oversized records once
+    /// per record, across recovery and stream moves. Unsupported records
+    /// removed before sequencing do not count. Saturates at `u64::MAX`.
+    #[must_use]
+    pub fn dropped_records(&self) -> u64 {
+        self.core.state.meta.dropped_records
+    }
+
     /// Returns the values of a status report.
     #[must_use]
     pub fn status(&self) -> SenderStatus {

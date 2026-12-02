@@ -60,6 +60,7 @@
 
 mod flow;
 mod flow_sender;
+pub mod host_state;
 pub mod ip;
 pub mod kind;
 pub mod logs;

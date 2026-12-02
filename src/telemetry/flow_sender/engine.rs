@@ -392,6 +392,9 @@ impl State {
     /// neighbouring range of the same reason. A range that merges with
     /// none is a new one, and is counted when `count` says so.
     fn add_dropped(&mut self, from: u64, to: u64, reason: DropReason, count: bool) {
+        if count {
+            self.meta.dropped_records = self.meta.dropped_records.saturating_add(to - from + 1);
+        }
         let mut start = from;
         let mut end = to;
         let mut merged = false;

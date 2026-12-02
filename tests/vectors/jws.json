@@ -2618,6 +2618,41 @@
       "expected": "wrong_key_class"
     },
     {
+      "name": "senta-policy:valid_host_state",
+      "description": "A host-state policy serialized immediately after status_ui, including a disabled table.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXBvbGljeSIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkiLCJob3N0X3N0YXRlIjp7InRhYmxlcyI6eyIxMzAwIjp7ImVuYWJsZWQiOnRydWUsImludGVydmFsX3NlY3MiOjMwMH0sIjEzMTIiOnsiZW5hYmxlZCI6ZmFsc2UsImludGVydmFsX3NlY3MiOjg2NDAwfX19fQ.fBRU1KZLUtBIlsL4YOOlwm63-Sx_85bcuVLC9006vl9O6m18pKcXaqezTIKEoUFgNipRLOpJKvbslz5EbHEhAA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"host_state\":{\"tables\":{\"1300\":{\"enabled\":true,\"interval_secs\":300},\"1312\":{\"enabled\":false,\"interval_secs\":86400}}}}",
+        "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "h4fjpxeqxYYAn99v-IfdWJG2moToKsyBu1Ra9uTQejw"
+        }
+      }
+    },
+    {
       "name": "senta-policy:valid_without_windows_sysmon_package",
       "description": "A valid senta-policy without windows_sysmon_package, which deploys no standalone Sysmon.",
       "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",

@@ -1179,7 +1179,7 @@ fn kind_registry_lists_the_e1_kinds() {
     use OsFamily::{Linux, Windows};
 
     let both = [Windows, Linux];
-    let table: [(u16, u16, &[OsFamily]); 22] = [
+    let table: [(u16, u16, &[OsFamily]); 36] = [
         (kind::SYSMON_PROCESS_CREATE, 1, &both),
         (kind::SYSMON_FILE_CREATE_TIME, 2, &[Windows]),
         (kind::SYSMON_NETWORK_CONNECT, 3, &both),
@@ -1202,6 +1202,20 @@ fn kind_registry_lists_the_e1_kinds() {
         (kind::WINDOWS_EVENT_LOG, 1000, &[Windows]),
         (kind::JOURNALD, 1100, &[Linux]),
         (kind::AUDITD, 1101, &[Linux]),
+        (kind::HOST_OS, 1300, &both),
+        (kind::HOST_HARDWARE, 1301, &both),
+        (kind::HOST_INTERFACE, 1302, &both),
+        (kind::HOST_LISTENING_PORT, 1303, &both),
+        (kind::HOST_SERVICE, 1304, &both),
+        (kind::HOST_SOFTWARE, 1305, &both),
+        (kind::HOST_USER, 1306, &both),
+        (kind::HOST_GROUP, 1307, &both),
+        (kind::HOST_STARTUP_ITEM, 1308, &both),
+        (kind::HOST_KERNEL_MODULE, 1309, &both),
+        (kind::HOST_ROOT_CERTIFICATE, 1310, &both),
+        (kind::HOST_SECURITY_FEATURE, 1311, &both),
+        (kind::HOST_FIREWALL, 1312, &both),
+        (kind::HOST_PATCH, 1313, &both),
     ];
     for (constant, number, os) in table {
         assert_eq!(constant, number);
@@ -1212,7 +1226,7 @@ fn kind_registry_lists_the_e1_kinds() {
         assert_eq!(info.schema(), 1, "{number}");
     }
     let defined: BTreeSet<u16> = table.iter().map(|(number, _, _)| *number).collect();
-    assert_eq!(defined.len(), 22);
+    assert_eq!(defined.len(), 36);
     for number in 0..=u16::MAX {
         assert_eq!(
             kind::info(number).is_some(),
@@ -1248,4 +1262,31 @@ fn accepted_kinds() {
     assert!(kind::accepts(&split, 5, 1));
     assert!(kind::accepts(&split, 5, 5));
     assert!(!kind::accepts(&split, 5, 2));
+}
+
+#[test]
+fn host_state_process_keys_are_refused_only_when_sending() {
+    for kind in [1300, 1313, 1399] {
+        let mut record = Record {
+            header: full_header(),
+            kind,
+            schema: 1,
+            body: RecordBody::encode(&std::collections::BTreeMap::<String, bool>::new()).unwrap(),
+        };
+        assert_eq!(
+            record.validate(),
+            Err(RecordEncodeError::ProcessKeyOnHostStateKind)
+        );
+        assert!(record.to_bytes().is_err());
+        let mut wire = record_value(&Record {
+            kind: 1,
+            ..record.clone()
+        });
+        *field_mut(&mut wire, "kind") = int(i64::from(kind));
+        let bytes = encode(&wire);
+        assert_eq!(Record::from_bytes(&bytes).unwrap(), record);
+        record.header.process_key = None;
+        assert!(record.validate().is_ok());
+        assert!(record.to_bytes().is_ok());
+    }
 }

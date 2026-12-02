@@ -248,6 +248,9 @@ pub(super) struct Meta {
     pub(super) next_order: u64,
     /// The count of dropped ranges created.
     pub(super) dropped_ranges: u64,
+    /// Sequenced records dropped, including ranges that merge.
+    #[serde(default)]
+    pub(super) dropped_records: u64,
     /// The count of records dropped without a sequence number.
     pub(super) unsupported: u64,
 }

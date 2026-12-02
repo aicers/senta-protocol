@@ -811,6 +811,25 @@ pub struct PolicyContent {
     pub event_log_channels: BTreeMap<NonEmptyString, Vec<u16>>,
     /// How the endpoint shows its status.
     pub status_ui: StatusUi,
+    /// The optional host-state collection policy, omitted when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_state: Option<HostStatePolicy>,
+}
+
+/// A host-state collection policy keyed by decimal record kind numbers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostStatePolicy {
+    /// Per-table settings; an empty map selects no tables.
+    pub tables: BTreeMap<KindNumber, HostStateTable>,
+}
+
+/// The collection settings for one host-state table.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostStateTable {
+    /// Whether the table is collected.
+    pub enabled: bool,
+    /// The positive collection interval in seconds.
+    pub interval_secs: PositiveInteger,
 }
 
 // --- senta-assign -------------------------------------------------------------

@@ -62,6 +62,35 @@ pub const JOURNALD: u16 = 1100;
 /// auditd.
 pub const AUDITD: u16 = 1101;
 
+/// Host operating system state.
+pub const HOST_OS: u16 = 1300;
+/// Host hardware state.
+pub const HOST_HARDWARE: u16 = 1301;
+/// Host interface state.
+pub const HOST_INTERFACE: u16 = 1302;
+/// Host listening port state.
+pub const HOST_LISTENING_PORT: u16 = 1303;
+/// Host service state.
+pub const HOST_SERVICE: u16 = 1304;
+/// Host software state.
+pub const HOST_SOFTWARE: u16 = 1305;
+/// Host user state.
+pub const HOST_USER: u16 = 1306;
+/// Host group state.
+pub const HOST_GROUP: u16 = 1307;
+/// Host startup item state.
+pub const HOST_STARTUP_ITEM: u16 = 1308;
+/// Host kernel module state.
+pub const HOST_KERNEL_MODULE: u16 = 1309;
+/// Host root certificate state.
+pub const HOST_ROOT_CERTIFICATE: u16 = 1310;
+/// Host security feature state.
+pub const HOST_SECURITY_FEATURE: u16 = 1311;
+/// Host firewall state.
+pub const HOST_FIREWALL: u16 = 1312;
+/// Host patch state.
+pub const HOST_PATCH: u16 = 1313;
+
 const WINDOWS: &[OsFamily] = &[OsFamily::Windows];
 const LINUX: &[OsFamily] = &[OsFamily::Linux];
 const WINDOWS_LINUX: &[OsFamily] = &[OsFamily::Windows, OsFamily::Linux];
@@ -134,7 +163,21 @@ pub fn info(kind: u16) -> Option<KindInfo> {
         | SYSMON_PROCESS_TERMINATE
         | SYSMON_PROCESS_ACCESS
         | SYSMON_FILE_CREATE
-        | SYSMON_FILE_DELETE => WINDOWS_LINUX,
+        | SYSMON_FILE_DELETE
+        | HOST_OS
+        | HOST_HARDWARE
+        | HOST_INTERFACE
+        | HOST_LISTENING_PORT
+        | HOST_SERVICE
+        | HOST_SOFTWARE
+        | HOST_USER
+        | HOST_GROUP
+        | HOST_STARTUP_ITEM
+        | HOST_KERNEL_MODULE
+        | HOST_ROOT_CERTIFICATE
+        | HOST_SECURITY_FEATURE
+        | HOST_FIREWALL
+        | HOST_PATCH => WINDOWS_LINUX,
         SYSMON_FILE_CREATE_TIME
         | SYSMON_DRIVER_LOAD
         | SYSMON_IMAGE_LOAD

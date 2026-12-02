@@ -1,0 +1,1216 @@
+{
+  "format_version": 1,
+  "category": "host_state",
+  "keys": [],
+  "cases": [
+    {
+      "name": "1300:windows",
+      "description": "1300:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1300,
+      "os": "windows",
+      "value": {
+        "snapshot": 1,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "fafbc782b0a7b7cff7eeb0308568337b81004c88bb8e71dc0925677032435c55",
+        "rows": [
+          {
+            "build": "sample_build",
+            "domain": "sample_domain",
+            "domain_role": "sample_domain_role",
+            "edition": "sample_edition",
+            "install_time": "2026-01-02T03:04:05Z",
+            "last_boot": "2026-01-02T03:04:05Z",
+            "name": "sample_name",
+            "timezone": "sample_timezone",
+            "version": "sample_version"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAFlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBmYWZiYzc4MmIwYTdiN2NmZjdlZWIwMzA4NTY4MzM3YjgxMDA0Yzg4YmI4ZTcxZGMwOTI1Njc3MDMyNDM1YzU1ZHJvd3OBqWVidWlsZGxzYW1wbGVfYnVpbGRmZG9tYWlubXNhbXBsZV9kb21haW5rZG9tYWluX3JvbGVyc2FtcGxlX2RvbWFpbl9yb2xlZ2VkaXRpb25uc2FtcGxlX2VkaXRpb25saW5zdGFsbF90aW1ldDIwMjYtMDEtMDJUMDM6MDQ6MDVaaWxhc3RfYm9vdHQyMDI2LTAxLTAyVDAzOjA0OjA1WmRuYW1la3NhbXBsZV9uYW1laHRpbWV6b25lb3NhbXBsZV90aW1lem9uZWd2ZXJzaW9ubnNhbXBsZV92ZXJzaW9u/w==",
+      "content_hash": "fafbc782b0a7b7cff7eeb0308568337b81004c88bb8e71dc0925677032435c55",
+      "excluded_fields": [
+        [
+          "last_boot"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1300:linux",
+      "description": "1300:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1300,
+      "os": "linux",
+      "value": {
+        "snapshot": 2,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "ee472da0550ffe6e31b9fefddf1e3176f8126ff159954a3a317b3c1aa5a3c0d6",
+        "rows": [
+          {
+            "build": "sample_build",
+            "domain": "sample_domain",
+            "edition": "sample_edition",
+            "install_time": "2026-01-02T03:04:05Z",
+            "kernel_release": "sample_kernel_release",
+            "last_boot": "2026-01-02T03:04:05Z",
+            "name": "sample_name",
+            "timezone": "sample_timezone",
+            "version": "sample_version"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAJlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBlZTQ3MmRhMDU1MGZmZTZlMzFiOWZlZmRkZjFlMzE3NmY4MTI2ZmYxNTk5NTRhM2EzMTdiM2MxYWE1YTNjMGQ2ZHJvd3OBqWVidWlsZGxzYW1wbGVfYnVpbGRmZG9tYWlubXNhbXBsZV9kb21haW5nZWRpdGlvbm5zYW1wbGVfZWRpdGlvbmxpbnN0YWxsX3RpbWV0MjAyNi0wMS0wMlQwMzowNDowNVpua2VybmVsX3JlbGVhc2V1c2FtcGxlX2tlcm5lbF9yZWxlYXNlaWxhc3RfYm9vdHQyMDI2LTAxLTAyVDAzOjA0OjA1WmRuYW1la3NhbXBsZV9uYW1laHRpbWV6b25lb3NhbXBsZV90aW1lem9uZWd2ZXJzaW9ubnNhbXBsZV92ZXJzaW9u/w==",
+      "content_hash": "ee472da0550ffe6e31b9fefddf1e3176f8126ff159954a3a317b3c1aa5a3c0d6",
+      "excluded_fields": [
+        [
+          "last_boot"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1301:windows",
+      "description": "1301:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1301,
+      "os": "windows",
+      "value": {
+        "snapshot": 3,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "559facd94744c4745cdf0c39a16be943ce491f2aeb270c8fba858cba456c3e21",
+        "rows": [
+          {
+            "bios_date": "2026-01-02T03:04:05Z",
+            "bios_vendor": "sample_bios_vendor",
+            "bios_version": "sample_bios_version",
+            "cpu_cores": 42,
+            "cpu_model": "sample_cpu_model",
+            "hypervisor": "sample_hypervisor",
+            "memory_bytes": 42,
+            "model": "sample_model",
+            "vendor": "sample_vendor",
+            "virtual": true
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdANlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEA1NTlmYWNkOTQ3NDRjNDc0NWNkZjBjMzlhMTZiZTk0M2NlNDkxZjJhZWIyNzBjOGZiYTg1OGNiYTQ1NmMzZTIxZHJvd3OBqmliaW9zX2RhdGV0MjAyNi0wMS0wMlQwMzowNDowNVprYmlvc192ZW5kb3Jyc2FtcGxlX2Jpb3NfdmVuZG9ybGJpb3NfdmVyc2lvbnNzYW1wbGVfYmlvc192ZXJzaW9uaWNwdV9jb3JlcxgqaWNwdV9tb2RlbHBzYW1wbGVfY3B1X21vZGVsamh5cGVydmlzb3Jxc2FtcGxlX2h5cGVydmlzb3JsbWVtb3J5X2J5dGVzGCplbW9kZWxsc2FtcGxlX21vZGVsZnZlbmRvcm1zYW1wbGVfdmVuZG9yZ3ZpcnR1YWz1/w==",
+      "content_hash": "559facd94744c4745cdf0c39a16be943ce491f2aeb270c8fba858cba456c3e21",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1301:linux",
+      "description": "1301:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1301,
+      "os": "linux",
+      "value": {
+        "snapshot": 4,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "559facd94744c4745cdf0c39a16be943ce491f2aeb270c8fba858cba456c3e21",
+        "rows": [
+          {
+            "bios_date": "2026-01-02T03:04:05Z",
+            "bios_vendor": "sample_bios_vendor",
+            "bios_version": "sample_bios_version",
+            "cpu_cores": 42,
+            "cpu_model": "sample_cpu_model",
+            "hypervisor": "sample_hypervisor",
+            "memory_bytes": 42,
+            "model": "sample_model",
+            "vendor": "sample_vendor",
+            "virtual": true
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdARlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEA1NTlmYWNkOTQ3NDRjNDc0NWNkZjBjMzlhMTZiZTk0M2NlNDkxZjJhZWIyNzBjOGZiYTg1OGNiYTQ1NmMzZTIxZHJvd3OBqmliaW9zX2RhdGV0MjAyNi0wMS0wMlQwMzowNDowNVprYmlvc192ZW5kb3Jyc2FtcGxlX2Jpb3NfdmVuZG9ybGJpb3NfdmVyc2lvbnNzYW1wbGVfYmlvc192ZXJzaW9uaWNwdV9jb3JlcxgqaWNwdV9tb2RlbHBzYW1wbGVfY3B1X21vZGVsamh5cGVydmlzb3Jxc2FtcGxlX2h5cGVydmlzb3JsbWVtb3J5X2J5dGVzGCplbW9kZWxsc2FtcGxlX21vZGVsZnZlbmRvcm1zYW1wbGVfdmVuZG9yZ3ZpcnR1YWz1/w==",
+      "content_hash": "559facd94744c4745cdf0c39a16be943ce491f2aeb270c8fba858cba456c3e21",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1302:windows",
+      "description": "1302:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1302,
+      "os": "windows",
+      "value": {
+        "snapshot": 5,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "0d4a1acd7788bd4589c5b6d769c5eadcff704c2ad11a0b9ea079d9ac98402eb3",
+        "rows": [
+          {
+            "address": "sample_address",
+            "alias": "sample_alias",
+            "default_route": true,
+            "dhcp": true,
+            "dns_servers": [
+              "one",
+              "two"
+            ],
+            "gateway": [
+              "one",
+              "two"
+            ],
+            "index": 42,
+            "mac": "sample_mac",
+            "name": "sample_name",
+            "prefix_len": 42,
+            "type": "sample_type",
+            "up": true
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAVlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEAwZDRhMWFjZDc3ODhiZDQ1ODljNWI2ZDc2OWM1ZWFkY2ZmNzA0YzJhZDExYTBiOWVhMDc5ZDlhYzk4NDAyZWIzZHJvd3OBrGdhZGRyZXNzbnNhbXBsZV9hZGRyZXNzZWFsaWFzbHNhbXBsZV9hbGlhc21kZWZhdWx0X3JvdXRl9WRkaGNw9WtkbnNfc2VydmVyc4Jjb25lY3R3b2dnYXRld2F5gmNvbmVjdHdvZWluZGV4GCpjbWFjanNhbXBsZV9tYWNkbmFtZWtzYW1wbGVfbmFtZWpwcmVmaXhfbGVuGCpkdHlwZWtzYW1wbGVfdHlwZWJ1cPX/",
+      "content_hash": "0d4a1acd7788bd4589c5b6d769c5eadcff704c2ad11a0b9ea079d9ac98402eb3",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1302:linux",
+      "description": "1302:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1302,
+      "os": "linux",
+      "value": {
+        "snapshot": 6,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "0d4a1acd7788bd4589c5b6d769c5eadcff704c2ad11a0b9ea079d9ac98402eb3",
+        "rows": [
+          {
+            "address": "sample_address",
+            "alias": "sample_alias",
+            "default_route": true,
+            "dhcp": true,
+            "dns_servers": [
+              "one",
+              "two"
+            ],
+            "gateway": [
+              "one",
+              "two"
+            ],
+            "index": 42,
+            "mac": "sample_mac",
+            "name": "sample_name",
+            "prefix_len": 42,
+            "type": "sample_type",
+            "up": true
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAZlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEAwZDRhMWFjZDc3ODhiZDQ1ODljNWI2ZDc2OWM1ZWFkY2ZmNzA0YzJhZDExYTBiOWVhMDc5ZDlhYzk4NDAyZWIzZHJvd3OBrGdhZGRyZXNzbnNhbXBsZV9hZGRyZXNzZWFsaWFzbHNhbXBsZV9hbGlhc21kZWZhdWx0X3JvdXRl9WRkaGNw9WtkbnNfc2VydmVyc4Jjb25lY3R3b2dnYXRld2F5gmNvbmVjdHdvZWluZGV4GCpjbWFjanNhbXBsZV9tYWNkbmFtZWtzYW1wbGVfbmFtZWpwcmVmaXhfbGVuGCpkdHlwZWtzYW1wbGVfdHlwZWJ1cPX/",
+      "content_hash": "0d4a1acd7788bd4589c5b6d769c5eadcff704c2ad11a0b9ea079d9ac98402eb3",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1303:windows",
+      "description": "1303:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1303,
+      "os": "windows",
+      "value": {
+        "snapshot": 7,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "8e2c67a323ed25d9ca3c1ace25cb132f2024ffe197dc5ee8604849f92ab51d89",
+        "rows": [
+          {
+            "address": "sample_address",
+            "pid": 42,
+            "port": 42,
+            "process_image": "sample_process_image",
+            "protocol": "sample_protocol",
+            "service": "sample_service"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAdlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEA4ZTJjNjdhMzIzZWQyNWQ5Y2EzYzFhY2UyNWNiMTMyZjIwMjRmZmUxOTdkYzVlZTg2MDQ4NDlmOTJhYjUxZDg5ZHJvd3OBpmdhZGRyZXNzbnNhbXBsZV9hZGRyZXNzY3BpZBgqZHBvcnQYKm1wcm9jZXNzX2ltYWdldHNhbXBsZV9wcm9jZXNzX2ltYWdlaHByb3RvY29sb3NhbXBsZV9wcm90b2NvbGdzZXJ2aWNlbnNhbXBsZV9zZXJ2aWNl/w==",
+      "content_hash": "8e2c67a323ed25d9ca3c1ace25cb132f2024ffe197dc5ee8604849f92ab51d89",
+      "excluded_fields": [
+        [
+          "pid"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1303:linux",
+      "description": "1303:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1303,
+      "os": "linux",
+      "value": {
+        "snapshot": 8,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "d83784a4f07a7f70a286719c9938b48c45530ea3ef1d361a5eed5b0b223dcf86",
+        "rows": [
+          {
+            "address": "sample_address",
+            "pid": 42,
+            "port": 42,
+            "process_image": "sample_process_image",
+            "protocol": "sample_protocol"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAhlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBkODM3ODRhNGYwN2E3ZjcwYTI4NjcxOWM5OTM4YjQ4YzQ1NTMwZWEzZWYxZDM2MWE1ZWVkNWIwYjIyM2RjZjg2ZHJvd3OBpWdhZGRyZXNzbnNhbXBsZV9hZGRyZXNzY3BpZBgqZHBvcnQYKm1wcm9jZXNzX2ltYWdldHNhbXBsZV9wcm9jZXNzX2ltYWdlaHByb3RvY29sb3NhbXBsZV9wcm90b2NvbP8=",
+      "content_hash": "d83784a4f07a7f70a286719c9938b48c45530ea3ef1d361a5eed5b0b223dcf86",
+      "excluded_fields": [
+        [
+          "pid"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1304:windows",
+      "description": "1304:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1304,
+      "os": "windows",
+      "value": {
+        "snapshot": 9,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "ae97e15580168695b413f120c133d90011f2fc953758ba9a5cbb3c72cfee75cf",
+        "rows": [
+          {
+            "account": "sample_account",
+            "description": "sample_description",
+            "display_name": "sample_display_name",
+            "image_path": "sample_image_path",
+            "name": "sample_name",
+            "pid": 42,
+            "start_type": "sample_start_type",
+            "state": "sample_state",
+            "type": "sample_type"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAllc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBhZTk3ZTE1NTgwMTY4Njk1YjQxM2YxMjBjMTMzZDkwMDExZjJmYzk1Mzc1OGJhOWE1Y2JiM2M3MmNmZWU3NWNmZHJvd3OBqWdhY2NvdW50bnNhbXBsZV9hY2NvdW50a2Rlc2NyaXB0aW9ucnNhbXBsZV9kZXNjcmlwdGlvbmxkaXNwbGF5X25hbWVzc2FtcGxlX2Rpc3BsYXlfbmFtZWppbWFnZV9wYXRocXNhbXBsZV9pbWFnZV9wYXRoZG5hbWVrc2FtcGxlX25hbWVjcGlkGCpqc3RhcnRfdHlwZXFzYW1wbGVfc3RhcnRfdHlwZWVzdGF0ZWxzYW1wbGVfc3RhdGVkdHlwZWtzYW1wbGVfdHlwZf8=",
+      "content_hash": "ae97e15580168695b413f120c133d90011f2fc953758ba9a5cbb3c72cfee75cf",
+      "excluded_fields": [
+        [
+          "pid",
+          "state"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1304:linux",
+      "description": "1304:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1304,
+      "os": "linux",
+      "value": {
+        "snapshot": 10,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "ae97e15580168695b413f120c133d90011f2fc953758ba9a5cbb3c72cfee75cf",
+        "rows": [
+          {
+            "account": "sample_account",
+            "description": "sample_description",
+            "display_name": "sample_display_name",
+            "image_path": "sample_image_path",
+            "name": "sample_name",
+            "pid": 42,
+            "start_type": "sample_start_type",
+            "state": "sample_state",
+            "type": "sample_type"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAplc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBhZTk3ZTE1NTgwMTY4Njk1YjQxM2YxMjBjMTMzZDkwMDExZjJmYzk1Mzc1OGJhOWE1Y2JiM2M3MmNmZWU3NWNmZHJvd3OBqWdhY2NvdW50bnNhbXBsZV9hY2NvdW50a2Rlc2NyaXB0aW9ucnNhbXBsZV9kZXNjcmlwdGlvbmxkaXNwbGF5X25hbWVzc2FtcGxlX2Rpc3BsYXlfbmFtZWppbWFnZV9wYXRocXNhbXBsZV9pbWFnZV9wYXRoZG5hbWVrc2FtcGxlX25hbWVjcGlkGCpqc3RhcnRfdHlwZXFzYW1wbGVfc3RhcnRfdHlwZWVzdGF0ZWxzYW1wbGVfc3RhdGVkdHlwZWtzYW1wbGVfdHlwZf8=",
+      "content_hash": "ae97e15580168695b413f120c133d90011f2fc953758ba9a5cbb3c72cfee75cf",
+      "excluded_fields": [
+        [
+          "pid",
+          "state"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1305:windows",
+      "description": "1305:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1305,
+      "os": "windows",
+      "value": {
+        "snapshot": 11,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "409cb0cdabd1642039330984b3ba3f2b35de84c783a5b95377b4cc46cce541fe",
+        "rows": [
+          {
+            "arch": "sample_arch",
+            "install_time": "2026-01-02T03:04:05Z",
+            "name": "sample_name",
+            "publisher": "sample_publisher",
+            "scope": "sample_scope",
+            "source": "sample_source",
+            "user_sid": "sample_user_sid",
+            "version": "sample_version"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAtlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEA0MDljYjBjZGFiZDE2NDIwMzkzMzA5ODRiM2JhM2YyYjM1ZGU4NGM3ODNhNWI5NTM3N2I0Y2M0NmNjZTU0MWZlZHJvd3OBqGRhcmNoa3NhbXBsZV9hcmNobGluc3RhbGxfdGltZXQyMDI2LTAxLTAyVDAzOjA0OjA1WmRuYW1la3NhbXBsZV9uYW1laXB1Ymxpc2hlcnBzYW1wbGVfcHVibGlzaGVyZXNjb3BlbHNhbXBsZV9zY29wZWZzb3VyY2Vtc2FtcGxlX3NvdXJjZWh1c2VyX3NpZG9zYW1wbGVfdXNlcl9zaWRndmVyc2lvbm5zYW1wbGVfdmVyc2lvbv8=",
+      "content_hash": "409cb0cdabd1642039330984b3ba3f2b35de84c783a5b95377b4cc46cce541fe",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1305:linux",
+      "description": "1305:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1305,
+      "os": "linux",
+      "value": {
+        "snapshot": 12,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "cc1f37386446e7708131bef4b3b01917ce8a06c7d5912e46319bd93b826d7e03",
+        "rows": [
+          {
+            "arch": "sample_arch",
+            "install_time": "2026-01-02T03:04:05Z",
+            "name": "sample_name",
+            "publisher": "sample_publisher",
+            "scope": "sample_scope",
+            "source": "sample_source",
+            "version": "sample_version"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdAxlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBjYzFmMzczODY0NDZlNzcwODEzMWJlZjRiM2IwMTkxN2NlOGEwNmM3ZDU5MTJlNDYzMTliZDkzYjgyNmQ3ZTAzZHJvd3OBp2RhcmNoa3NhbXBsZV9hcmNobGluc3RhbGxfdGltZXQyMDI2LTAxLTAyVDAzOjA0OjA1WmRuYW1la3NhbXBsZV9uYW1laXB1Ymxpc2hlcnBzYW1wbGVfcHVibGlzaGVyZXNjb3BlbHNhbXBsZV9zY29wZWZzb3VyY2Vtc2FtcGxlX3NvdXJjZWd2ZXJzaW9ubnNhbXBsZV92ZXJzaW9u/w==",
+      "content_hash": "cc1f37386446e7708131bef4b3b01917ce8a06c7d5912e46319bd93b826d7e03",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1306:windows",
+      "description": "1306:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1306,
+      "os": "windows",
+      "value": {
+        "snapshot": 13,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "eca3b3f10b0e7f76737feebb69fc5bc03cabeb9467e7fcd182a1a9f1f2b71b16",
+        "rows": [
+          {
+            "enabled": true,
+            "full_name": "sample_full_name",
+            "home": "sample_home",
+            "last_logon": "2026-01-02T03:04:05Z",
+            "locked": true,
+            "name": "sample_name",
+            "password_last_set": "2026-01-02T03:04:05Z",
+            "privileged": true,
+            "sid": "sample_sid"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdA1lc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBlY2EzYjNmMTBiMGU3Zjc2NzM3ZmVlYmI2OWZjNWJjMDNjYWJlYjk0NjdlN2ZjZDE4MmExYTlmMWYyYjcxYjE2ZHJvd3OBqWdlbmFibGVk9WlmdWxsX25hbWVwc2FtcGxlX2Z1bGxfbmFtZWRob21la3NhbXBsZV9ob21lamxhc3RfbG9nb250MjAyNi0wMS0wMlQwMzowNDowNVpmbG9ja2Vk9WRuYW1la3NhbXBsZV9uYW1lcXBhc3N3b3JkX2xhc3Rfc2V0dDIwMjYtMDEtMDJUMDM6MDQ6MDVaanByaXZpbGVnZWT1Y3NpZGpzYW1wbGVfc2lk/w==",
+      "content_hash": "eca3b3f10b0e7f76737feebb69fc5bc03cabeb9467e7fcd182a1a9f1f2b71b16",
+      "excluded_fields": [
+        [
+          "last_logon"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1306:linux",
+      "description": "1306:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1306,
+      "os": "linux",
+      "value": {
+        "snapshot": 14,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "9c3009935b5bd45d685ab1a91edbece71a6b8b524b7cf29be6cdaca33fd8b128",
+        "rows": [
+          {
+            "enabled": true,
+            "full_name": "sample_full_name",
+            "gid": 42,
+            "home": "sample_home",
+            "last_logon": "2026-01-02T03:04:05Z",
+            "locked": true,
+            "name": "sample_name",
+            "password_last_set": "2026-01-02T03:04:05Z",
+            "privileged": true,
+            "shell": "sample_shell",
+            "uid": 42
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdA5lc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEA5YzMwMDk5MzViNWJkNDVkNjg1YWIxYTkxZWRiZWNlNzFhNmI4YjUyNGI3Y2YyOWJlNmNkYWNhMzNmZDhiMTI4ZHJvd3OBq2dlbmFibGVk9WlmdWxsX25hbWVwc2FtcGxlX2Z1bGxfbmFtZWNnaWQYKmRob21la3NhbXBsZV9ob21lamxhc3RfbG9nb250MjAyNi0wMS0wMlQwMzowNDowNVpmbG9ja2Vk9WRuYW1la3NhbXBsZV9uYW1lcXBhc3N3b3JkX2xhc3Rfc2V0dDIwMjYtMDEtMDJUMDM6MDQ6MDVaanByaXZpbGVnZWT1ZXNoZWxsbHNhbXBsZV9zaGVsbGN1aWQYKv8=",
+      "content_hash": "9c3009935b5bd45d685ab1a91edbece71a6b8b524b7cf29be6cdaca33fd8b128",
+      "excluded_fields": [
+        [
+          "last_logon"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1307:windows",
+      "description": "1307:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1307,
+      "os": "windows",
+      "value": {
+        "snapshot": 15,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "cc0eff09881a6394eba9cc5b933f182b273892da43a142bbf8a35ba433dce63f",
+        "rows": [
+          {
+            "member_names": {
+              "source": "sample"
+            },
+            "members": [
+              "one",
+              "two"
+            ],
+            "name": "sample_name",
+            "privileged": true,
+            "sid": "sample_sid"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdA9lc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBjYzBlZmYwOTg4MWE2Mzk0ZWJhOWNjNWI5MzNmMTgyYjI3Mzg5MmRhNDNhMTQyYmJmOGEzNWJhNDMzZGNlNjNmZHJvd3OBpWxtZW1iZXJfbmFtZXOhZnNvdXJjZWZzYW1wbGVnbWVtYmVyc4Jjb25lY3R3b2RuYW1la3NhbXBsZV9uYW1lanByaXZpbGVnZWT1Y3NpZGpzYW1wbGVfc2lk/w==",
+      "content_hash": "cc0eff09881a6394eba9cc5b933f182b273892da43a142bbf8a35ba433dce63f",
+      "excluded_fields": [
+        [
+          "member_names"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1307:linux",
+      "description": "1307:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1307,
+      "os": "linux",
+      "value": {
+        "snapshot": 16,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "31af4fa310b6f6dd4539575967b494b315e56b7ac4207f2f3e6776014c2f1814",
+        "rows": [
+          {
+            "gid": 42,
+            "members": [
+              "one",
+              "two"
+            ],
+            "name": "sample_name",
+            "privileged": true
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBBlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEAzMWFmNGZhMzEwYjZmNmRkNDUzOTU3NTk2N2I0OTRiMzE1ZTU2YjdhYzQyMDdmMmYzZTY3NzYwMTRjMmYxODE0ZHJvd3OBpGNnaWQYKmdtZW1iZXJzgmNvbmVjdHdvZG5hbWVrc2FtcGxlX25hbWVqcHJpdmlsZWdlZPX/",
+      "content_hash": "31af4fa310b6f6dd4539575967b494b315e56b7ac4207f2f3e6776014c2f1814",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1308:windows",
+      "description": "1308:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1308,
+      "os": "windows",
+      "value": {
+        "snapshot": 17,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "a9ed1de5bfca69d0ab6b0e769952944579c36be29dc2b5a06c56a161ca045db0",
+        "rows": [
+          {
+            "command": "sample_command",
+            "enabled": true,
+            "image_path": "sample_image_path",
+            "location": "sample_location",
+            "name": "sample_name",
+            "trigger": "sample_trigger",
+            "user": "sample_user"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBFlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBhOWVkMWRlNWJmY2E2OWQwYWI2YjBlNzY5OTUyOTQ0NTc5YzM2YmUyOWRjMmI1YTA2YzU2YTE2MWNhMDQ1ZGIwZHJvd3OBp2djb21tYW5kbnNhbXBsZV9jb21tYW5kZ2VuYWJsZWT1amltYWdlX3BhdGhxc2FtcGxlX2ltYWdlX3BhdGhobG9jYXRpb25vc2FtcGxlX2xvY2F0aW9uZG5hbWVrc2FtcGxlX25hbWVndHJpZ2dlcm5zYW1wbGVfdHJpZ2dlcmR1c2Vya3NhbXBsZV91c2Vy/w==",
+      "content_hash": "a9ed1de5bfca69d0ab6b0e769952944579c36be29dc2b5a06c56a161ca045db0",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1308:linux",
+      "description": "1308:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1308,
+      "os": "linux",
+      "value": {
+        "snapshot": 18,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "a9ed1de5bfca69d0ab6b0e769952944579c36be29dc2b5a06c56a161ca045db0",
+        "rows": [
+          {
+            "command": "sample_command",
+            "enabled": true,
+            "image_path": "sample_image_path",
+            "location": "sample_location",
+            "name": "sample_name",
+            "trigger": "sample_trigger",
+            "user": "sample_user"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBJlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBhOWVkMWRlNWJmY2E2OWQwYWI2YjBlNzY5OTUyOTQ0NTc5YzM2YmUyOWRjMmI1YTA2YzU2YTE2MWNhMDQ1ZGIwZHJvd3OBp2djb21tYW5kbnNhbXBsZV9jb21tYW5kZ2VuYWJsZWT1amltYWdlX3BhdGhxc2FtcGxlX2ltYWdlX3BhdGhobG9jYXRpb25vc2FtcGxlX2xvY2F0aW9uZG5hbWVrc2FtcGxlX25hbWVndHJpZ2dlcm5zYW1wbGVfdHJpZ2dlcmR1c2Vya3NhbXBsZV91c2Vy/w==",
+      "content_hash": "a9ed1de5bfca69d0ab6b0e769952944579c36be29dc2b5a06c56a161ca045db0",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1309:windows",
+      "description": "1309:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1309,
+      "os": "windows",
+      "value": {
+        "snapshot": 19,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "35d3a794c9777f1b6afbeea6b618395f27ecf76cd0314175bc94d42b95256031",
+        "rows": [
+          {
+            "loaded": true,
+            "name": "sample_name",
+            "path": "sample_path",
+            "sha256": "sample_sha256",
+            "signed": true,
+            "signer": "sample_signer",
+            "size": 42
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBNlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEAzNWQzYTc5NGM5Nzc3ZjFiNmFmYmVlYTZiNjE4Mzk1ZjI3ZWNmNzZjZDAzMTQxNzViYzk0ZDQyYjk1MjU2MDMxZHJvd3OBp2Zsb2FkZWT1ZG5hbWVrc2FtcGxlX25hbWVkcGF0aGtzYW1wbGVfcGF0aGZzaGEyNTZtc2FtcGxlX3NoYTI1NmZzaWduZWT1ZnNpZ25lcm1zYW1wbGVfc2lnbmVyZHNpemUYKv8=",
+      "content_hash": "35d3a794c9777f1b6afbeea6b618395f27ecf76cd0314175bc94d42b95256031",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1309:linux",
+      "description": "1309:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1309,
+      "os": "linux",
+      "value": {
+        "snapshot": 20,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "d339e1ffdb4a9efa9ab7a631562d5de465d0504732d60b1b59ac0b56c6942ab5",
+        "rows": [
+          {
+            "loaded": true,
+            "name": "sample_name",
+            "path": "sample_path",
+            "sha256": "sample_sha256",
+            "signed": true,
+            "signer": "sample_signer",
+            "size": 42,
+            "taint": "sample_taint"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBRlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBkMzM5ZTFmZmRiNGE5ZWZhOWFiN2E2MzE1NjJkNWRlNDY1ZDA1MDQ3MzJkNjBiMWI1OWFjMGI1NmM2OTQyYWI1ZHJvd3OBqGZsb2FkZWT1ZG5hbWVrc2FtcGxlX25hbWVkcGF0aGtzYW1wbGVfcGF0aGZzaGEyNTZtc2FtcGxlX3NoYTI1NmZzaWduZWT1ZnNpZ25lcm1zYW1wbGVfc2lnbmVyZHNpemUYKmV0YWludGxzYW1wbGVfdGFpbnT/",
+      "content_hash": "d339e1ffdb4a9efa9ab7a631562d5de465d0504732d60b1b59ac0b56c6942ab5",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1310:windows",
+      "description": "1310:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1310,
+      "os": "windows",
+      "value": {
+        "snapshot": 21,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "0db76ae9ffd1b40da7e01ac2940ffef9ff4755a3436594c0580e72d441a8945f",
+        "rows": [
+          {
+            "issuer": "sample_issuer",
+            "not_after": "2026-01-02T03:04:05Z",
+            "not_before": "2026-01-02T03:04:05Z",
+            "sha256": "sample_sha256",
+            "store": "sample_store",
+            "subject": "sample_subject",
+            "user_sid": "sample_user_sid"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBVlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEAwZGI3NmFlOWZmZDFiNDBkYTdlMDFhYzI5NDBmZmVmOWZmNDc1NWEzNDM2NTk0YzA1ODBlNzJkNDQxYTg5NDVmZHJvd3OBp2Zpc3N1ZXJtc2FtcGxlX2lzc3Vlcmlub3RfYWZ0ZXJ0MjAyNi0wMS0wMlQwMzowNDowNVpqbm90X2JlZm9yZXQyMDI2LTAxLTAyVDAzOjA0OjA1WmZzaGEyNTZtc2FtcGxlX3NoYTI1NmVzdG9yZWxzYW1wbGVfc3RvcmVnc3ViamVjdG5zYW1wbGVfc3ViamVjdGh1c2VyX3NpZG9zYW1wbGVfdXNlcl9zaWT/",
+      "content_hash": "0db76ae9ffd1b40da7e01ac2940ffef9ff4755a3436594c0580e72d441a8945f",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1310:linux",
+      "description": "1310:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1310,
+      "os": "linux",
+      "value": {
+        "snapshot": 22,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "157c665e550ce41787a086fc20e854c7731beeaaaa4120164693c86f2fff691a",
+        "rows": [
+          {
+            "issuer": "sample_issuer",
+            "not_after": "2026-01-02T03:04:05Z",
+            "not_before": "2026-01-02T03:04:05Z",
+            "sha256": "sample_sha256",
+            "source": "sample_source",
+            "store": "sample_store",
+            "subject": "sample_subject"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBZlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEAxNTdjNjY1ZTU1MGNlNDE3ODdhMDg2ZmMyMGU4NTRjNzczMWJlZWFhYWE0MTIwMTY0NjkzYzg2ZjJmZmY2OTFhZHJvd3OBp2Zpc3N1ZXJtc2FtcGxlX2lzc3Vlcmlub3RfYWZ0ZXJ0MjAyNi0wMS0wMlQwMzowNDowNVpqbm90X2JlZm9yZXQyMDI2LTAxLTAyVDAzOjA0OjA1WmZzaGEyNTZtc2FtcGxlX3NoYTI1NmZzb3VyY2Vtc2FtcGxlX3NvdXJjZWVzdG9yZWxzYW1wbGVfc3RvcmVnc3ViamVjdG5zYW1wbGVfc3ViamVjdP8=",
+      "content_hash": "157c665e550ce41787a086fc20e854c7731beeaaaa4120164693c86f2fff691a",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1311:windows",
+      "description": "1311:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1311,
+      "os": "windows",
+      "value": {
+        "snapshot": 23,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "cbffb30e44a8fdb8818abcf48bdd3235c8241c009781fcd12fca09e4085e9383",
+        "rows": [
+          {
+            "detail": {
+              "source": "sample"
+            },
+            "feature": "defender_signature_age",
+            "scope": "sample_scope",
+            "state": "sample_state"
+          },
+          {
+            "detail": {
+              "source": "sample"
+            },
+            "feature": "sample_feature",
+            "scope": "sample_scope",
+            "state": "sample_state"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBdlc3RhdGVkZnVsbGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBjYmZmYjMwZTQ0YThmZGI4ODE4YWJjZjQ4YmRkMzIzNWM4MjQxYzAwOTc4MWZjZDEyZmNhMDllNDA4NWU5MzgzZHJvd3OCpGZkZXRhaWyhZnNvdXJjZWZzYW1wbGVnZmVhdHVyZXZkZWZlbmRlcl9zaWduYXR1cmVfYWdlZXNjb3BlbHNhbXBsZV9zY29wZWVzdGF0ZWxzYW1wbGVfc3RhdGWkZmRldGFpbKFmc291cmNlZnNhbXBsZWdmZWF0dXJlbnNhbXBsZV9mZWF0dXJlZXNjb3BlbHNhbXBsZV9zY29wZWVzdGF0ZWxzYW1wbGVfc3RhdGX/",
+      "content_hash": "cbffb30e44a8fdb8818abcf48bdd3235c8241c009781fcd12fca09e4085e9383",
+      "excluded_fields": [
+        [
+          "detail"
+        ],
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1311:linux",
+      "description": "1311:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1311,
+      "os": "linux",
+      "value": {
+        "snapshot": 24,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "cbffb30e44a8fdb8818abcf48bdd3235c8241c009781fcd12fca09e4085e9383",
+        "rows": [
+          {
+            "detail": {
+              "source": "sample"
+            },
+            "feature": "defender_signature_age",
+            "scope": "sample_scope",
+            "state": "sample_state"
+          },
+          {
+            "detail": {
+              "source": "sample"
+            },
+            "feature": "sample_feature",
+            "scope": "sample_scope",
+            "state": "sample_state"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBgYZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMBbGNvbnRlbnRfaGFzaHhAY2JmZmIzMGU0NGE4ZmRiODgxOGFiY2Y0OGJkZDMyMzVjODI0MWMwMDk3ODFmY2QxMmZjYTA5ZTQwODVlOTM4M2Ryb3dzgqRmZGV0YWlsoWZzb3VyY2Vmc2FtcGxlZ2ZlYXR1cmV2ZGVmZW5kZXJfc2lnbmF0dXJlX2FnZWVzY29wZWxzYW1wbGVfc2NvcGVlc3RhdGVsc2FtcGxlX3N0YXRlpGZkZXRhaWyhZnNvdXJjZWZzYW1wbGVnZmVhdHVyZW5zYW1wbGVfZmVhdHVyZWVzY29wZWxzYW1wbGVfc2NvcGVlc3RhdGVsc2FtcGxlX3N0YXRl/w==",
+      "content_hash": "cbffb30e44a8fdb8818abcf48bdd3235c8241c009781fcd12fca09e4085e9383",
+      "excluded_fields": [
+        [
+          "detail"
+        ],
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1312:windows",
+      "description": "1312:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1312,
+      "os": "windows",
+      "value": {
+        "snapshot": 25,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "d4b349d2760ffec6be951724a9991887b2c580a7b309246f415304c5c5757575",
+        "rows": [
+          {
+            "action": "sample_action",
+            "default_inbound": "sample_default_inbound",
+            "default_outbound": "sample_default_outbound",
+            "direction": "sample_direction",
+            "enabled": true,
+            "group": "sample_group",
+            "local_addresses": [
+              "one",
+              "two"
+            ],
+            "local_ports": [
+              "one",
+              "two"
+            ],
+            "name": "sample_name",
+            "profiles": [
+              "one",
+              "two"
+            ],
+            "program": "sample_program",
+            "protocol": "sample_protocol",
+            "remote_addresses": [
+              "one",
+              "two"
+            ],
+            "remote_ports": [
+              "one",
+              "two"
+            ],
+            "row_type": "sample_row_type",
+            "rule_hash": "sample_rule_hash",
+            "service": "sample_service"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBgZZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMBbGNvbnRlbnRfaGFzaHhAZDRiMzQ5ZDI3NjBmZmVjNmJlOTUxNzI0YTk5OTE4ODdiMmM1ODBhN2IzMDkyNDZmNDE1MzA0YzVjNTc1NzU3NWRyb3dzgbFmYWN0aW9ubXNhbXBsZV9hY3Rpb25vZGVmYXVsdF9pbmJvdW5kdnNhbXBsZV9kZWZhdWx0X2luYm91bmRwZGVmYXVsdF9vdXRib3VuZHdzYW1wbGVfZGVmYXVsdF9vdXRib3VuZGlkaXJlY3Rpb25wc2FtcGxlX2RpcmVjdGlvbmdlbmFibGVk9WVncm91cGxzYW1wbGVfZ3JvdXBvbG9jYWxfYWRkcmVzc2VzgmNvbmVjdHdva2xvY2FsX3BvcnRzgmNvbmVjdHdvZG5hbWVrc2FtcGxlX25hbWVocHJvZmlsZXOCY29uZWN0d29ncHJvZ3JhbW5zYW1wbGVfcHJvZ3JhbWhwcm90b2NvbG9zYW1wbGVfcHJvdG9jb2xwcmVtb3RlX2FkZHJlc3Nlc4Jjb25lY3R3b2xyZW1vdGVfcG9ydHOCY29uZWN0d29ocm93X3R5cGVvc2FtcGxlX3Jvd190eXBlaXJ1bGVfaGFzaHBzYW1wbGVfcnVsZV9oYXNoZ3NlcnZpY2Vuc2FtcGxlX3NlcnZpY2X/",
+      "content_hash": "d4b349d2760ffec6be951724a9991887b2c580a7b309246f415304c5c5757575",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1312:linux",
+      "description": "1312:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1312,
+      "os": "linux",
+      "value": {
+        "snapshot": 26,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "2e0641f4c1b05c94d16256dbb845d08fa451643c1802d6e34129080cef0b0eb6",
+        "rows": [
+          {
+            "action": "sample_action",
+            "backend": "sample_backend",
+            "chain": "sample_chain",
+            "devices": [
+              "one",
+              "two"
+            ],
+            "direction": "sample_direction",
+            "enabled": true,
+            "expr": "sample_expr",
+            "family": "sample_family",
+            "group": "sample_group",
+            "handle": "sample_handle",
+            "hook": "sample_hook",
+            "local_addresses": [
+              "one",
+              "two"
+            ],
+            "local_ports": [
+              "one",
+              "two"
+            ],
+            "name": "sample_name",
+            "policy": "sample_policy",
+            "position": 42,
+            "priority": 42,
+            "profiles": [
+              "one",
+              "two"
+            ],
+            "program": "sample_program",
+            "protocol": "sample_protocol",
+            "remote_addresses": [
+              "one",
+              "two"
+            ],
+            "remote_ports": [
+              "one",
+              "two"
+            ],
+            "row_type": "sample_row_type",
+            "rule_hash": "sample_rule_hash",
+            "service": "sample_service",
+            "table": "sample_table"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBgaZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMBbGNvbnRlbnRfaGFzaHhAMmUwNjQxZjRjMWIwNWM5NGQxNjI1NmRiYjg0NWQwOGZhNDUxNjQzYzE4MDJkNmUzNDEyOTA4MGNlZjBiMGViNmRyb3dzgbgaZmFjdGlvbm1zYW1wbGVfYWN0aW9uZ2JhY2tlbmRuc2FtcGxlX2JhY2tlbmRlY2hhaW5sc2FtcGxlX2NoYWluZ2RldmljZXOCY29uZWN0d29pZGlyZWN0aW9ucHNhbXBsZV9kaXJlY3Rpb25nZW5hYmxlZPVkZXhwcmtzYW1wbGVfZXhwcmZmYW1pbHltc2FtcGxlX2ZhbWlseWVncm91cGxzYW1wbGVfZ3JvdXBmaGFuZGxlbXNhbXBsZV9oYW5kbGVkaG9va2tzYW1wbGVfaG9va29sb2NhbF9hZGRyZXNzZXOCY29uZWN0d29rbG9jYWxfcG9ydHOCY29uZWN0d29kbmFtZWtzYW1wbGVfbmFtZWZwb2xpY3ltc2FtcGxlX3BvbGljeWhwb3NpdGlvbhgqaHByaW9yaXR5GCpocHJvZmlsZXOCY29uZWN0d29ncHJvZ3JhbW5zYW1wbGVfcHJvZ3JhbWhwcm90b2NvbG9zYW1wbGVfcHJvdG9jb2xwcmVtb3RlX2FkZHJlc3Nlc4Jjb25lY3R3b2xyZW1vdGVfcG9ydHOCY29uZWN0d29ocm93X3R5cGVvc2FtcGxlX3Jvd190eXBlaXJ1bGVfaGFzaHBzYW1wbGVfcnVsZV9oYXNoZ3NlcnZpY2Vuc2FtcGxlX3NlcnZpY2VldGFibGVsc2FtcGxlX3RhYmxl/w==",
+      "content_hash": "2e0641f4c1b05c94d16256dbb845d08fa451643c1802d6e34129080cef0b0eb6",
+      "excluded_fields": [
+        [
+          "handle"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1313:windows",
+      "description": "1313:windows; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1313,
+      "os": "windows",
+      "value": {
+        "snapshot": 27,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "b9c627ec22bf5be91dd8c9f06410b816380daaea15963ca9b1f7dbb3cbe28774",
+        "rows": [
+          {
+            "id": "sample_id",
+            "installed_at": "2026-01-02T03:04:05Z",
+            "result": "sample_result",
+            "source": "sample_source",
+            "title": "sample_title"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBgbZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMBbGNvbnRlbnRfaGFzaHhAYjljNjI3ZWMyMmJmNWJlOTFkZDhjOWYwNjQxMGI4MTYzODBkYWFlYTE1OTYzY2E5YjFmN2RiYjNjYmUyODc3NGRyb3dzgaViaWRpc2FtcGxlX2lkbGluc3RhbGxlZF9hdHQyMDI2LTAxLTAyVDAzOjA0OjA1WmZyZXN1bHRtc2FtcGxlX3Jlc3VsdGZzb3VyY2Vtc2FtcGxlX3NvdXJjZWV0aXRsZWxzYW1wbGVfdGl0bGX/",
+      "content_hash": "b9c627ec22bf5be91dd8c9f06410b816380daaea15963ca9b1f7dbb3cbe28774",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "1313:linux",
+      "description": "1313:linux; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1313,
+      "os": "linux",
+      "value": {
+        "snapshot": 28,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "b9c627ec22bf5be91dd8c9f06410b816380daaea15963ca9b1f7dbb3cbe28774",
+        "rows": [
+          {
+            "id": "sample_id",
+            "installed_at": "2026-01-02T03:04:05Z",
+            "result": "sample_result",
+            "source": "sample_source",
+            "title": "sample_title"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBgcZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMBbGNvbnRlbnRfaGFzaHhAYjljNjI3ZWMyMmJmNWJlOTFkZDhjOWYwNjQxMGI4MTYzODBkYWFlYTE1OTYzY2E5YjFmN2RiYjNjYmUyODc3NGRyb3dzgaViaWRpc2FtcGxlX2lkbGluc3RhbGxlZF9hdHQyMDI2LTAxLTAyVDAzOjA0OjA1WmZyZXN1bHRtc2FtcGxlX3Jlc3VsdGZzb3VyY2Vtc2FtcGxlX3NvdXJjZWV0aXRsZWxzYW1wbGVfdGl0bGX/",
+      "content_hash": "b9c627ec22bf5be91dd8c9f06410b816380daaea15963ca9b1f7dbb3cbe28774",
+      "excluded_fields": [
+        []
+      ],
+      "decodes": true
+    },
+    {
+      "name": "split_partial:1",
+      "description": "split_partial:1; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1307,
+      "os": "windows",
+      "value": {
+        "snapshot": 100,
+        "state": "full",
+        "part": 1,
+        "parts": 2,
+        "content_hash": "a107dbd97ec6d4973959fbf3de6afc70e73f6b24655ba117d58ce35e5aca432d",
+        "partial": true,
+        "error": {
+          "code": "truncated",
+          "message": "source exceeded collection limit"
+        },
+        "rows": [
+          {
+            "member_names": {
+              "source": "sample"
+            },
+            "members": [
+              "one",
+              "two"
+            ],
+            "name": "second_group",
+            "privileged": true,
+            "sid": "sample_sid"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBhkZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMCbGNvbnRlbnRfaGFzaHhAYTEwN2RiZDk3ZWM2ZDQ5NzM5NTlmYmYzZGU2YWZjNzBlNzNmNmIyNDY1NWJhMTE3ZDU4Y2UzNWU1YWNhNDMyZGdwYXJ0aWFs9WVlcnJvcqJkY29kZWl0cnVuY2F0ZWRnbWVzc2FnZXggc291cmNlIGV4Y2VlZGVkIGNvbGxlY3Rpb24gbGltaXRkcm93c4GlbG1lbWJlcl9uYW1lc6Fmc291cmNlZnNhbXBsZWdtZW1iZXJzgmNvbmVjdHdvZG5hbWVsc2Vjb25kX2dyb3VwanByaXZpbGVnZWT1Y3NpZGpzYW1wbGVfc2lk/w==",
+      "content_hash": "a107dbd97ec6d4973959fbf3de6afc70e73f6b24655ba117d58ce35e5aca432d",
+      "excluded_fields": [
+        [
+          "member_names"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "split_partial:2",
+      "description": "split_partial:2; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1307,
+      "os": "windows",
+      "value": {
+        "snapshot": 100,
+        "state": "full",
+        "part": 2,
+        "parts": 2,
+        "content_hash": "a107dbd97ec6d4973959fbf3de6afc70e73f6b24655ba117d58ce35e5aca432d",
+        "partial": true,
+        "error": {
+          "code": "truncated",
+          "message": "source exceeded collection limit"
+        },
+        "rows": [
+          {
+            "member_names": {
+              "source": "sample"
+            },
+            "members": [
+              "one",
+              "two"
+            ],
+            "name": "sample_name",
+            "privileged": true,
+            "sid": "sample_sid",
+            "truncated": true
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBhkZXN0YXRlZGZ1bGxkcGFydAJlcGFydHMCbGNvbnRlbnRfaGFzaHhAYTEwN2RiZDk3ZWM2ZDQ5NzM5NTlmYmYzZGU2YWZjNzBlNzNmNmIyNDY1NWJhMTE3ZDU4Y2UzNWU1YWNhNDMyZGdwYXJ0aWFs9WVlcnJvcqJkY29kZWl0cnVuY2F0ZWRnbWVzc2FnZXggc291cmNlIGV4Y2VlZGVkIGNvbGxlY3Rpb24gbGltaXRkcm93c4GmbG1lbWJlcl9uYW1lc6Fmc291cmNlZnNhbXBsZWdtZW1iZXJzgmNvbmVjdHdvZG5hbWVrc2FtcGxlX25hbWVqcHJpdmlsZWdlZPVjc2lkanNhbXBsZV9zaWRpdHJ1bmNhdGVk9f8=",
+      "content_hash": "a107dbd97ec6d4973959fbf3de6afc70e73f6b24655ba117d58ce35e5aca432d",
+      "excluded_fields": [
+        [
+          "member_names"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "partial",
+      "description": "partial; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1300,
+      "os": "windows",
+      "value": {
+        "snapshot": 101,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "fafbc782b0a7b7cff7eeb0308568337b81004c88bb8e71dc0925677032435c55",
+        "partial": true,
+        "error": {
+          "code": "truncated",
+          "message": "source exceeded collection limit"
+        },
+        "rows": [
+          {
+            "build": "sample_build",
+            "domain": "sample_domain",
+            "domain_role": "sample_domain_role",
+            "edition": "sample_edition",
+            "install_time": "2026-01-02T03:04:05Z",
+            "last_boot": "2026-01-02T03:04:05Z",
+            "name": "sample_name",
+            "timezone": "sample_timezone",
+            "version": "sample_version"
+          }
+        ]
+      },
+      "cbor": "v2hzbmFwc2hvdBhlZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMBbGNvbnRlbnRfaGFzaHhAZmFmYmM3ODJiMGE3YjdjZmY3ZWViMDMwODU2ODMzN2I4MTAwNGM4OGJiOGU3MWRjMDkyNTY3NzAzMjQzNWM1NWdwYXJ0aWFs9WVlcnJvcqJkY29kZWl0cnVuY2F0ZWRnbWVzc2FnZXggc291cmNlIGV4Y2VlZGVkIGNvbGxlY3Rpb24gbGltaXRkcm93c4GpZWJ1aWxkbHNhbXBsZV9idWlsZGZkb21haW5tc2FtcGxlX2RvbWFpbmtkb21haW5fcm9sZXJzYW1wbGVfZG9tYWluX3JvbGVnZWRpdGlvbm5zYW1wbGVfZWRpdGlvbmxpbnN0YWxsX3RpbWV0MjAyNi0wMS0wMlQwMzowNDowNVppbGFzdF9ib290dDIwMjYtMDEtMDJUMDM6MDQ6MDVaZG5hbWVrc2FtcGxlX25hbWVodGltZXpvbmVvc2FtcGxlX3RpbWV6b25lZ3ZlcnNpb25uc2FtcGxlX3ZlcnNpb27/",
+      "content_hash": "fafbc782b0a7b7cff7eeb0308568337b81004c88bb8e71dc0925677032435c55",
+      "excluded_fields": [
+        [
+          "last_boot"
+        ]
+      ],
+      "decodes": true
+    },
+    {
+      "name": "unchanged",
+      "description": "unchanged; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1300,
+      "os": "windows",
+      "value": {
+        "snapshot": 102,
+        "state": "unchanged",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "fafbc782b0a7b7cff7eeb0308568337b81004c88bb8e71dc0925677032435c55",
+        "same_as": 1
+      },
+      "cbor": "v2hzbmFwc2hvdBhmZXN0YXRlaXVuY2hhbmdlZGRwYXJ0AWVwYXJ0cwFsY29udGVudF9oYXNoeEBmYWZiYzc4MmIwYTdiN2NmZjdlZWIwMzA4NTY4MzM3YjgxMDA0Yzg4YmI4ZTcxZGMwOTI1Njc3MDMyNDM1YzU1Z3NhbWVfYXMB/w==",
+      "content_hash": "fafbc782b0a7b7cff7eeb0308568337b81004c88bb8e71dc0925677032435c55",
+      "excluded_fields": [],
+      "decodes": true
+    },
+    {
+      "name": "failed",
+      "description": "failed; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1313,
+      "os": "linux",
+      "value": {
+        "snapshot": 103,
+        "state": "failed",
+        "part": 1,
+        "parts": 1,
+        "error": {
+          "code": "not_applicable",
+          "message": "not applicable to this host"
+        }
+      },
+      "cbor": "v2hzbmFwc2hvdBhnZXN0YXRlZmZhaWxlZGRwYXJ0AWVwYXJ0cwFlZXJyb3KiZGNvZGVubm90X2FwcGxpY2FibGVnbWVzc2FnZXgbbm90IGFwcGxpY2FibGUgdG8gdGhpcyBob3N0/w==",
+      "excluded_fields": [],
+      "decodes": true
+    },
+    {
+      "name": "invalid:nested",
+      "description": "invalid:nested; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1300,
+      "os": "windows",
+      "value": {
+        "snapshot": 104,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "rows": [
+          {
+            "bad": [
+              []
+            ]
+          }
+        ]
+      },
+      "cbor": "pmhzbmFwc2hvdBhoZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMBbGNvbnRlbnRfaGFzaHhAZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NWRyb3dzgaFjYmFkgYA=",
+      "content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "excluded_fields": [],
+      "decodes": false
+    },
+    {
+      "name": "invalid:bytes",
+      "description": "invalid:bytes; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1300,
+      "os": "windows",
+      "value": {
+        "snapshot": 104,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "rows": [
+          {
+            "bad": "/w=="
+          }
+        ]
+      },
+      "cbor": "pmhzbmFwc2hvdBhoZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMBbGNvbnRlbnRfaGFzaHhAZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NWRyb3dzgaFjYmFkQf8=",
+      "content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "excluded_fields": [],
+      "decodes": false
+    },
+    {
+      "name": "invalid:null",
+      "description": "invalid:null; excluded_fields lists the omitted hash keys for each row.",
+      "kind": 1300,
+      "os": "windows",
+      "value": {
+        "snapshot": 104,
+        "state": "full",
+        "part": 1,
+        "parts": 1,
+        "content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "rows": [
+          {
+            "bad": null
+          }
+        ]
+      },
+      "cbor": "pmhzbmFwc2hvdBhoZXN0YXRlZGZ1bGxkcGFydAFlcGFydHMBbGNvbnRlbnRfaGFzaHhAZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NWRyb3dzgaFjYmFk9g==",
+      "content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "excluded_fields": [],
+      "decodes": false
+    }
+  ]
+}
