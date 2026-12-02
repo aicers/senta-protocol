@@ -9,8 +9,8 @@ use crate::cases::{
     copy_deleted_by_a_full_buffer_with_a_waiting_record,
     entry_changed_after_a_rollback_then_resumed, entry_restored_at_k,
     expired_between_transition_and_resume, forgotten_stream_reopened, notices_failing_twice,
-    record_recovered_after_a_rollback, same_stream_with_dropped_and_records,
-    stored_record_waiting_again_after_a_rollback,
+    record_recovered_after_a_rollback, rollback_then_entry_restore,
+    same_stream_with_dropped_and_records, stored_record_waiting_again_after_a_rollback,
 };
 use crate::fixture::{
     E1, E2,
@@ -268,6 +268,56 @@ fn a_record_recovered_after_a_rollback_and_not_stored_again_is_caught() {
             !(c.ev > last && matches!(&c.item, CommitItem::Record { mark: Some(m), .. } if *m == p))
         });
     });
+}
+
+#[test]
+fn a_record_missing_from_the_restored_contents_is_caught() {
+    caught(
+        rollback_then_entry_restore().finish(All),
+        "omission: record 2 ",
+        |trace| {
+            for event in &mut trace.events {
+                if let Ev::EntryRestored { records, .. } = event {
+                    records.remove(&2);
+                }
+            }
+        },
+    );
+}
+
+#[test]
+fn a_record_restored_at_another_entry_does_not_cover_the_recovery() {
+    caught(
+        rollback_then_entry_restore().finish(All),
+        "omission: record 2 ",
+        |trace| {
+            for event in &mut trace.events {
+                if let Ev::EntryRestored { entry, records } = event
+                    && records.contains(&2)
+                {
+                    *entry = E2;
+                }
+            }
+        },
+    );
+}
+
+#[test]
+fn a_record_restored_only_before_its_recovery_is_still_missing() {
+    caught(
+        rollback_then_entry_restore().finish(All),
+        "omission: record 2 ",
+        |trace| {
+            let restores: Vec<_> = trace
+                .events
+                .iter()
+                .enumerate()
+                .filter_map(|(ev, event)| matches!(event, Ev::EntryRestored { .. }).then_some(ev))
+                .collect();
+            assert_eq!(restores.len(), 2);
+            trace.events.swap(restores[0], restores[1]);
+        },
+    );
 }
 
 #[test]

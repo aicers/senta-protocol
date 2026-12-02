@@ -217,6 +217,13 @@ pub enum Ev {
     },
     /// The endpoint lost state.
     EndpointLoss,
+    /// Records actually present in an entry's store after a snapshot was
+    /// restored, read from their bytes rather than its sequence state.
+    /// Restoration makes them durable again without another commit.
+    EntryRestored {
+        entry: Uuid,
+        records: BTreeSet<Mark>,
+    },
     /// An entry forgot the closed streams it no longer remembers: the
     /// commits of this event's index.
     Pruned,
