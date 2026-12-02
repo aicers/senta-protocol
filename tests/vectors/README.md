@@ -352,7 +352,8 @@ Every map and array in the bytes has a definite length, every integer is
 in its shortest form, every map's keys are text strings in the order the
 JSON view lists them, and an optional field without a value is left out,
 never written as null. An encoder that follows these rules and the view
-writes exactly `cbor`.
+writes exactly `cbor`. The same rules hold for the `cbor` of
+`host_state.json` (see Host-state bodies).
 
 ### The JSON view
 
@@ -603,6 +604,16 @@ the keys omitted from hashing. List elements keep their input order.
 The invalid `bytes` case represents its byte-string cell as standard base64
 in the readable view; the other invalid cells use ordinary JSON arrays or
 null. These bodies must fail decoding. All other cases must decode and
-encode back to their given bytes. The `senta-policy:valid_host_state` JWS
+encode back to their given bytes.
+
+A case's `cbor` is the body alone, exactly as a record carries it under
+its `body` key. It follows the encoding rules of `control_cbor.json` and
+`active_list.json`: every map and array, the envelope included, has a
+definite length, every integer is in its shortest form, and map keys are
+in the order the readable `value` lists them. A decoder also accepts an
+envelope written as an indefinite-length map; an encoder never writes
+one.
+
+The `senta-policy:valid_host_state` JWS
 case shows optional `host_state` immediately after `status_ui`, decimal kind
 keys and each table's `enabled`, `interval_secs` member order.

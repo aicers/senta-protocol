@@ -505,3 +505,44 @@ fn content_hash_matches_an_independent_sha256_vector() {
         "eb989b4a620fd259ae02181bdab4fc3eb6dc6b45eb7322999bb1416bce318926"
     );
 }
+
+#[test]
+fn envelopes_encode_with_definite_lengths_and_indefinite_ones_still_decode() {
+    for body in [
+        full(),
+        HostStateBody {
+            partial: Some(true),
+            error: Some(error()),
+            ..full()
+        },
+        HostStateBody {
+            state: State::Unchanged,
+            same_as: Some(1),
+            rows: None,
+            ..full()
+        },
+        HostStateBody {
+            state: State::Failed,
+            content_hash: None,
+            error: Some(error()),
+            rows: None,
+            ..full()
+        },
+    ] {
+        let bytes = cbor::to_vec(&body).unwrap();
+        // `raw` re-encodes through `ciborium::Value`, which writes every
+        // length, so the envelope's own bytes must equal its output.
+        assert_eq!(bytes, raw(&body, &[]));
+        // A map head with its entry count in the low five bits (under 24).
+        let (&head, entries) = bytes.split_first().unwrap();
+        assert!((0xa0..0xb8).contains(&head), "{head:#04x}");
+
+        // The same entries in an indefinite-length map still decode.
+        let mut indefinite = vec![0xbf];
+        indefinite.extend_from_slice(entries);
+        indefinite.push(0xff);
+        let decoded: HostStateBody = cbor::from_slice(&indefinite).unwrap();
+        assert_eq!(decoded, body);
+        assert_eq!(cbor::to_vec(&decoded).unwrap(), bytes);
+    }
+}

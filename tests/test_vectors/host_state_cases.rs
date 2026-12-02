@@ -3,14 +3,17 @@ use std::collections::BTreeMap;
 
 use ciborium::Value as CborValue;
 use senta_protocol::connection::cbor;
+use senta_protocol::host::{CollectionMode, OsFamily, OsInfo};
 use senta_protocol::telemetry::host_state::{
     CollectionError, ErrorCode, FieldType, FillingOs, HostStateBody, Row, Scalar, State, Value,
     content_hash, fields,
 };
-use senta_protocol::telemetry::kind;
+use senta_protocol::telemetry::{NetStateSource, Record, RecordHeader, kind};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::cbor_cases::{Schema, b64_standard, b64_standard_decode, view};
+use crate::fixtures;
 use crate::json::J;
 use crate::model::{Category, FORMAT_VERSION, VectorFile};
 
@@ -245,6 +248,40 @@ pub fn file() -> VectorFile<Case> {
     }
 }
 
+/// Returns the bytes of a record carrying `body` as a host-state record of
+/// `kind` from an `os` host, as a sender writes them.
+fn record_bytes(kind: u16, os: &str, body: &HostStateBody) -> Vec<u8> {
+    let family = if os == "windows" {
+        OsFamily::Windows
+    } else {
+        OsFamily::Linux
+    };
+    let record = Record {
+        header: RecordHeader {
+            endpoint_id: Uuid::from_u128(1),
+            stream: Uuid::from_u128(2),
+            seq: 1,
+            event_time: fixtures::now(),
+            collected_at: fixtures::now(),
+            clock_offset: None,
+            hostname: "host".into(),
+            ips: vec![],
+            default_route_ip: None,
+            net_state_source: NetStateSource::Unknown,
+            os: OsInfo {
+                family,
+                version: "1".into(),
+            },
+            collection_mode: CollectionMode::Extended,
+            process_key: None,
+        },
+        kind,
+        schema: kind::info(kind).unwrap().schema(),
+        body: body.to_body().unwrap(),
+    };
+    record.to_bytes().unwrap()
+}
+
 pub fn check(file: &VectorFile<Case>) -> Vec<String> {
     let mut errors = Vec::new();
     let mut multipart: BTreeMap<(u16, u64), Vec<HostStateBody>> = BTreeMap::new();
@@ -274,6 +311,13 @@ pub fn check(file: &VectorFile<Case>) -> Vec<String> {
                 }
                 if cbor::to_vec(&body).unwrap() != bytes {
                     errors.push(format!("{}: encoding mismatch", case.name));
+                }
+                // The body is the record's last entry, after its `body` key,
+                // so a record carrying it ends with those exact bytes.
+                let mut tail = b"\x64body".to_vec();
+                tail.extend_from_slice(&bytes);
+                if !record_bytes(case.kind, &case.os, &body).ends_with(&tail) {
+                    errors.push(format!("{}: record body bytes mismatch", case.name));
                 }
                 let exclusions: Vec<Vec<String>> = body
                     .rows

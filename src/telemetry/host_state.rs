@@ -305,7 +305,15 @@ impl Serialize for HostStateBody {
         {
             return Err(ser::Error::custom("invalid host-state sender envelope"));
         }
-        let mut map = serializer.serialize_map(None)?;
+        // A definite length, as `Record::to_bytes` writes the body inside a
+        // record: the four required keys plus each optional one present.
+        let len = 4
+            + usize::from(self.content_hash.is_some())
+            + usize::from(self.same_as.is_some())
+            + usize::from(partial)
+            + usize::from(self.error.is_some())
+            + usize::from(self.rows.is_some());
+        let mut map = serializer.serialize_map(Some(len))?;
         map.serialize_entry("snapshot", &self.snapshot)?;
         map.serialize_entry("state", &self.state)?;
         map.serialize_entry("part", &self.part)?;
