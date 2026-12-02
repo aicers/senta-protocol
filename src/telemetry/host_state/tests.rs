@@ -140,6 +140,87 @@ fn sender_rules_do_not_constrain_decoding() {
         assert!(decoded.to_body().is_err());
     }
 }
+
+#[test]
+fn unchanged_and_failed_enforce_their_own_sender_rules() {
+    let unchanged = HostStateBody {
+        state: State::Unchanged,
+        same_as: Some(1),
+        rows: None,
+        ..full()
+    };
+    let failed = HostStateBody {
+        state: State::Failed,
+        content_hash: None,
+        error: Some(error()),
+        rows: None,
+        ..full()
+    };
+    let error_value = CborValue::serialized(&error()).unwrap();
+    for (body, edits) in [
+        (
+            unchanged,
+            vec![
+                ("same_as", None),
+                ("content_hash", None),
+                ("rows", Some(CborValue::Array(vec![]))),
+                ("partial", Some(CborValue::Bool(true))),
+                ("error", Some(error_value)),
+                ("parts", Some(CborValue::Integer(2.into()))),
+            ],
+        ),
+        (
+            failed,
+            vec![
+                ("error", None),
+                ("content_hash", Some(CborValue::Text("0".repeat(64)))),
+                ("same_as", Some(CborValue::Integer(1.into()))),
+                ("rows", Some(CborValue::Array(vec![]))),
+                ("partial", Some(CborValue::Bool(true))),
+                ("parts", Some(CborValue::Integer(2.into()))),
+            ],
+        ),
+    ] {
+        for edit in edits {
+            let decoded: HostStateBody = cbor::from_slice(&raw(&body, &[edit])).unwrap();
+            assert!(decoded.to_body().is_err(), "{decoded:?}");
+        }
+    }
+}
+
+#[test]
+fn envelope_requires_typed_common_fields_and_collection_errors() {
+    for field in ["snapshot", "state", "part", "parts"] {
+        for value in [None, Some(CborValue::Null), Some(CborValue::Bool(true))] {
+            let bytes = raw(&full(), &[(field, value)]);
+            assert!(
+                cbor::from_slice::<HostStateBody>(&bytes).is_err(),
+                "{field}"
+            );
+        }
+    }
+    for entries in [
+        vec![],
+        vec![(
+            CborValue::Text("code".into()),
+            CborValue::Text("timeout".into()),
+        )],
+        vec![(
+            CborValue::Text("message".into()),
+            CborValue::Text("failed".into()),
+        )],
+        vec![
+            (CborValue::Text("code".into()), CborValue::Integer(1.into())),
+            (
+                CborValue::Text("message".into()),
+                CborValue::Text("failed".into()),
+            ),
+        ],
+    ] {
+        let bytes = raw(&full(), &[("error", Some(CborValue::Map(entries)))]);
+        assert!(cbor::from_slice::<HostStateBody>(&bytes).is_err());
+    }
+}
 #[test]
 fn row_values_are_strict_and_forward_compatible() {
     let bad = [

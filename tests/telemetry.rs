@@ -453,7 +453,7 @@ fn body_entries_are_kept_and_written_back() {
 }
 
 #[test]
-fn body_keeps_floats_and_passes_over_tags() {
+fn body_keeps_floats_and_tags_for_typed_decoders() {
     let mut value = record_value(&record(full_header()));
     *field_mut(&mut value, "body") = map(vec![
         (text("ratio"), Value::Float(0.5)),
@@ -464,8 +464,8 @@ fn body_keeps_floats_and_passes_over_tags() {
         ),
     ]);
     let decoded = Record::from_bytes(&encode(&value)).unwrap();
-    // A tag other than a bignum is passed over: its value stays, the tag
-    // does not.
+    // An ordinary typed read passes over tags, while a decoder using the
+    // tag protocol can still inspect them after RecordBody has read them.
     assert_eq!(
         decoded.body.decode::<Value>().unwrap(),
         map(vec![
@@ -474,6 +474,14 @@ fn body_keeps_floats_and_passes_over_tags() {
             (text("tagged"), text("https://example.test/")),
         ])
     );
+    #[derive(Deserialize)]
+    struct TaggedBody {
+        tagged: ciborium::tag::Captured<String>,
+    }
+    let tagged = decoded.body.decode::<TaggedBody>().unwrap().tagged;
+    assert_eq!(tagged.0, Some(32));
+    assert_eq!(tagged.1, "https://example.test/");
+    assert_eq!(decoded.to_bytes().unwrap(), encode(&value));
 }
 
 #[test]

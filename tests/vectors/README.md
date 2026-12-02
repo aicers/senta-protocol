@@ -4,9 +4,9 @@ The files here are language-neutral test vectors for the trust contracts
 of this crate: JWS verification, the install configuration trust chain,
 the key set, document version and command state machines, enrollment
 results and the hardware identifier hash; and for the CBOR encoding of
-two control messages and of the active list's updates. A signer, a
-verifier, an encoder or a decoder written in another language reads them
-to check that it follows the same rules as the crate: it builds the same
+two control messages, the active list's updates and host-state snapshots.
+A signer, a verifier, an encoder or a decoder written in another language
+reads them to check that it follows the same rules as the crate: it builds the same
 bytes from the same inputs, and reaches the same result for each case.
 
 Everything a reader needs is in the JSON files and this README; nothing
@@ -252,7 +252,9 @@ same bytes. The order is:
   `collection_mode`, `sysmon_configs`, `existing_sysmon`,
   `windows_sysmon_package` (left out when there is none),
   `field_exclusions`, `audit_settings`, `event_log_channels`,
-  `status_ui`.
+  `status_ui`, `host_state` (left out when there is none).
+- `host_state`: `tables`, keyed by decimal kind strings; each table writes
+  `enabled`, `interval_secs`.
 - an entry of `sysmon_configs`: `os`, `sha256`, `sources`.
 - `windows_sysmon_package`: `version`, `sha256`, `size`, `sources`.
 - `senta-update`: `recovery_epoch`, `version`, `group_id` or
@@ -267,6 +269,7 @@ change of the `valid` content signed by the same key. Every case named
 
 `senta-policy`:
 
+- `valid_host_state`: adds `host_state` with an enabled and a disabled table.
 - `valid_without_windows_sysmon_package`: leaves out
   `windows_sysmon_package`.
 - `valid_empty_sysmon_configs`: `sysmon_configs` is `[]`.
