@@ -1217,10 +1217,15 @@ fn kind_registry_lists_the_e1_kinds() {
     use OsFamily::{Linux, Windows};
 
     let both = [Windows, Linux];
-    let table: [(u16, u16, &[OsFamily]); 36] = [
+    let table: [(u16, u16, &[OsFamily]); 41] = [
         (kind::SYSMON_PROCESS_CREATE, 1, &both),
         (kind::SYSMON_FILE_CREATE_TIME, 2, &[Windows]),
         (kind::SYSMON_NETWORK_CONNECT, 3, &both),
+        (kind::SYSMON_SERVICE_STATE_CHANGE, 4, &both),
+        (kind::SYSMON_CONFIG_CHANGE, 16, &both),
+        (kind::SYSMON_ERROR, 255, &both),
+        (kind::AMSI_SCAN, 1001, &[Windows]),
+        (kind::WINDOWS_ETW, 1002, &[Windows]),
         (kind::SYSMON_PROCESS_TERMINATE, 5, &both),
         (kind::SYSMON_DRIVER_LOAD, 6, &[Windows]),
         (kind::SYSMON_IMAGE_LOAD, 7, &[Windows]),
@@ -1264,7 +1269,7 @@ fn kind_registry_lists_the_e1_kinds() {
         assert_eq!(info.schema(), 1, "{number}");
     }
     let defined: BTreeSet<u16> = table.iter().map(|(number, _, _)| *number).collect();
-    assert_eq!(defined.len(), 36);
+    assert_eq!(defined.len(), 41);
     for number in 0..=u16::MAX {
         assert_eq!(
             kind::info(number).is_some(),
@@ -1272,7 +1277,7 @@ fn kind_registry_lists_the_e1_kinds() {
             "{number}"
         );
     }
-    for number in [4, 18, 255, 1001] {
+    for number in [18, 1003] {
         assert!(kind::info(number).is_none(), "{number}");
     }
 }
@@ -1323,6 +1328,28 @@ fn host_state_process_keys_are_refused_only_when_sending() {
         *field_mut(&mut wire, "kind") = int(i64::from(kind));
         let bytes = encode(&wire);
         assert_eq!(Record::from_bytes(&bytes).unwrap(), record);
+        record.header.process_key = None;
+        assert!(record.validate().is_ok());
+        assert!(record.to_bytes().is_ok());
+    }
+}
+
+#[test]
+fn depth_process_keys_are_refused_only_when_sending() {
+    for kind in [kind::AMSI_SCAN, kind::WINDOWS_ETW] {
+        let mut record = record(full_header());
+        record.kind = kind;
+        assert_eq!(
+            record.validate(),
+            Err(RecordEncodeError::ProcessKeyOnDepthKind)
+        );
+        assert!(record.to_bytes().is_err());
+        let mut raw = record_value(&Record {
+            kind: 1,
+            ..record.clone()
+        });
+        *field_mut(&mut raw, "kind") = int(i64::from(kind));
+        assert_eq!(Record::from_bytes(&encode(&raw)).unwrap(), record);
         record.header.process_key = None;
         assert!(record.validate().is_ok());
         assert!(record.to_bytes().is_ok());

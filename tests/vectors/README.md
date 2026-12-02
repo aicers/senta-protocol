@@ -4,7 +4,8 @@ The files here are language-neutral test vectors for the trust contracts
 of this crate: JWS verification, the install configuration trust chain,
 the key set, document version and command state machines, enrollment
 results and the hardware identifier hash; and for the CBOR encoding of
-two control messages, the active list's updates and host-state snapshots.
+two control messages, the active list's updates, host-state snapshots
+and endpoint collection-depth bodies.
 A signer, a verifier, an encoder or a decoder written in another language
 reads them to check that it follows the same rules as the crate: it builds the same
 bytes from the same inputs, and reaches the same result for each case.
@@ -47,6 +48,7 @@ Each file holds one category, named by the file name without `.json`:
 | `control_cbor.json` | CBOR of `EnrollRequest` and `StatusReport` |
 | `active_list.json` | CBOR of the active list's updates |
 | `host_state.json` | host-state snapshot bodies and content hashes |
+| `endpoint_depth.json` | Sysmon, AMSI and ETW collection-depth bodies |
 
 There are no subdirectories, and no file here other than the JSON
 vector files and this README.
@@ -78,7 +80,8 @@ UUID and time is fixed, so generating again gives the same bytes.
 
 - Field names are snake_case.
 - Bytes are unpadded base64url (RFC 4648 section 5, no `=`), except in
-  `control_cbor.json`, `active_list.json` and `host_state.json`, which write
+  `control_cbor.json`, `active_list.json`, `host_state.json` and
+  `endpoint_depth.json`, which write
   bytes in standard base64 (see their section).
 - Times are RFC 3339 UTC strings, such as `2026-01-02T00:00:00Z`.
 - UUIDs are lowercase hyphenated strings.
@@ -96,8 +99,7 @@ Every file is one JSON object with these members, in this order:
 - `category`: the file's category, as in the table above.
 - `keys`: the keys the file's documents use; an empty list in
   `hardware_hash.json`, `control_cbor.json`, `active_list.json` and
-  `host_state.json`,
-  which use none.
+  `host_state.json` and `endpoint_depth.json`, which use none.
 - `cases`: the cases. Each has a `name`, unique within the file, and a
   `description` for people to read.
 
@@ -252,9 +254,12 @@ same bytes. The order is:
   `collection_mode`, `sysmon_configs`, `existing_sysmon`,
   `windows_sysmon_package` (left out when there is none),
   `field_exclusions`, `audit_settings`, `event_log_channels`,
-  `status_ui`, `host_state` (left out when there is none).
+  `status_ui`, `host_state`, `depth`, `self_protection` (each of the last
+  three is left out when absent).
 - `host_state`: `tables`, keyed by decimal kind strings; each table writes
   `enabled`, `interval_secs`.
+- `depth`: `amsi`, `etw_disabled`.
+- `self_protection`: `enabled`.
 - an entry of `sysmon_configs`: `os`, `sha256`, `sources`.
 - `windows_sysmon_package`: `version`, `sha256`, `size`, `sources`.
 - `senta-update`: `recovery_epoch`, `version`, `group_id` or
@@ -386,7 +391,7 @@ Any other byte string is standard base64 with padding, as `cbor` is.
   - UUIDs: `documents[].target.group`, `documents[].target.endpoint`,
     `documents[].target.customer`, `transport.entries[].entry_id`.
   - Times: `transport.entries[].last_success_at`,
-    `clock.offset.measured_at`.
+    `clock.offset.measured_at`, `problems[].maintenance_mode.until`.
   - Other byte strings: `hardware.machine_id_hash`.
 - `ListUpdate`:
   - UUIDs: `full.entries[].endpoint_id`,
@@ -420,12 +425,14 @@ value in the form of a compact JWS; nothing verifies it.
   slots of each target kind and slot state, a document in use from a
   prior epoch, a Sysmon version, a last success with nanoseconds, a
   negative clock offset, both SMBIOS fields.
-- `status_report:every_problem`: every `Problem`, among them
+- `status_report:every_problem`: the original `Problem` values, among them
   `sysmon_stopped`, `sysmon_config_changed` and `unexpected_restart`, a
   `signature_rejected` with and without `typ` and `kid`, and a tag the
   crate does not know, `disk_full`.
 - `status_report:unknown_tags`: a tag the crate does not know in each
   field that takes one.
+- `status_report:collection_depth_problems`: `tamper_repaired` with known
+  and unknown targets, and `maintenance_mode` with its end time.
 
 `active_list.json`:
 
@@ -617,3 +624,45 @@ one.
 The `senta-policy:valid_host_state` JWS
 case shows optional `host_state` immediately after `status_ui`, decimal kind
 keys and each table's `enabled`, `interval_secs` member order.
+
+## Endpoint collection-depth bodies
+
+`endpoint_depth.json` contains Sysmon 4, 16 and 255 for Windows and Linux,
+AMSI scans and a Windows ETW event. Each case has `name`, `description`,
+`kind`, `os`, `value`, `cbor` and `decodes`. `cbor` is standard base64 of
+exactly the CBOR map a record carries under its `body` key, without a
+record envelope. All maps and arrays have definite lengths, as in
+`host_state.json`. `value` keeps the same member and array order, with
+UUIDs as lowercase strings, timestamps as RFC 3339 UTC and byte strings
+as standard base64. In ETW `properties`, the readable `value` of a field
+is tagged as `{"text":"..."}` or `{"bytes":"..."}` to distinguish text
+from bytes; the CBOR itself carries the plain text or byte string.
+Repeated property names are preserved.
+
+Sysmon cases also carry `input`, the original manifest field names and
+text values, and `event_time`, the extracted `UtcTime`. The fields that
+remain in the body have snake_case keys and text values. No process key
+is extracted from these three kinds.
+
+AMSI cases carry `original_bytes` in standard base64: the complete bytes
+AMSI received, UTF-16LE without a BOM for the text samples. Hashing those
+bytes with SHA-256 gives `content_sha256`, and their length gives
+`original_size`. A case with `stored_sha256` also carries
+`stored_hash_input` in standard base64. Its first byte is `0x74` for
+`content_text`, followed by its UTF-8 bytes, or `0x62` for
+`content_bytes`, followed by those bytes. SHA-256 of this entire input is
+`stored_sha256`. The `repeat` case uses exactly the same original bytes
+and stored hash input as `amsi:full_text`, while carrying no content.
+The truncated full case hashes the complete original script for
+`content_sha256` and only its stored prefix, with the `0x74` marker, for
+`stored_sha256`. The suppressed case carries no process fields and has a
+positive `suppressed_count`. `invalid:amsi_hash_length` has a 31-byte
+`content_sha256` and must fail decoding.
+
+The generator tests independently recalculate these hashes, reproduce
+Sysmon conversion, decode each body through the crate, rebuild its bytes
+and check that they are the exact bytes under a record's `body` key.
+The `jws.json` collection-depth cases show policy member order and strict
+rejections. `control_cbor.json` adds a separate status report containing
+`tamper_repaired` with known and unknown targets and `maintenance_mode`
+with its `until` timestamp. Earlier cases retain their existing bytes.

@@ -72,6 +72,7 @@ pub const STATUS_REPORT: Schema = Schema {
     times: &[
         &["transport", "entries", "[]", "last_success_at"],
         &["clock", "offset", "measured_at"],
+        &["problems", "[]", "maintenance_mode", "until"],
     ],
     bytes: &[&["hardware", "machine_id_hash"]],
 };
@@ -473,7 +474,7 @@ pub struct StatusReportCase {
 
 #[allow(clippy::too_many_lines)] // Each case written out in full, field by field.
 pub fn status_reports() -> Vec<StatusReportCase> {
-    vec![
+    let mut reports = vec![
         StatusReportCase {
             variant: "optional_fields_absent",
             description: "Every optional field left out: a slot with no target, versions or in_use, a Sysmon with no version, an entry with no last_success_at, no clock offset, no SMBIOS fields, and no problem.",
@@ -677,7 +678,25 @@ pub fn status_reports() -> Vec<StatusReportCase> {
                 problems: vec![Problem::Other("disk_full".to_owned())],
             },
         },
-    ]
+    ];
+    let mut value = reports.first().unwrap().value.clone();
+    value.problems = vec![
+        Problem::TamperRepaired {
+            target: "sysmon_service".into(),
+        },
+        Problem::TamperRepaired {
+            target: "future_target".into(),
+        },
+        Problem::MaintenanceMode {
+            until: now() + SignedDuration::from_hours(1),
+        },
+    ];
+    reports.push(StatusReportCase {
+        variant: "collection_depth_problems",
+        description: "Restored targets (known and unknown) and the maintenance mode end time.",
+        value,
+    });
+    reports
 }
 
 /// An active list update case: its name, description and value.

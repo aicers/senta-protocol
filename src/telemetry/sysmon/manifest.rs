@@ -11,11 +11,11 @@ use crate::telemetry::kind::{self, KindFamily};
 const MANIFEST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/schemas/sysmon/manifest.xml");
 
 /// The Sysmon kinds with a body.
-const SYSMON_KINDS: [u16; 19] = [
-    1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 22, 23, 25, 26,
+const SYSMON_KINDS: [u16; 22] = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 22, 23, 25, 26, 255,
 ];
 /// The events of the base schema that have no body.
-const EVENTS_WITHOUT_BODY: [u16; 9] = [4, 16, 18, 19, 20, 21, 24, 100, 255];
+const EVENTS_WITHOUT_BODY: [u16; 6] = [18, 19, 20, 21, 24, 100];
 /// The kinds whose process key is the source process.
 const SOURCE_PROCESS_KINDS: [u16; 2] = [8, 10];
 

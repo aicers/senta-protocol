@@ -58,6 +58,8 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+pub mod amsi;
+pub mod etw;
 mod flow;
 mod flow_sender;
 pub mod host_state;

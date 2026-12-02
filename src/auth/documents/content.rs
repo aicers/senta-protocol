@@ -140,6 +140,9 @@ pub enum ContentError {
     /// The `sources` of a policy's `windows_sysmon_package` is empty.
     #[error("the sources of windows_sysmon_package is empty")]
     EmptyWindowsSysmonPackageSources,
+    /// The ETW provider names are not strictly increasing in byte order.
+    #[error("etw_disabled must be sorted and contain no duplicate provider")]
+    UnsortedEtwDisabled,
     /// An update to a group has a `null` `target_version`, which only an
     /// update to an endpoint may have.
     #[error("only an update to an endpoint may have a null target_version")]
@@ -814,6 +817,74 @@ pub struct PolicyContent {
     /// The optional host-state collection policy, omitted when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_state: Option<HostStatePolicy>,
+    /// The optional collection-depth policy; the endpoint interprets absence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<DepthPolicy>,
+    /// The optional self-protection policy; the endpoint interprets absence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub self_protection: Option<SelfProtectionPolicy>,
+}
+
+/// A collection-depth policy with sorted, unique ETW provider names.
+///
+/// Unknown provider names and an empty list are accepted. The endpoint
+/// decides how to interpret them and the absence of this policy.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawDepthPolicy")]
+pub struct DepthPolicy {
+    amsi: bool,
+    etw_disabled: Vec<NonEmptyString>,
+}
+
+impl DepthPolicy {
+    /// Creates a collection-depth policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ContentError::UnsortedEtwDisabled`] if names are not in
+    /// strictly increasing byte order, including when a name is repeated.
+    pub fn new(amsi: bool, etw_disabled: Vec<NonEmptyString>) -> Result<Self, ContentError> {
+        if etw_disabled.windows(2).any(|pair| {
+            // `windows(2)` always yields exactly two elements.
+            pair[0].as_str().as_bytes() >= pair[1].as_str().as_bytes()
+        }) {
+            return Err(ContentError::UnsortedEtwDisabled);
+        }
+        Ok(Self { amsi, etw_disabled })
+    }
+
+    /// Returns whether AMSI collection is enabled.
+    #[must_use]
+    pub fn amsi(&self) -> bool {
+        self.amsi
+    }
+
+    /// Returns the disabled provider names in byte order.
+    #[must_use]
+    pub fn etw_disabled(&self) -> &[NonEmptyString] {
+        &self.etw_disabled
+    }
+}
+
+#[derive(Deserialize)]
+struct RawDepthPolicy {
+    amsi: bool,
+    etw_disabled: Vec<NonEmptyString>,
+}
+
+impl TryFrom<RawDepthPolicy> for DepthPolicy {
+    type Error = ContentError;
+
+    fn try_from(raw: RawDepthPolicy) -> Result<Self, Self::Error> {
+        Self::new(raw.amsi, raw.etw_disabled)
+    }
+}
+
+/// A self-protection policy interpreted by the endpoint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SelfProtectionPolicy {
+    /// Whether self-protection is enabled.
+    pub enabled: bool,
 }
 
 /// A host-state collection policy keyed by decimal record kind numbers.

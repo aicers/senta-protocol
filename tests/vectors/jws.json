@@ -2618,6 +2618,262 @@
       "expected": "wrong_key_class"
     },
     {
+      "name": "senta-policy:valid_collection_depth",
+      "description": "Depth and self-protection follow status_ui, with all inner keys in contract order.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXBvbGljeSIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkiLCJkZXB0aCI6eyJhbXNpIjpmYWxzZSwiZXR3X2Rpc2FibGVkIjpbIk1pY3Jvc29mdC1XaW5kb3dzLURvdE5FVFJ1bnRpbWUiXX0sInNlbGZfcHJvdGVjdGlvbiI6eyJlbmFibGVkIjpmYWxzZX19.JEu9AYZpXA1fQtqPMGDI9wVFPGXPz-S0ky82OW1OHiQMO7L4doiecuOJkhKYOo3lszBf3oXXSj-4XDvz7S3_Bw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"depth\":{\"amsi\":false,\"etw_disabled\":[\"Microsoft-Windows-DotNETRuntime\"]},\"self_protection\":{\"enabled\":false}}",
+        "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "QA0iZgxEhhMAVB5EPMSgvB3cpLaE8vNmoJxxDxgD5Xw"
+        }
+      }
+    },
+    {
+      "name": "senta-policy:valid_collection_depth_after_host_state",
+      "description": "Depth and self-protection follow host_state when present.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXBvbGljeSIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkiLCJob3N0X3N0YXRlIjp7InRhYmxlcyI6e319LCJkZXB0aCI6eyJhbXNpIjpmYWxzZSwiZXR3X2Rpc2FibGVkIjpbIk1pY3Jvc29mdC1XaW5kb3dzLURvdE5FVFJ1bnRpbWUiXX0sInNlbGZfcHJvdGVjdGlvbiI6eyJlbmFibGVkIjpmYWxzZX19.w_-TP5OtTxAZP81Iqmr0cmu1uZ1_pa-uc5jvVJr1LhAY01DtCVLqgff0E9z-L21JQ-oHp_W_Nvz_1BnwPdEnCw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"host_state\":{\"tables\":{}},\"depth\":{\"amsi\":false,\"etw_disabled\":[\"Microsoft-Windows-DotNETRuntime\"]},\"self_protection\":{\"enabled\":false}}",
+        "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "g_0hkI7DkY_dMV4Hc-usM3Vz5Fe6TxJPS8nxADhmSXU"
+        }
+      }
+    },
+    {
+      "name": "senta-policy:depth_null",
+      "description": "An explicitly null depth is invalid.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXBvbGljeSIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkiLCJkZXB0aCI6bnVsbH0.lxM-O4XJ8efsXEH7dnPQzRCpmK6f9DlPRYZwVopCqhh7ubIOjwfgFlftOAwIhKAaQkjmU848dQEqzKMsDQWSAQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"depth\":null}",
+        "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-policy:depth_missing_amsi",
+      "description": "All depth fields are required.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXBvbGljeSIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkiLCJkZXB0aCI6eyJldHdfZGlzYWJsZWQiOlsiTWljcm9zb2Z0LVdpbmRvd3MtRG90TkVUUnVudGltZSJdfX0.vRH5VpeePIDZc8tpPeFZio22hneVlCWlsntGpkV-k0Hi0r56WKuMMot67ul9HwzQUtH8Ydl07Gi21lpq0b0_CA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"depth\":{\"etw_disabled\":[\"Microsoft-Windows-DotNETRuntime\"]}}",
+        "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-policy:self_protection_unknown_field",
+      "description": "Self-protection rejects unknown fields.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXBvbGljeSIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkiLCJzZWxmX3Byb3RlY3Rpb24iOnsiZW5hYmxlZCI6ZmFsc2UsImZ1dHVyZSI6dHJ1ZX19.3AeAa8pAAhKdeVM2ZVwoPxyavkHkjCjJxZjA9Ld6ybQ-dxJH9vYua_MejOpHsCru6i2JagE7cj9x9U5XzTdbBA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"self_protection\":{\"enabled\":false,\"future\":true}}",
+        "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-policy:depth_unsorted_etw_disabled",
+      "description": "Provider names must be in byte order.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXBvbGljeSIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkiLCJkZXB0aCI6eyJhbXNpIjpmYWxzZSwiZXR3X2Rpc2FibGVkIjpbImIiLCJhIl19fQ.DQZkT-d4IWauYTSw0v7Q8D1idItA6Q2UBSxR-1zE3z1lRhWW0xD9Vw30x7FrAUEQkw-Gv8NRMwcCTc6sxkkDCA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"depth\":{\"amsi\":false,\"etw_disabled\":[\"b\",\"a\"]}}",
+        "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-policy:depth_duplicate_etw_disabled",
+      "description": "Provider names must be unique.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXBvbGljeSIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkiLCJkZXB0aCI6eyJhbXNpIjpmYWxzZSwiZXR3X2Rpc2FibGVkIjpbImEiLCJhIl19fQ.wXxaGGtiL5hw3DhU_LnaMuCuqQYb-IhbplzcCN4JACq2gclZlFXCc9qUiDOnNHPtf5GTqVzzwQLxIjOuKs-uAw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"depth\":{\"amsi\":false,\"etw_disabled\":[\"a\",\"a\"]}}",
+        "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-policy:depth_empty_provider",
+      "description": "Provider names must be nonempty.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXBvbGljeSIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkiLCJkZXB0aCI6eyJhbXNpIjpmYWxzZSwiZXR3X2Rpc2FibGVkIjpbIiJdfX0.bPgEqR5DnWWMdrvLCk0bF2nkw4sMKU-UhVU50AOC1RtA_5H4pqMivcOYR2G0UchKtWE60ab9aFqvVgaaPTKVCQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"depth\":{\"amsi\":false,\"etw_disabled\":[\"\"]}}",
+        "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
       "name": "senta-policy:valid_host_state",
       "description": "A host-state policy serialized immediately after status_ui, including a disabled table.",
       "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",

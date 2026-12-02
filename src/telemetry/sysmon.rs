@@ -2,11 +2,11 @@
 //! event's Windows notation into them, and the process key each kind's
 //! record carries.
 //!
-//! Nineteen Sysmon events have a record kind, numbered by their event ID
-//! (see [`super::kind`]): 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-//! 17, 22, 23, 25 and 26. Each has a body type here, and [`Body`] holds
-//! any one of them. The other events of the Sysmon schema, 4, 16, 18 to
-//! 21, 24, 100 and 255, have none.
+//! Twenty-two Sysmon events have a record kind, numbered by their event ID
+//! (see [`super::kind`]): 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+//! 16, 17, 22, 23, 25, 26 and 255. Each has a body type here, and [`Body`] holds
+//! any one of them. The other events of the Sysmon schema, 18 to
+//! 21, 24 and 100, have none.
 //!
 //! # Body fields
 //!
@@ -81,10 +81,10 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 pub use self::kinds::{
-    Body, CreateRemoteThread, DnsQuery, DriverLoad, FileCreate, FileCreateStreamHash,
-    FileCreateTime, FileDelete, FileDeleteDetected, ImageLoad, NetworkConnect, PipeCreated,
-    ProcessAccess, ProcessCreate, ProcessTampering, ProcessTerminate, RawAccessRead,
-    RegistryAddDelete, RegistryRename, RegistryValueSet,
+    Body, ConfigChange, CreateRemoteThread, DnsQuery, DriverLoad, ErrorReport, FileCreate,
+    FileCreateStreamHash, FileCreateTime, FileDelete, FileDeleteDetected, ImageLoad,
+    NetworkConnect, PipeCreated, ProcessAccess, ProcessCreate, ProcessTampering, ProcessTerminate,
+    RawAccessRead, RegistryAddDelete, RegistryRename, RegistryValueSet, ServiceStateChange,
 };
 use self::value::FieldValue;
 use super::{ProcessKey, RecordBody};
@@ -141,7 +141,7 @@ pub struct Converted {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConvertError {
-    /// The event ID is not one of the nineteen Sysmon kinds.
+    /// The event ID is not one of the twenty-two Sysmon kinds.
     UnsupportedKind(u16),
     /// The event names this field more than once.
     DuplicateField(String),
@@ -172,7 +172,7 @@ impl std::error::Error for ConvertError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BodyError {
-    /// The record kind is not one of the nineteen Sysmon kinds.
+    /// The record kind is not one of the twenty-two Sysmon kinds.
     UnsupportedKind(u16),
     /// The record's body does not decode into the kind's body type.
     Decode(DecodeError),
@@ -242,7 +242,7 @@ impl std::error::Error for BodyError {
 /// # Errors
 ///
 /// Returns [`ConvertError::UnsupportedKind`] when `kind` is not one of the
-/// nineteen Sysmon kinds, [`ConvertError::DuplicateField`] when `fields`
+/// twenty-two Sysmon kinds, [`ConvertError::DuplicateField`] when `fields`
 /// names a field twice, whatever the field, and
 /// [`ConvertError::InvalidValue`] naming the field when a nonempty value,
 /// `UtcTime`'s included, does not read as its type. On an error there is
@@ -280,7 +280,7 @@ impl Body {
     /// # Errors
     ///
     /// Returns [`BodyError::UnsupportedKind`] when `kind` is not one of the
-    /// nineteen Sysmon kinds, and [`BodyError::Decode`] when the body does
+    /// twenty-two Sysmon kinds, and [`BodyError::Decode`] when the body does
     /// not decode into the kind's body type: a field of the wrong CBOR
     /// type, say. A body holding a key twice already fails to decode as a
     /// record.
@@ -306,8 +306,10 @@ impl Body {
     /// process: `source_process_guid` for CreateRemoteThread (8) and
     /// ProcessAccess (10), whose target process stays in the body's
     /// `target_process_guid`, and `process_guid` for every other kind that
-    /// has one. A kind with no process GUID, DriverLoad (6), and a body
-    /// whose GUID field has no value have no key. The key's `os` is `os`.
+    /// has one. ServiceStateChange (4), DriverLoad (6), ConfigChange (16)
+    /// and ErrorReport (255) have no process GUID and therefore no key. A
+    /// body whose GUID field has no value also has no key. The key's `os`
+    /// is `os`.
     ///
     /// # Field exclusion
     ///
