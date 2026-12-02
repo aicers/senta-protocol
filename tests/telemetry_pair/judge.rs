@@ -851,13 +851,13 @@ fn duplicates(trace: &Trace) -> Vec<String> {
 fn omissions(trace: &Trace) -> Vec<String> {
     let mut failures = Vec::new();
     let fin = &trace.final_state;
-    let mut commits: BTreeMap<Mark, Vec<(Uuid, usize)>> = BTreeMap::new();
+    let mut storage: BTreeMap<Mark, Vec<(Uuid, usize)>> = BTreeMap::new();
     let mut reported: BTreeSet<Mark> = BTreeSet::new();
     for commit in &trace.commits {
         match &commit.item {
             CommitItem::Record {
                 mark: Some(mark), ..
-            } => commits
+            } => storage
                 .entry(*mark)
                 .or_default()
                 .push((commit.entry, commit.ev)),
@@ -865,6 +865,18 @@ fn omissions(trace: &Trace) -> Vec<String> {
                 reported.extend(assigns.iter().map(|a| trace.assign_of(*a).mark));
             }
             _ => {}
+        }
+    }
+    // Restoring a snapshot can bring back a record after a recovery
+    // targeted it. A valid resume then acknowledges it without a new
+    // write. Count the actual restored contents as storage evidence at
+    // that entry and time, without counting restoration as a duplicate
+    // commit. Sequence state alone is never evidence of a stored body.
+    for (ev, event) in trace.events.iter().enumerate() {
+        if let Ev::EntryRestored { entry, records } = event {
+            for mark in records {
+                storage.entry(*mark).or_default().push((*entry, ev));
+            }
         }
     }
     // How each record was let go, in the final state's history.
@@ -902,13 +914,13 @@ fn omissions(trace: &Trace) -> Vec<String> {
         if !fin.known.contains(mark) || fin.erased.contains(mark) {
             continue;
         }
-        let committed = commits.get(mark).cloned().unwrap_or_default();
+        let observed = storage.get(mark).cloned().unwrap_or_default();
         let after = |id: Option<&RecoveryId>| -> Vec<(Uuid, usize)> {
             match id {
-                None => committed.clone(),
+                None => observed.clone(),
                 Some(id) => {
                     let r = &trace.recoveries[*id];
-                    committed
+                    observed
                         .iter()
                         .filter(|(entry, ev)| *entry == r.entry && *ev > r.ev)
                         .copied()
@@ -941,7 +953,8 @@ fn omissions(trace: &Trace) -> Vec<String> {
         if !fine {
             failures.push(format!(
                 "omission: record {mark} is neither stored after its last recovery {:?}, nor \
-                 reported lost, nor waiting, nor dropped by the rules (commits {committed:?})",
+                 reported lost, nor waiting, nor dropped by the rules \
+                 (storage observations {observed:?})",
                 last_recovery.get(mark)
             ));
         }

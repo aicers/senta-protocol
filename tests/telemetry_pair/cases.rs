@@ -26,7 +26,7 @@ use crate::judge;
 use crate::ops::{
     Entry,
     Op::{
-        Advance, Connect, Disconnect, EntryClear, EntryRestore, EntrySnapshot, Exchange,
+        Advance, Collect, Connect, Disconnect, EntryClear, EntryRestore, EntrySnapshot, Exchange,
         FailEntryWrite, Hello, LoseReply, LoseState, Prune, Rollback, Session, SetEntries,
         Snapshot, Tick, ToEndpoint, ToEntry,
     },
@@ -137,6 +137,68 @@ const SHORT: Setup = Setup {
     retention_hours: 2,
     list: List::E123,
 };
+
+/// The minimized counterexample: the endpoint rolls back to a state
+/// holding record 2 unacknowledged, a retry fails, then the entry restores
+/// a snapshot that already holds it. The drain resumes at A = 2, without
+/// committing record 2 again.
+pub fn rollback_then_entry_restore() -> World {
+    let mut w = world(Setup {
+        collect_limit: 1,
+        queue_limit: 1_500,
+        retention_hours: 2,
+        list: List::E1,
+    });
+    run(
+        &mut w,
+        &[
+            Collect(Proc1, Normal),
+            Session(All),
+            Collect(Proc1, Normal),
+            Snapshot,
+            EntrySnapshot(Entry::E1),
+            Session(All),
+            EntrySnapshot(Entry::E1),
+            FailEntryWrite(Entry::E1),
+            EntryRestore(Entry::E1, 6),
+            Tick,
+            Rollback(0),
+            Session(All),
+            EntryRestore(Entry::E1, 103),
+            Collect(Proc1, Normal),
+        ],
+    );
+    w
+}
+
+#[test]
+fn a_rollback_then_entry_restore_keeps_a_record_acknowledged_on_resume() {
+    let trace = finish(rollback_then_entry_restore(), All);
+    let commits = record_commits(&trace, 2);
+    assert_eq!(commits.len(), 1);
+    let (id, recovery) = trace
+        .recoveries
+        .iter()
+        .enumerate()
+        .rfind(|(_, r)| r.targets.contains(&2))
+        .unwrap();
+    assert!(trace.final_state.lineage.contains(&id));
+    assert!(commits[0].1 < recovery.ev);
+    let restored = trace
+        .events
+        .iter()
+        .enumerate()
+        .find(|(ev, event)| {
+            *ev > recovery.ev
+                && matches!(event, Ev::EntryRestored { entry, records }
+                    if *entry == E1 && records.contains(&2))
+        })
+        .unwrap()
+        .0;
+    assert!(trace.recoveries.iter().any(|r| {
+        r.ev > restored && r.reset.is_none() && r.stream == recovery.stream && r.start >= 3
+    }));
+}
 
 #[test]
 fn a_lost_ack_then_an_expired_body_acknowledged_at_step_6_is_lost_on_reset() {

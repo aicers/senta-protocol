@@ -1211,6 +1211,16 @@ impl World {
         }
         ingress.machine = ReceiverStream::restore(entry, ingress.store.clone()).unwrap();
         ingress.loss_pending = true;
+        self.trace.push(Ev::EntryRestored {
+            entry,
+            records: ingress
+                .store
+                .contents()
+                .records
+                .iter()
+                .filter_map(|record| mark_of(&record.bytes))
+                .collect(),
+        });
         if let Some(pending) = &self.model.pending
             && self.trace.recoveries[pending.recovery].entry == entry
         {
