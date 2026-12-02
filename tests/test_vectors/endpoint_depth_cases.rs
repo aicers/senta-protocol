@@ -96,11 +96,11 @@ fn body_bytes(body: &RecordBody) -> Vec<u8> {
     cbor::to_vec(&body.decode::<Value>().unwrap()).unwrap()
 }
 
-fn case(name: &str, kind: u16, os: &str, body: &RecordBody) -> Case {
+fn case(name: &str, description: &str, kind: u16, os: &str, body: &RecordBody) -> Case {
     let bytes = body_bytes(body);
     Case {
         name: name.into(),
-        description: name.into(),
+        description: description.into(),
         kind,
         os: os.into(),
         value: readable(&bytes).unwrap(),
@@ -146,11 +146,22 @@ fn scan(original: &[u8], text: Option<&str>, binary: Option<&[u8]>) -> AmsiScanB
     }
 }
 
-fn scan_case(name: &str, body: &AmsiScanBody, original: &[u8], stored: Option<&[u8]>) -> Case {
-    let mut case = case(name, kind::AMSI_SCAN, "windows", &body.to_body().unwrap());
+fn scan_case(
+    name: &str,
+    description: &str,
+    body: &AmsiScanBody,
+    original: &[u8],
+    stored: Option<&[u8]>,
+) -> Case {
+    let mut case = case(
+        name,
+        description,
+        kind::AMSI_SCAN,
+        "windows",
+        &body.to_body().unwrap(),
+    );
     case.original_bytes = Some(b64_standard(original));
     case.stored_hash_input = stored.map(b64_standard);
-    case.description = "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.".into();
     case
 }
 
@@ -184,8 +195,17 @@ pub fn file() -> VectorFile<Case> {
             let mut input = vec![("UtcTime", "2026-01-02 00:00:00.000")];
             input.extend(fields);
             let converted = sysmon::convert(kind, &input).unwrap();
+            let description = match kind {
+                4 => "service start with version and schema version",
+                16 => "configuration path and file hash",
+                255 => "driver communication error ID and description",
+                _ => unreachable!(),
+            };
             let mut case = case(
                 &format!("sysmon:{kind}:{os}"),
+                &format!(
+                    "{os} Sysmon {description}; UtcTime becomes event_time, with no process key."
+                ),
                 kind,
                 os,
                 &converted.body.to_record_body().unwrap(),
@@ -199,7 +219,13 @@ pub fn file() -> VectorFile<Case> {
     let original = utf16le(text);
     let stored = stored_input(true, text.as_bytes());
     let full = scan(&original, Some(text), None);
-    cases.push(scan_case("amsi:full_text", &full, &original, Some(&stored)));
+    cases.push(scan_case(
+        "amsi:full_text",
+        "Full PowerShell text without truncation: content_sha256 hashes UTF-16LE without a BOM; stored_sha256 hashes 0x74 followed by UTF-8 text. PID 0 is present.",
+        &full,
+        &original,
+        Some(&stored),
+    ));
     let binary = [0, 255, 0x74, 0x62];
     let stored_binary = stored_input(false, &binary);
     let mut bytes = scan(&binary, None, Some(&binary));
@@ -207,6 +233,7 @@ pub fn file() -> VectorFile<Case> {
     bytes.app_family = "dotnet".into();
     cases.push(scan_case(
         "amsi:full_bytes",
+        "Full dotnet binary content: content_sha256 hashes the original bytes; stored_sha256 hashes 0x62 followed by those bytes.",
         &bytes,
         &binary,
         Some(&stored_binary),
@@ -214,13 +241,20 @@ pub fn file() -> VectorFile<Case> {
     let mut repeat = full.clone();
     repeat.content_state = "repeat".into();
     repeat.content_text = None;
-    cases.push(scan_case("amsi:repeat", &repeat, &original, Some(&stored)));
+    cases.push(scan_case(
+        "amsi:repeat",
+        "Repeat of full_text without content fields: stored_sha256 retains the hash of 0x74 followed by the same UTF-8 text; content_sha256 hashes the same UTF-16LE original.",
+        &repeat,
+        &original,
+        Some(&stored),
+    ));
     let prefix = "Write-Output";
     let prefix_input = stored_input(true, prefix.as_bytes());
     let mut truncated = scan(&original, Some(prefix), None);
     truncated.truncated = true;
     cases.push(scan_case(
         "amsi:truncated_full",
+        "Truncated full text: original_size exceeds the stored prefix length; content_sha256 hashes the complete UTF-16LE original, while stored_sha256 hashes 0x74 followed by only the UTF-8 prefix.",
         &truncated,
         &original,
         Some(&prefix_input),
@@ -234,7 +268,13 @@ pub fn file() -> VectorFile<Case> {
     suppressed.process_start_time = None;
     suppressed.process_image = None;
     suppressed.user_sid = None;
-    cases.push(scan_case("amsi:suppressed", &suppressed, &original, None));
+    cases.push(scan_case(
+        "amsi:suppressed",
+        "Seven suppressed occurrences with no process fields, content or stored_sha256; content_sha256 hashes the complete UTF-16LE original from full_text.",
+        &suppressed,
+        &original,
+        None,
+    ));
     let etw = WindowsEtwBody {
         provider: "Microsoft-Windows-DotNETRuntime".into(),
         provider_guid: Uuid::from_u128(0xe13c0d23_ccbc_4e12_931b_d9cc2eee27e4),
@@ -261,6 +301,7 @@ pub fn file() -> VectorFile<Case> {
     };
     cases.push(case(
         "etw:mixed_properties",
+        "DotNETRuntime event with ordered text and binary properties sharing the same name; both entries are preserved.",
         kind::WINDOWS_ETW,
         "windows",
         &etw.to_body().unwrap(),
@@ -276,6 +317,7 @@ pub fn file() -> VectorFile<Case> {
         .unwrap() = Value::Bytes(vec![0; 31]);
     let mut invalid = case(
         "invalid:amsi_hash_length",
+        "AMSI decode failure: content_sha256 is a 31-byte byte string instead of the required 32 bytes.",
         kind::AMSI_SCAN,
         "windows",
         &RecordBody::encode(&invalid).unwrap(),

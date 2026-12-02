@@ -81,7 +81,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 pub use self::kinds::{
-    Body, ConfigChange, CreateRemoteThread, DnsQuery, DriverLoad, Error, FileCreate,
+    Body, ConfigChange, CreateRemoteThread, DnsQuery, DriverLoad, ErrorReport, FileCreate,
     FileCreateStreamHash, FileCreateTime, FileDelete, FileDeleteDetected, ImageLoad,
     NetworkConnect, PipeCreated, ProcessAccess, ProcessCreate, ProcessTampering, ProcessTerminate,
     RawAccessRead, RegistryAddDelete, RegistryRename, RegistryValueSet, ServiceStateChange,
@@ -306,8 +306,10 @@ impl Body {
     /// process: `source_process_guid` for CreateRemoteThread (8) and
     /// ProcessAccess (10), whose target process stays in the body's
     /// `target_process_guid`, and `process_guid` for every other kind that
-    /// has one. A kind with no process GUID, DriverLoad (6), and a body
-    /// whose GUID field has no value have no key. The key's `os` is `os`.
+    /// has one. ServiceStateChange (4), DriverLoad (6), ConfigChange (16)
+    /// and ErrorReport (255) have no process GUID and therefore no key. A
+    /// body whose GUID field has no value also has no key. The key's `os`
+    /// is `os`.
     ///
     /// # Field exclusion
     ///

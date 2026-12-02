@@ -5,7 +5,7 @@
   "cases": [
     {
       "name": "sysmon:4:windows",
-      "description": "sysmon:4:windows",
+      "description": "windows Sysmon service start with version and schema version; UtcTime becomes event_time, with no process key.",
       "kind": 4,
       "os": "windows",
       "value": {
@@ -25,7 +25,7 @@
     },
     {
       "name": "sysmon:16:windows",
-      "description": "sysmon:16:windows",
+      "description": "windows Sysmon configuration path and file hash; UtcTime becomes event_time, with no process key.",
       "kind": 16,
       "os": "windows",
       "value": {
@@ -43,7 +43,7 @@
     },
     {
       "name": "sysmon:255:windows",
-      "description": "sysmon:255:windows",
+      "description": "windows Sysmon driver communication error ID and description; UtcTime becomes event_time, with no process key.",
       "kind": 255,
       "os": "windows",
       "value": {
@@ -61,7 +61,7 @@
     },
     {
       "name": "sysmon:4:linux",
-      "description": "sysmon:4:linux",
+      "description": "linux Sysmon service start with version and schema version; UtcTime becomes event_time, with no process key.",
       "kind": 4,
       "os": "linux",
       "value": {
@@ -81,7 +81,7 @@
     },
     {
       "name": "sysmon:16:linux",
-      "description": "sysmon:16:linux",
+      "description": "linux Sysmon configuration path and file hash; UtcTime becomes event_time, with no process key.",
       "kind": 16,
       "os": "linux",
       "value": {
@@ -99,7 +99,7 @@
     },
     {
       "name": "sysmon:255:linux",
-      "description": "sysmon:255:linux",
+      "description": "linux Sysmon driver communication error ID and description; UtcTime becomes event_time, with no process key.",
       "kind": 255,
       "os": "linux",
       "value": {
@@ -117,7 +117,7 @@
     },
     {
       "name": "amsi:full_text",
-      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "description": "Full PowerShell text without truncation: content_sha256 hashes UTF-16LE without a BOM; stored_sha256 hashes 0x74 followed by UTF-8 text. PID 0 is present.",
       "kind": 1001,
       "os": "windows",
       "value": {
@@ -144,7 +144,7 @@
     },
     {
       "name": "amsi:full_bytes",
-      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "description": "Full dotnet binary content: content_sha256 hashes the original bytes; stored_sha256 hashes 0x62 followed by those bytes.",
       "kind": 1001,
       "os": "windows",
       "value": {
@@ -171,7 +171,7 @@
     },
     {
       "name": "amsi:repeat",
-      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "description": "Repeat of full_text without content fields: stored_sha256 retains the hash of 0x74 followed by the same UTF-8 text; content_sha256 hashes the same UTF-16LE original.",
       "kind": 1001,
       "os": "windows",
       "value": {
@@ -197,7 +197,7 @@
     },
     {
       "name": "amsi:truncated_full",
-      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "description": "Truncated full text: original_size exceeds the stored prefix length; content_sha256 hashes the complete UTF-16LE original, while stored_sha256 hashes 0x74 followed by only the UTF-8 prefix.",
       "kind": 1001,
       "os": "windows",
       "value": {
@@ -224,7 +224,7 @@
     },
     {
       "name": "amsi:suppressed",
-      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "description": "Seven suppressed occurrences with no process fields, content or stored_sha256; content_sha256 hashes the complete UTF-16LE original from full_text.",
       "kind": 1001,
       "os": "windows",
       "value": {
@@ -245,7 +245,7 @@
     },
     {
       "name": "etw:mixed_properties",
-      "description": "etw:mixed_properties",
+      "description": "DotNETRuntime event with ordered text and binary properties sharing the same name; both entries are preserved.",
       "kind": 1002,
       "os": "windows",
       "value": {
@@ -281,7 +281,7 @@
     },
     {
       "name": "invalid:amsi_hash_length",
-      "description": "invalid:amsi_hash_length",
+      "description": "AMSI decode failure: content_sha256 is a 31-byte byte string instead of the required 32 bytes.",
       "kind": 1001,
       "os": "windows",
       "value": {

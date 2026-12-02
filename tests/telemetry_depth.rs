@@ -180,7 +180,7 @@ fn optional_null_fields_decode_as_absent_and_are_omitted_on_send() {
 }
 
 #[test]
-fn sender_rules_do_not_constrain_decoding() {
+fn sender_rules_do_not_constrain_decoding_or_serialization() {
     let base = tree(&scan());
     let changes = [
         ("full", vec![("content_bytes", Some(Value::Bytes(vec![])))]),
@@ -211,7 +211,8 @@ fn sender_rules_do_not_constrain_decoding() {
         }
         let decoded = decode_scan(&raw).unwrap();
         assert!(decoded.to_body().is_err(), "{decoded:?}");
-        assert!(RecordBody::encode(&decoded).is_err());
+        let encoded = RecordBody::encode(&decoded).unwrap();
+        assert_eq!(AmsiScanBody::decode(&encoded).unwrap(), decoded);
     }
     // Each no-content state rejects every forbidden field individually.
     for state in ["repeat", "rate_limited", "omitted", "suppressed"] {
@@ -257,6 +258,27 @@ fn sender_rules_do_not_constrain_decoding() {
             }
         }
     }
+}
+
+#[cfg(feature = "auth")]
+#[test]
+fn received_sender_violations_serialize_to_json_directly_and_nested() {
+    #[derive(serde::Serialize)]
+    struct Received<'a> {
+        body: &'a AmsiScanBody,
+    }
+
+    let mut raw = tree(&scan());
+    edit(&mut raw, "content_bytes", Some(Value::Bytes(vec![0, 255])));
+    let decoded = decode_scan(&raw).unwrap();
+    assert!(decoded.to_body().is_err());
+
+    let direct = serde_json::to_value(&decoded).unwrap();
+    assert_eq!(direct["content_state"], "full");
+    assert_eq!(direct["content_text"], "한글");
+    assert_eq!(direct["content_bytes"], serde_json::json!([0, 255]));
+    let nested = serde_json::to_value(Received { body: &decoded }).unwrap();
+    assert_eq!(nested["body"], direct);
 }
 
 #[test]

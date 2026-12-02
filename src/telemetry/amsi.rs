@@ -2,14 +2,16 @@
 //!
 //! Optional fields are omitted when absent; unknown keys are ignored and
 //! duplicate keys fail through [`RecordBody::decode`]. Decoding checks only
-//! types, not sender rules. Serializing checks the five known states and
-//! the 128 KiB content limit. Unknown family and state text is kept.
+//! types, not sender rules. Senders use [`AmsiScanBody::to_body`] to check
+//! the five known states and the 128 KiB content limit. General serde
+//! serialization preserves received values without those checks. Unknown
+//! family and state text is kept.
 //!
 //! Content collection, transcoding, truncation, hashing and deduplication
 //! belong to the endpoint; this module holds the resulting contract.
 
 use jiff::Timestamp;
-use serde::{Deserialize, Serialize, Serializer, ser};
+use serde::{Deserialize, Serialize};
 
 use super::RecordBody;
 use crate::connection::{DecodeError, EncodeError, cbor};
@@ -23,7 +25,12 @@ const MAX_RATE_LIMITED_TEXT_LEN: usize = 4_096;
 /// `suppressed`; known families are `powershell`, `vbscript`, `jscript`,
 /// `office_vba`, `office_xlm`, `dotnet`, `wmi` and `other`. Both sets may
 /// grow, so their values are open text.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+///
+/// Senders must use [`Self::to_body`] to enforce state and content size
+/// rules. General serde serialization and [`RecordBody::encode`] do not
+/// enforce them, so receivers can serialize bodies that violate sender
+/// rules for display or storage.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AmsiScanBody {
     /// The AMSI application name as received.
     pub app_name: String,
@@ -84,77 +91,6 @@ pub struct AmsiScanBody {
     pub provider_dropped: u64,
 }
 
-// Borrows the body so enforcing sender rules never copies content.
-#[derive(Serialize)]
-struct ScanOut<'a> {
-    app_name: &'a str,
-    app_family: &'a str,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    content_name: Option<&'a str>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    session: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    process_id: Option<u32>,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        with = "cbor::timestamp::option"
-    )]
-    process_start_time: Option<Timestamp>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    process_image: Option<&'a str>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    user_sid: Option<&'a str>,
-    content_state: &'a str,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    content_text: Option<&'a str>,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        with = "cbor::bytes::option"
-    )]
-    content_bytes: Option<&'a [u8]>,
-    original_size: u64,
-    truncated: bool,
-    #[serde(with = "cbor::bytes")]
-    content_sha256: &'a [u8; 32],
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        with = "cbor::bytes::option"
-    )]
-    stored_sha256: Option<&'a [u8; 32]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    suppressed_count: Option<u64>,
-    provider_dropped: u64,
-}
-
-impl Serialize for AmsiScanBody {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.check_sender().map_err(ser::Error::custom)?;
-        ScanOut {
-            app_name: &self.app_name,
-            app_family: &self.app_family,
-            content_name: self.content_name.as_deref(),
-            session: self.session,
-            process_id: self.process_id,
-            process_start_time: self.process_start_time,
-            process_image: self.process_image.as_deref(),
-            user_sid: self.user_sid.as_deref(),
-            content_state: &self.content_state,
-            content_text: self.content_text.as_deref(),
-            content_bytes: self.content_bytes.as_deref(),
-            original_size: self.original_size,
-            truncated: self.truncated,
-            content_sha256: &self.content_sha256,
-            stored_sha256: self.stored_sha256.as_ref(),
-            suppressed_count: self.suppressed_count,
-            provider_dropped: self.provider_dropped,
-        }
-        .serialize(serializer)
-    }
-}
-
 impl AmsiScanBody {
     /// Decodes a scan body, checking field types and hash lengths only.
     ///
@@ -181,6 +117,7 @@ impl AmsiScanBody {
     /// Returns an error when a sender rule above is broken or a timestamp
     /// is outside the range of an `i64` count of nanoseconds.
     pub fn to_body(&self) -> Result<RecordBody, EncodeError> {
+        self.check_sender().map_err(EncodeError::new)?;
         RecordBody::encode(self)
     }
 

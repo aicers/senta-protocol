@@ -501,10 +501,10 @@ sysmon_kinds! {
         "Hashes" => hashes: Vec<HashEntry>,
         "IsExecutable" => is_executable: bool,
     }
-    /// The body of Sysmon error, event 255. It has no process.
-    Error = SYSMON_ERROR {
+
+    /// The body of a Sysmon error report, event 255. It has no process.
+    ErrorReport = SYSMON_ERROR {
         "ID" => id: String,
         "Description" => description: String,
     }
-
 }
