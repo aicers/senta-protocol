@@ -482,6 +482,12 @@ fn body_keeps_floats_and_tags_for_typed_decoders() {
     assert_eq!(tagged.0, Some(32));
     assert_eq!(tagged.1, "https://example.test/");
     assert_eq!(decoded.to_bytes().unwrap(), encode(&value));
+
+    let mut untagged = value.clone();
+    *field_mut(field_mut(&mut untagged, "body"), "tagged") = text("https://example.test/");
+    let untagged = Record::from_bytes(&encode(&untagged)).unwrap();
+    assert_ne!(decoded.body, untagged.body);
+    assert_ne!(decoded, untagged);
 }
 
 #[test]
@@ -662,6 +668,30 @@ fn body_keeps_integers_of_every_width() {
     }
     assert_eq!(decoded.body.decode::<Big>().unwrap(), Big { x: 1 << 127 });
     assert_eq!(decoded.to_bytes().unwrap(), record_with_raw_body(&body));
+}
+
+#[test]
+fn body_preserves_bignums_beyond_128_bits_for_typed_decoders() {
+    for tag in [0xc2, 0xc3] {
+        // A 17-byte magnitude with a nonzero leading byte exceeds 128 bits.
+        let mut body = vec![0xa1, 0x61, b'x', tag, 0x51, 1];
+        body.extend_from_slice(&[0; 16]);
+        let bytes = record_with_raw_body(&body);
+        let decoded = Record::from_bytes(&bytes).unwrap();
+        assert_eq!(decoded.to_bytes().unwrap(), bytes);
+        assert!(
+            decoded
+                .body
+                .decode::<std::collections::BTreeMap<String, u128>>()
+                .is_err()
+        );
+        assert!(
+            decoded
+                .body
+                .decode::<std::collections::BTreeMap<String, i128>>()
+                .is_err()
+        );
+    }
 }
 
 #[test]

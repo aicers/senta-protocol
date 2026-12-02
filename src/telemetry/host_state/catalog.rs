@@ -1,7 +1,12 @@
 //! The public field catalog for schema version one.
 
+use crate::telemetry::kind;
+
 /// A field's semantic value type.
+///
+/// Future schemas may add semantic types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FieldType {
     /// Text.
     Text,
@@ -19,7 +24,10 @@ pub enum FieldType {
 }
 
 /// The operating systems that populate a field.
+///
+/// Future schemas may add operating-system combinations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FillingOs {
     /// Windows and Linux.
     Both,
@@ -754,20 +762,20 @@ const PATCH: &[FieldDefinition] = &[
 #[must_use]
 pub fn fields(kind: u16) -> Option<&'static [FieldDefinition]> {
     match kind {
-        1300 => Some(OS),
-        1301 => Some(HARDWARE),
-        1302 => Some(INTERFACE),
-        1303 => Some(LISTENING_PORT),
-        1304 => Some(SERVICE),
-        1305 => Some(SOFTWARE),
-        1306 => Some(USER),
-        1307 => Some(GROUP),
-        1308 => Some(STARTUP_ITEM),
-        1309 => Some(KERNEL_MODULE),
-        1310 => Some(ROOT_CERTIFICATE),
-        1311 => Some(SECURITY_FEATURE),
-        1312 => Some(FIREWALL),
-        1313 => Some(PATCH),
+        kind::HOST_OS => Some(OS),
+        kind::HOST_HARDWARE => Some(HARDWARE),
+        kind::HOST_INTERFACE => Some(INTERFACE),
+        kind::HOST_LISTENING_PORT => Some(LISTENING_PORT),
+        kind::HOST_SERVICE => Some(SERVICE),
+        kind::HOST_SOFTWARE => Some(SOFTWARE),
+        kind::HOST_USER => Some(USER),
+        kind::HOST_GROUP => Some(GROUP),
+        kind::HOST_STARTUP_ITEM => Some(STARTUP_ITEM),
+        kind::HOST_KERNEL_MODULE => Some(KERNEL_MODULE),
+        kind::HOST_ROOT_CERTIFICATE => Some(ROOT_CERTIFICATE),
+        kind::HOST_SECURITY_FEATURE => Some(SECURITY_FEATURE),
+        kind::HOST_FIREWALL => Some(FIREWALL),
+        kind::HOST_PATCH => Some(PATCH),
         _ => None,
     }
 }

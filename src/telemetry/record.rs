@@ -11,7 +11,7 @@ use serde::{
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::{ip, logs};
+use super::{ip, kind, logs};
 use crate::connection::cbor::put_head;
 use crate::connection::{ClockOffset, DecodeError, EncodeError, cbor};
 use crate::host::{CollectionMode, OsFamily, OsInfo};
@@ -167,9 +167,10 @@ pub struct ProcessKey {
 /// kept: the record's hash is taken over the bytes received, so it does not
 /// depend on them.
 ///
-/// An integer is kept whatever its width, and a bignum with its tag,
-/// covering every integer from `-2^127` up to `2^128 - 1`, the range
-/// [`cbor::from_slice`] reads.
+/// Native CBOR integers are kept losslessly. Bignums are kept as tags and
+/// byte strings without checking their size; typed decoding enforces the
+/// target integer type's range. Tags on entries participate in equality,
+/// so otherwise identical tagged and untagged entries compare unequal.
 /// `undefined` is kept apart from `null`: [`RecordBody::decode`] refuses
 /// it wherever [`cbor::from_slice`] would, an optional field included, and
 /// [`Record::to_bytes`] writes it back as `undefined`.
@@ -497,7 +498,7 @@ impl Record {
         if header.process_key.is_some() && logs::KINDS.contains(&self.kind) {
             return Err(RecordEncodeError::ProcessKeyOnLogKind);
         }
-        if header.process_key.is_some() && (1300..=1399).contains(&self.kind) {
+        if header.process_key.is_some() && kind::HOST_STATE_KINDS.contains(&self.kind) {
             return Err(RecordEncodeError::ProcessKeyOnHostStateKind);
         }
         Ok(())

@@ -103,26 +103,57 @@ impl<'de, const COLLECTIONS: bool> de::Visitor<'de> for ValueVisitor<COLLECTIONS
         }
         Ok(Value::List(values))
     }
-    fn visit_map<A: de::MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+    fn visit_map<A: de::MapAccess<'de>>(self, map: A) -> Result<Value, A::Error> {
         if !COLLECTIONS {
             return Err(de::Error::custom("nested collection"));
         }
-        let mut values = BTreeMap::new();
-        while let Some(Captured(tag, key)) = map.next_key::<Captured<String>>()? {
-            if tag.is_some() {
-                return Err(de::Error::custom("tagged map key"));
-            }
-            let value = map.next_value::<Scalar>()?;
-            if values.insert(key, value).is_some() {
-                return Err(de::Error::custom("duplicate map key"));
-            }
-        }
-        Ok(Value::Map(values))
+        read_text_map(map).map(Value::Map)
     }
+}
+
+fn read_text_map<'de, V: Deserialize<'de>, A: de::MapAccess<'de>>(
+    mut map: A,
+) -> Result<BTreeMap<String, V>, A::Error> {
+    let mut values = BTreeMap::new();
+    while let Some(Captured(tag, key)) = map.next_key::<Captured<String>>()? {
+        if tag.is_some() {
+            return Err(de::Error::custom("tagged map key"));
+        }
+        let value = map.next_value::<V>()?;
+        if values.insert(key, value).is_some() {
+            return Err(de::Error::custom("duplicate map key"));
+        }
+    }
+    Ok(values)
 }
 
 /// An open map of field names to values; missing values omit their keys.
 pub type Row = BTreeMap<String, Value>;
+
+struct DecodedRow(Row);
+
+impl<'de> Deserialize<'de> for DecodedRow {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct RowVisitor;
+        impl<'de> de::Visitor<'de> for RowVisitor {
+            type Value = DecodedRow;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a row with untagged text keys")
+            }
+
+            fn visit_map<A: de::MapAccess<'de>>(self, map: A) -> Result<DecodedRow, A::Error> {
+                read_text_map(map).map(DecodedRow)
+            }
+        }
+        d.deserialize_map(RowVisitor)
+    }
+}
+
+fn deserialize_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<Row>>, D::Error> {
+    Option::<Vec<DecodedRow>>::deserialize(d)
+        .map(|rows| rows.map(|rows| rows.into_iter().map(|DecodedRow(row)| row).collect()))
+}
 
 /// The result of reading a host-state table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -219,6 +250,8 @@ pub struct CollectionError {
 /// a row whose `truncated` field is anything other than true.
 /// Decoding checks only field types, leaving hash spelling and those
 /// state-specific rules and numeric ranges unchecked, as `Record::validate` does.
+/// A decoded envelope may therefore fail serialization; for example, explicit
+/// `partial: false` or `truncated: false` is accepted only when decoding.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct HostStateBody {
     /// The per-table snapshot number, starting at one.
@@ -238,6 +271,7 @@ pub struct HostStateBody {
     /// Required for failure or a partial full snapshot.
     pub error: Option<CollectionError>,
     /// The rows of a full snapshot, including an empty result.
+    #[serde(default, deserialize_with = "deserialize_rows")]
     pub rows: Option<Vec<Row>>,
 }
 

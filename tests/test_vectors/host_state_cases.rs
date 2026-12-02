@@ -7,6 +7,7 @@ use senta_protocol::telemetry::host_state::{
     CollectionError, ErrorCode, FieldType, FillingOs, HostStateBody, Row, Scalar, State, Value,
     content_hash, fields,
 };
+use senta_protocol::telemetry::kind;
 use serde::{Deserialize, Serialize};
 
 use crate::cbor_cases::{Schema, b64_standard, b64_standard_decode, view};
@@ -42,13 +43,13 @@ pub struct Case {
 fn excluded(kind: u16, row: &Row, name: &str) -> bool {
     matches!(
         (kind, name),
-        (1300, "last_boot")
-            | (1303, "pid")
-            | (1304, "state" | "pid")
-            | (1306, "last_logon")
-            | (1307, "member_names")
-            | (1312, "handle")
-    ) || (kind == 1311
+        (kind::HOST_OS, "last_boot")
+            | (kind::HOST_LISTENING_PORT, "pid")
+            | (kind::HOST_SERVICE, "state" | "pid")
+            | (kind::HOST_USER, "last_logon")
+            | (kind::HOST_GROUP, "member_names")
+            | (kind::HOST_FIREWALL, "handle")
+    ) || (kind == kind::HOST_SECURITY_FEATURE
         && name == "detail"
         && row.get("feature")
             == Some(&Value::Scalar(Scalar::Text(
@@ -83,6 +84,7 @@ fn sample(kind: u16, windows: bool) -> Row {
                         "source".into(),
                         Scalar::Text("sample".into()),
                     )])),
+                    other => panic!("no vector sample for field type {other:?}"),
                 },
             )
         })
@@ -129,10 +131,10 @@ fn case(name: &str, kind: u16, os: &str, body: &HostStateBody) -> Case {
 pub fn file() -> VectorFile<Case> {
     let mut cases = Vec::new();
     let mut snapshot = 1;
-    for kind in 1300..=1313 {
+    for kind in kind::HOST_OS..=kind::HOST_PATCH {
         for windows in [true, false] {
             let mut rows = vec![sample(kind, windows)];
-            if kind == 1311 {
+            if kind == kind::HOST_SECURITY_FEATURE {
                 let mut age = rows[0].clone();
                 age.insert(
                     "feature".into(),
@@ -146,14 +148,14 @@ pub fn file() -> VectorFile<Case> {
             snapshot += 1;
         }
     }
-    let mut second_group = sample(1307, true);
+    let mut second_group = sample(kind::HOST_GROUP, true);
     second_group.insert(
         "name".into(),
         Value::Scalar(Scalar::Text("second_group".into())),
     );
-    let mut rows = vec![sample(1307, true), second_group];
+    let mut rows = vec![sample(kind::HOST_GROUP, true), second_group];
     rows[0].insert("truncated".into(), Value::Scalar(Scalar::Bool(true)));
-    let mut split = full(100, 1307, rows);
+    let mut split = full(100, kind::HOST_GROUP, rows);
     split.parts = 2;
     split.partial = Some(true);
     split.error = Some(CollectionError {
@@ -166,15 +168,15 @@ pub fn file() -> VectorFile<Case> {
         split.rows = Some(vec![row]);
         cases.push(case(
             &format!("split_partial:{}", i + 1),
-            1307,
+            kind::HOST_GROUP,
             "windows",
             &split,
         ));
     }
-    let mut partial = full(101, 1300, vec![sample(1300, true)]);
+    let mut partial = full(101, kind::HOST_OS, vec![sample(kind::HOST_OS, true)]);
     partial.partial = Some(true);
     partial.error = split.error.clone();
-    cases.push(case("partial", 1300, "windows", &partial));
+    cases.push(case("partial", kind::HOST_OS, "windows", &partial));
     let unchanged = HostStateBody {
         snapshot: 102,
         state: State::Unchanged,
@@ -186,7 +188,7 @@ pub fn file() -> VectorFile<Case> {
         error: None,
         rows: None,
     };
-    cases.push(case("unchanged", 1300, "windows", &unchanged));
+    cases.push(case("unchanged", kind::HOST_OS, "windows", &unchanged));
     let failed = HostStateBody {
         snapshot: 103,
         state: State::Failed,
@@ -201,13 +203,13 @@ pub fn file() -> VectorFile<Case> {
         }),
         rows: None,
     };
-    cases.push(case("failed", 1313, "linux", &failed));
+    cases.push(case("failed", kind::HOST_PATCH, "linux", &failed));
     for (name, value) in [
         ("nested", CborValue::Array(vec![CborValue::Array(vec![])])),
         ("bytes", CborValue::Bytes(vec![0xff])),
         ("null", CborValue::Null),
     ] {
-        let body = full(104, 1300, vec![]);
+        let body = full(104, kind::HOST_OS, vec![]);
         let mut raw = ciborium::Value::serialized(&body).unwrap();
         let CborValue::Map(entries) = &mut raw else {
             panic!()
@@ -221,7 +223,7 @@ pub fn file() -> VectorFile<Case> {
             value,
         )])]);
         let bytes = cbor::to_vec(&raw).unwrap();
-        let mut bad = case(&format!("invalid:{name}"), 1300, "windows", &body);
+        let mut bad = case(&format!("invalid:{name}"), kind::HOST_OS, "windows", &body);
         bad.value = view(
             &bytes,
             if name == "bytes" {
@@ -332,9 +334,9 @@ pub fn check(file: &VectorFile<Case>) -> Vec<String> {
 
 #[test]
 fn exclusions_preserve_hashes_only_for_the_specified_fields() {
-    for kind in 1300..=1313 {
+    for kind in kind::HOST_OS..=kind::HOST_PATCH {
         let mut rows = vec![sample(kind, true), sample(kind, false)];
-        if kind == 1311 {
+        if kind == kind::HOST_SECURITY_FEATURE {
             let mut age = sample(kind, true);
             age.insert(
                 "feature".into(),

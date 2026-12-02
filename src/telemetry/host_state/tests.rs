@@ -222,6 +222,36 @@ fn envelope_requires_typed_common_fields_and_collection_errors() {
     }
 }
 #[test]
+fn row_keys_reject_tags_and_collisions() {
+    let key = CborValue::Text("future".into());
+    let tagged = CborValue::Tag(6, Box::new(key.clone()));
+    for entries in [
+        vec![(tagged.clone(), CborValue::Integer(1.into()))],
+        vec![
+            (tagged.clone(), CborValue::Integer(1.into())),
+            (key.clone(), CborValue::Integer(2.into())),
+        ],
+        vec![
+            (key, CborValue::Integer(1.into())),
+            (tagged, CborValue::Integer(2.into())),
+        ],
+    ] {
+        for row in [
+            CborValue::Map(entries.clone()),
+            CborValue::Map(vec![(
+                CborValue::Text("detail".into()),
+                CborValue::Map(entries),
+            )]),
+        ] {
+            let bytes = raw(&full(), &[("rows", Some(CborValue::Array(vec![row])))]);
+            assert!(cbor::from_slice::<HostStateBody>(&bytes).is_err());
+            let body: RecordBody = cbor::from_slice(&bytes).unwrap();
+            assert!(HostStateBody::decode(&body).is_err());
+        }
+    }
+}
+
+#[test]
 fn row_values_are_strict_and_forward_compatible() {
     let bad = [
         CborValue::Bytes(vec![]),

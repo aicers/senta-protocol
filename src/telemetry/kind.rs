@@ -14,6 +14,8 @@
 //! Every other number, 0, 256–999 and 1400 and above, belongs to no
 //! family.
 
+use std::ops::RangeInclusive;
+
 use crate::connection::AcceptedKind;
 use crate::host::OsFamily;
 
@@ -91,6 +93,8 @@ pub const HOST_FIREWALL: u16 = 1312;
 /// Host patch state.
 pub const HOST_PATCH: u16 = 1313;
 
+pub(crate) const HOST_STATE_KINDS: RangeInclusive<u16> = 1300..=1399;
+
 const WINDOWS: &[OsFamily] = &[OsFamily::Windows];
 const LINUX: &[OsFamily] = &[OsFamily::Linux];
 const WINDOWS_LINUX: &[OsFamily] = &[OsFamily::Windows, OsFamily::Linux];
@@ -122,7 +126,7 @@ pub fn family(kind: u16) -> Option<KindFamily> {
         1000..=1099 => Some(KindFamily::WindowsEventLog),
         1100..=1199 => Some(KindFamily::LinuxLog),
         1200..=1299 => Some(KindFamily::Macos),
-        1300..=1399 => Some(KindFamily::HostState),
+        kind if HOST_STATE_KINDS.contains(&kind) => Some(KindFamily::HostState),
         _ => None,
     }
 }
