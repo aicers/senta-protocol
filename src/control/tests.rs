@@ -1625,6 +1625,52 @@ fn tamper_problem_tags_are_read_as_their_variants_not_other() {
 }
 
 #[test]
+fn collection_depth_problem_fields_are_required_and_typed() {
+    for (tag, key, value, expected) in [
+        (
+            "tamper_repaired",
+            "target",
+            text("future_target"),
+            Problem::TamperRepaired {
+                target: "future_target".into(),
+            },
+        ),
+        (
+            "maintenance_mode",
+            "until",
+            Value::Integer((-1).into()),
+            Problem::MaintenanceMode {
+                until: Timestamp::from_nanosecond(-1).unwrap(),
+            },
+        ),
+    ] {
+        let fields = map(vec![(key, value.clone()), ("future", Value::Bool(true))]);
+        assert_eq!(
+            decode::<Problem>(&map(vec![(tag, fields)])).unwrap(),
+            expected
+        );
+        for invalid in [
+            map(vec![]),
+            map(vec![(key, Value::Null)]),
+            map(vec![(key, Value::Bool(false))]),
+        ] {
+            assert_eq!(
+                decode::<Problem>(&map(vec![(tag, invalid)])).unwrap_err(),
+                DecodeErrorKind::Invalid
+            );
+        }
+        let duplicates = map(vec![(key, value.clone()), (key, value)]);
+        assert_eq!(
+            decode::<Problem>(&map(vec![(tag, duplicates)])).unwrap_err(),
+            DecodeErrorKind::DuplicateKey
+        );
+    }
+    for time in [Timestamp::MIN, Timestamp::MAX] {
+        assert!(cbor::to_vec(&Problem::MaintenanceMode { until: time }).is_err());
+    }
+}
+
+#[test]
 fn content_field_maps_ignore_unknown_fields_and_need_their_own() {
     let halted = map(vec![(
         "halted",

@@ -254,9 +254,12 @@ same bytes. The order is:
   `collection_mode`, `sysmon_configs`, `existing_sysmon`,
   `windows_sysmon_package` (left out when there is none),
   `field_exclusions`, `audit_settings`, `event_log_channels`,
-  `status_ui`, `host_state` (left out when there is none).
+  `status_ui`, `host_state`, `depth`, `self_protection` (each of the last
+  three is left out when absent).
 - `host_state`: `tables`, keyed by decimal kind strings; each table writes
   `enabled`, `interval_secs`.
+- `depth`: `amsi`, `etw_disabled`.
+- `self_protection`: `enabled`.
 - an entry of `sysmon_configs`: `os`, `sha256`, `sources`.
 - `windows_sysmon_package`: `version`, `sha256`, `size`, `sources`.
 - `senta-update`: `recovery_epoch`, `version`, `group_id` or
@@ -388,7 +391,7 @@ Any other byte string is standard base64 with padding, as `cbor` is.
   - UUIDs: `documents[].target.group`, `documents[].target.endpoint`,
     `documents[].target.customer`, `transport.entries[].entry_id`.
   - Times: `transport.entries[].last_success_at`,
-    `clock.offset.measured_at`.
+    `clock.offset.measured_at`, `problems[].maintenance_mode.until`.
   - Other byte strings: `hardware.machine_id_hash`.
 - `ListUpdate`:
   - UUIDs: `full.entries[].endpoint_id`,
@@ -422,12 +425,14 @@ value in the form of a compact JWS; nothing verifies it.
   slots of each target kind and slot state, a document in use from a
   prior epoch, a Sysmon version, a last success with nanoseconds, a
   negative clock offset, both SMBIOS fields.
-- `status_report:every_problem`: every `Problem`, among them
+- `status_report:every_problem`: the original `Problem` values, among them
   `sysmon_stopped`, `sysmon_config_changed` and `unexpected_restart`, a
   `signature_rejected` with and without `typ` and `kid`, and a tag the
   crate does not know, `disk_full`.
 - `status_report:unknown_tags`: a tag the crate does not know in each
   field that takes one.
+- `status_report:collection_depth_problems`: `tamper_repaired` with known
+  and unknown targets, and `maintenance_mode` with its end time.
 
 `active_list.json`:
 

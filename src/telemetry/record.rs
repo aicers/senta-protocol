@@ -115,9 +115,9 @@ pub struct RecordHeader {
     pub collection_mode: CollectionMode,
     /// The key of the record's principal process, where the kind has one.
     ///
-    /// A record of a log kind, [`super::kind::WINDOWS_EVENT_LOG`],
-    /// [`super::kind::JOURNALD`] or [`super::kind::AUDITD`], has none: a
-    /// sender that sets one for those kinds fails [`Record::validate`]
+    /// Log kinds ([`logs::KINDS`]), AMSI ([`kind::AMSI_SCAN`]), Windows ETW
+    /// ([`kind::WINDOWS_ETW`]) and host-state kinds (1300–1399) have none:
+    /// a sender that sets one for those kinds fails [`Record::validate`]
     /// and [`Record::to_bytes`]. A receiver does not check it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub process_key: Option<ProcessKey>,

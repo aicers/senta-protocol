@@ -68,7 +68,7 @@ pub const KINDS: [u16; 3] = [kind::WINDOWS_EVENT_LOG, kind::JOURNALD, kind::AUDI
 /// sender keeps for itself and never sends.
 const JOURNALD_CURSOR: &str = "__CURSOR";
 
-/// A value of a journald or auditd field: text, or bytes.
+/// A value of a journald or auditd field, or an ETW property: text, or bytes.
 ///
 /// `Text` is a CBOR text string and `Bytes` a CBOR byte string. The sender
 /// decides from the original log which shape a value takes: a journal
@@ -127,7 +127,7 @@ impl Visitor<'_> for LogValueVisitor {
     }
 }
 
-/// One named field of a journal entry or of an audit line.
+/// One named field of a journal entry, an audit line or an ETW event.
 ///
 /// A CBOR map `{name, value}`, both required. A key the receiver does not
 /// know is ignored.
