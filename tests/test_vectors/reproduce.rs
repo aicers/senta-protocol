@@ -103,6 +103,15 @@ fn reproduce_file(name: &str, bytes: &[u8], report: &mut Report<'_>) {
         }
     }
     match header.category {
+        Category::EndpointDepth => {
+            if let Some(file) =
+                parse::<VectorFile<crate::endpoint_depth_cases::Case>>(bytes, report)
+            {
+                for error in crate::endpoint_depth_cases::check(&file) {
+                    report.fail("endpoint_depth", error);
+                }
+            }
+        }
         Category::HostState => {
             if let Some(file) = parse::<VectorFile<crate::host_state_cases::Case>>(bytes, report) {
                 for error in crate::host_state_cases::check(&file) {

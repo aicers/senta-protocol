@@ -434,6 +434,8 @@ pub enum RecordEncodeError {
     ProcessKeyOnLogKind,
     /// A host-state kind (1300–1399) carries a process key.
     ProcessKeyOnHostStateKind,
+    /// An AMSI or Windows ETW record (1001 or 1002) carries a process key.
+    ProcessKeyOnDepthKind,
     /// The record does not encode as CBOR.
     Encode(EncodeError),
 }
@@ -450,6 +452,9 @@ impl fmt::Display for RecordEncodeError {
             Self::ProcessKeyOnHostStateKind => {
                 f.write_str("a host-state record carries a process key")
             }
+            Self::ProcessKeyOnDepthKind => {
+                f.write_str("an AMSI or Windows ETW record carries a process key")
+            }
             Self::Encode(error) => write!(f, "record: {error}"),
         }
     }
@@ -460,7 +465,8 @@ impl std::error::Error for RecordEncodeError {
         match self {
             Self::UnknownNetStateWithAddresses
             | Self::ProcessKeyOnLogKind
-            | Self::ProcessKeyOnHostStateKind => None,
+            | Self::ProcessKeyOnHostStateKind
+            | Self::ProcessKeyOnDepthKind => None,
             Self::Encode(error) => Some(error),
         }
     }
@@ -478,7 +484,8 @@ impl Record {
     /// When `net_state_source` is [`NetStateSource::Unknown`], `ips` must be
     /// empty and `default_route_ip` absent. When `kind` is a log kind,
     /// 1000, 1100 or 1101 ([`logs::KINDS`]), the header must have no
-    /// `process_key`; host-state kinds (1300–1399) must also have none.
+    /// `process_key`; AMSI (1001), Windows ETW (1002) and host-state kinds
+    /// (1300–1399) must also have none.
     /// Decoding does not check these: a receiver does not refuse a record for its sender's
     /// mistake.
     ///
@@ -487,7 +494,8 @@ impl Record {
     /// Returns [`RecordEncodeError::UnknownNetStateWithAddresses`] when the
     /// first rule above is broken, and
     /// [`RecordEncodeError::ProcessKeyOnLogKind`] or
-    /// [`RecordEncodeError::ProcessKeyOnHostStateKind`] for a forbidden process key.
+    /// [`RecordEncodeError::ProcessKeyOnHostStateKind`] or
+    /// [`RecordEncodeError::ProcessKeyOnDepthKind`] for a forbidden process key.
     pub fn validate(&self) -> Result<(), RecordEncodeError> {
         let header = &self.header;
         if header.net_state_source == NetStateSource::Unknown
@@ -500,6 +508,10 @@ impl Record {
         }
         if header.process_key.is_some() && kind::HOST_STATE_KINDS.contains(&self.kind) {
             return Err(RecordEncodeError::ProcessKeyOnHostStateKind);
+        }
+        if header.process_key.is_some() && matches!(self.kind, kind::AMSI_SCAN | kind::WINDOWS_ETW)
+        {
+            return Err(RecordEncodeError::ProcessKeyOnDepthKind);
         }
         Ok(())
     }

@@ -130,7 +130,69 @@ fn policy_variants(content: &J) -> Vec<FieldVariant> {
     let windows = sysmon_config("windows");
     let linux = sysmon_config("linux");
     let with_package = |package: J| content.with("windows_sysmon_package", package);
+    let depth = J::obj([
+        ("amsi", J::Bool(false)),
+        (
+            "etw_disabled",
+            J::arr([J::str("Microsoft-Windows-DotNETRuntime")]),
+        ),
+    ]);
+    let protection = J::obj([("enabled", J::Bool(false))]);
     vec![
+        valid_variant(
+            "valid_collection_depth",
+            "Depth and self-protection follow status_ui, with all inner keys in contract order.",
+            content
+                .with("depth", depth.clone())
+                .with("self_protection", protection.clone()),
+        ),
+        valid_variant(
+            "valid_collection_depth_after_host_state",
+            "Depth and self-protection follow host_state when present.",
+            content
+                .with(
+                    "host_state",
+                    J::obj([("tables", J::obj([] as [(&str, J); 0]))]),
+                )
+                .with("depth", depth.clone())
+                .with("self_protection", protection.clone()),
+        ),
+        invalid_variant(
+            "depth_null",
+            "An explicitly null depth is invalid.",
+            content.with("depth", J::Null),
+        ),
+        invalid_variant(
+            "depth_missing_amsi",
+            "All depth fields are required.",
+            content.with("depth", depth.without("amsi")),
+        ),
+        invalid_variant(
+            "self_protection_unknown_field",
+            "Self-protection rejects unknown fields.",
+            content.with("self_protection", protection.with("future", J::Bool(true))),
+        ),
+        invalid_variant(
+            "depth_unsorted_etw_disabled",
+            "Provider names must be in byte order.",
+            content.with(
+                "depth",
+                depth.with("etw_disabled", J::arr([J::str("b"), J::str("a")])),
+            ),
+        ),
+        invalid_variant(
+            "depth_duplicate_etw_disabled",
+            "Provider names must be unique.",
+            content.with(
+                "depth",
+                depth.with("etw_disabled", J::arr([J::str("a"), J::str("a")])),
+            ),
+        ),
+        invalid_variant(
+            "depth_empty_provider",
+            "Provider names must be nonempty.",
+            content.with("depth", depth.with("etw_disabled", J::arr([J::str("")]))),
+        ),
         valid_variant(
             "valid_host_state",
             "A host-state policy serialized immediately after status_ui, including a disabled table.",

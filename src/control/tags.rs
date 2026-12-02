@@ -5,6 +5,7 @@
 
 use std::{convert::Infallible, marker::PhantomData};
 
+use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::MapAccess};
 use uuid::Uuid;
 
@@ -56,6 +57,8 @@ const CLOCK_SKEW: &str = "clock_skew";
 const INSTALL_CONFIG_INVALID: &str = "install_config_invalid";
 const SYSMON_STOPPED: &str = "sysmon_stopped";
 const SYSMON_CONFIG_CHANGED: &str = "sysmon_config_changed";
+const TAMPER_REPAIRED: &str = "tamper_repaired";
+const MAINTENANCE_MODE: &str = "maintenance_mode";
 const UNEXPECTED_RESTART: &str = "unexpected_restart";
 
 const APPROVED: &str = "approved";
@@ -281,6 +284,16 @@ pub enum Problem {
     /// the first run after installation do not carry it. It is a signal,
     /// not evidence of tampering.
     UnexpectedRestart,
+    /// A protected target was restored, tagged `tamper_repaired`.
+    TamperRepaired {
+        /// The target's lowercase name; unknown names are preserved.
+        target: String,
+    },
+    /// The endpoint is in maintenance mode, tagged `maintenance_mode`.
+    MaintenanceMode {
+        /// When maintenance mode ends, in integer Unix nanoseconds.
+        until: Timestamp,
+    },
     /// A problem this version of the crate does not know, by its tag.
     Other(String),
 }
@@ -560,6 +573,17 @@ struct KidFields<K> {
     kid: K,
 }
 
+#[derive(Serialize, Deserialize)]
+struct TargetFields<T> {
+    target: T,
+}
+
+#[derive(Serialize, Deserialize)]
+struct UntilFields {
+    #[serde(with = "cbor::timestamp")]
+    until: Timestamp,
+}
+
 impl Serialize for Problem {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let tag = match self {
@@ -572,6 +596,22 @@ impl Serialize for Problem {
                         kid: kid.as_deref(),
                         result,
                     },
+                );
+            }
+            Self::TamperRepaired { target } => {
+                return serialize_entry(
+                    serializer,
+                    TAMPER_REPAIRED,
+                    &TargetFields {
+                        target: target.as_str(),
+                    },
+                );
+            }
+            Self::MaintenanceMode { until } => {
+                return serialize_entry(
+                    serializer,
+                    MAINTENANCE_MODE,
+                    &UntilFields { until: *until },
                 );
             }
             Self::UnknownKid { kid } => {
@@ -596,6 +636,8 @@ impl Serialize for Problem {
 
 /// The variants of [`Problem`] with content.
 pub(crate) enum ProblemContent {
+    TamperRepaired,
+    MaintenanceMode,
     SignatureRejected,
     UnknownKid,
 }
@@ -607,6 +649,8 @@ impl Tagged for Problem {
 
     fn classify(tag: &str) -> Class<Self> {
         Class::Unit(match tag {
+            TAMPER_REPAIRED => return Class::Content(ProblemContent::TamperRepaired),
+            MAINTENANCE_MODE => return Class::Content(ProblemContent::MaintenanceMode),
             SIGNATURE_REJECTED => return Class::Content(ProblemContent::SignatureRejected),
             UNKNOWN_KID => return Class::Content(ProblemContent::UnknownKid),
             KEYSET_GAP => Self::KeysetGap,
@@ -629,6 +673,14 @@ impl Tagged for Problem {
         map: &mut A,
     ) -> Result<Self, A::Error> {
         Ok(match content {
+            ProblemContent::TamperRepaired => {
+                let TargetFields { target } = map.next_value::<TargetFields<String>>()?;
+                Self::TamperRepaired { target }
+            }
+            ProblemContent::MaintenanceMode => {
+                let UntilFields { until } = map.next_value()?;
+                Self::MaintenanceMode { until }
+            }
             ProblemContent::SignatureRejected => {
                 let SignatureRejectedIn { typ, kid, result } = map.next_value()?;
                 Self::SignatureRejected { typ, kid, result }

@@ -1,0 +1,308 @@
+{
+  "format_version": 1,
+  "category": "endpoint_depth",
+  "keys": [],
+  "cases": [
+    {
+      "name": "sysmon:4:windows",
+      "description": "sysmon:4:windows",
+      "kind": 4,
+      "os": "windows",
+      "value": {
+        "state": "Started",
+        "version": "15.15",
+        "schema_version": "4.90"
+      },
+      "cbor": "o2VzdGF0ZWdTdGFydGVkZ3ZlcnNpb25lMTUuMTVuc2NoZW1hX3ZlcnNpb25kNC45MA==",
+      "input": {
+        "UtcTime": "2026-01-02 00:00:00.000",
+        "State": "Started",
+        "Version": "15.15",
+        "SchemaVersion": "4.90"
+      },
+      "event_time": "2026-01-02T00:00:00Z",
+      "decodes": true
+    },
+    {
+      "name": "sysmon:16:windows",
+      "description": "sysmon:16:windows",
+      "kind": 16,
+      "os": "windows",
+      "value": {
+        "configuration": "C:\\senta\\sysmon.xml",
+        "configuration_file_hash": "SHA256=0123456789ABCDEF"
+      },
+      "cbor": "om1jb25maWd1cmF0aW9uc0M6XHNlbnRhXHN5c21vbi54bWx3Y29uZmlndXJhdGlvbl9maWxlX2hhc2h3U0hBMjU2PTAxMjM0NTY3ODlBQkNERUY=",
+      "input": {
+        "UtcTime": "2026-01-02 00:00:00.000",
+        "Configuration": "C:\\senta\\sysmon.xml",
+        "ConfigurationFileHash": "SHA256=0123456789ABCDEF"
+      },
+      "event_time": "2026-01-02T00:00:00Z",
+      "decodes": true
+    },
+    {
+      "name": "sysmon:255:windows",
+      "description": "sysmon:255:windows",
+      "kind": 255,
+      "os": "windows",
+      "value": {
+        "id": "DriverCommunication",
+        "description": "Failed to communicate with the driver"
+      },
+      "cbor": "omJpZHNEcml2ZXJDb21tdW5pY2F0aW9ua2Rlc2NyaXB0aW9ueCVGYWlsZWQgdG8gY29tbXVuaWNhdGUgd2l0aCB0aGUgZHJpdmVy",
+      "input": {
+        "UtcTime": "2026-01-02 00:00:00.000",
+        "ID": "DriverCommunication",
+        "Description": "Failed to communicate with the driver"
+      },
+      "event_time": "2026-01-02T00:00:00Z",
+      "decodes": true
+    },
+    {
+      "name": "sysmon:4:linux",
+      "description": "sysmon:4:linux",
+      "kind": 4,
+      "os": "linux",
+      "value": {
+        "state": "Started",
+        "version": "1.3.3",
+        "schema_version": "4.90"
+      },
+      "cbor": "o2VzdGF0ZWdTdGFydGVkZ3ZlcnNpb25lMS4zLjNuc2NoZW1hX3ZlcnNpb25kNC45MA==",
+      "input": {
+        "UtcTime": "2026-01-02 00:00:00.000",
+        "State": "Started",
+        "Version": "1.3.3",
+        "SchemaVersion": "4.90"
+      },
+      "event_time": "2026-01-02T00:00:00Z",
+      "decodes": true
+    },
+    {
+      "name": "sysmon:16:linux",
+      "description": "sysmon:16:linux",
+      "kind": 16,
+      "os": "linux",
+      "value": {
+        "configuration": "/etc/sysmon/config.xml",
+        "configuration_file_hash": "SHA256=0123456789ABCDEF"
+      },
+      "cbor": "om1jb25maWd1cmF0aW9udi9ldGMvc3lzbW9uL2NvbmZpZy54bWx3Y29uZmlndXJhdGlvbl9maWxlX2hhc2h3U0hBMjU2PTAxMjM0NTY3ODlBQkNERUY=",
+      "input": {
+        "UtcTime": "2026-01-02 00:00:00.000",
+        "Configuration": "/etc/sysmon/config.xml",
+        "ConfigurationFileHash": "SHA256=0123456789ABCDEF"
+      },
+      "event_time": "2026-01-02T00:00:00Z",
+      "decodes": true
+    },
+    {
+      "name": "sysmon:255:linux",
+      "description": "sysmon:255:linux",
+      "kind": 255,
+      "os": "linux",
+      "value": {
+        "id": "DriverCommunication",
+        "description": "Failed to communicate with the driver"
+      },
+      "cbor": "omJpZHNEcml2ZXJDb21tdW5pY2F0aW9ua2Rlc2NyaXB0aW9ueCVGYWlsZWQgdG8gY29tbXVuaWNhdGUgd2l0aCB0aGUgZHJpdmVy",
+      "input": {
+        "UtcTime": "2026-01-02 00:00:00.000",
+        "ID": "DriverCommunication",
+        "Description": "Failed to communicate with the driver"
+      },
+      "event_time": "2026-01-02T00:00:00Z",
+      "decodes": true
+    },
+    {
+      "name": "amsi:full_text",
+      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "kind": 1001,
+      "os": "windows",
+      "value": {
+        "app_name": "PowerShell",
+        "app_family": "powershell",
+        "content_name": "script.ps1",
+        "session": 42,
+        "process_id": 0,
+        "process_start_time": "2026-01-02T00:00:00Z",
+        "process_image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "user_sid": "S-1-5-18",
+        "content_state": "full",
+        "content_text": "Write-Output '안녕'",
+        "original_size": 34,
+        "truncated": false,
+        "content_sha256": "+2dpRMsWm8tfrycjETBgPuy1l8su2+I1HrKn4GxU8B4=",
+        "stored_sha256": "K8ytQBjpPMku20/LKb6JFZ45rnyC94zX0SUDXCbzY30=",
+        "provider_dropped": 2
+      },
+      "cbor": "r2hhcHBfbmFtZWpQb3dlclNoZWxsamFwcF9mYW1pbHlqcG93ZXJzaGVsbGxjb250ZW50X25hbWVqc2NyaXB0LnBzMWdzZXNzaW9uGCpqcHJvY2Vzc19pZABycHJvY2Vzc19zdGFydF90aW1lGxiGwOZ/SQAAbXByb2Nlc3NfaW1hZ2V4OUM6XFdpbmRvd3NcU3lzdGVtMzJcV2luZG93c1Bvd2VyU2hlbGxcdjEuMFxwb3dlcnNoZWxsLmV4ZWh1c2VyX3NpZGhTLTEtNS0xOG1jb250ZW50X3N0YXRlZGZ1bGxsY29udGVudF90ZXh0dVdyaXRlLU91dHB1dCAn7JWI64WVJ21vcmlnaW5hbF9zaXplGCJpdHJ1bmNhdGVk9G5jb250ZW50X3NoYTI1Nlgg+2dpRMsWm8tfrycjETBgPuy1l8su2+I1HrKn4GxU8B5tc3RvcmVkX3NoYTI1NlggK8ytQBjpPMku20/LKb6JFZ45rnyC94zX0SUDXCbzY31wcHJvdmlkZXJfZHJvcHBlZAI=",
+      "original_bytes": "VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIAAnAEjFVbEnAA==",
+      "stored_hash_input": "dFdyaXRlLU91dHB1dCAn7JWI64WVJw==",
+      "decodes": true
+    },
+    {
+      "name": "amsi:full_bytes",
+      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "kind": 1001,
+      "os": "windows",
+      "value": {
+        "app_name": "dotnet",
+        "app_family": "dotnet",
+        "content_name": "script.ps1",
+        "session": 42,
+        "process_id": 0,
+        "process_start_time": "2026-01-02T00:00:00Z",
+        "process_image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "user_sid": "S-1-5-18",
+        "content_state": "full",
+        "content_bytes": "AP90Yg==",
+        "original_size": 4,
+        "truncated": false,
+        "content_sha256": "av49fgLEOD5Oe+zGlHzyqdQjHmxXw7Q/yCVB7gbFQDA=",
+        "stored_sha256": "eg2Sppz5JlmSO8j8r+vdwJWaHEgeLTp4a8Qdfn3Xxv8=",
+        "provider_dropped": 2
+      },
+      "cbor": "r2hhcHBfbmFtZWZkb3RuZXRqYXBwX2ZhbWlseWZkb3RuZXRsY29udGVudF9uYW1lanNjcmlwdC5wczFnc2Vzc2lvbhgqanByb2Nlc3NfaWQAcnByb2Nlc3Nfc3RhcnRfdGltZRsYhsDmf0kAAG1wcm9jZXNzX2ltYWdleDlDOlxXaW5kb3dzXFN5c3RlbTMyXFdpbmRvd3NQb3dlclNoZWxsXHYxLjBccG93ZXJzaGVsbC5leGVodXNlcl9zaWRoUy0xLTUtMThtY29udGVudF9zdGF0ZWRmdWxsbWNvbnRlbnRfYnl0ZXNEAP90Ym1vcmlnaW5hbF9zaXplBGl0cnVuY2F0ZWT0bmNvbnRlbnRfc2hhMjU2WCBq/j1+AsQ4Pk577MaUfPKp1CMebFfDtD/IJUHuBsVAMG1zdG9yZWRfc2hhMjU2WCB6DZKmnPkmWZI7yPyv693AlZocSB4tOnhrxB1+fdfG/3Bwcm92aWRlcl9kcm9wcGVkAg==",
+      "original_bytes": "AP90Yg==",
+      "stored_hash_input": "YgD/dGI=",
+      "decodes": true
+    },
+    {
+      "name": "amsi:repeat",
+      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "kind": 1001,
+      "os": "windows",
+      "value": {
+        "app_name": "PowerShell",
+        "app_family": "powershell",
+        "content_name": "script.ps1",
+        "session": 42,
+        "process_id": 0,
+        "process_start_time": "2026-01-02T00:00:00Z",
+        "process_image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "user_sid": "S-1-5-18",
+        "content_state": "repeat",
+        "original_size": 34,
+        "truncated": false,
+        "content_sha256": "+2dpRMsWm8tfrycjETBgPuy1l8su2+I1HrKn4GxU8B4=",
+        "stored_sha256": "K8ytQBjpPMku20/LKb6JFZ45rnyC94zX0SUDXCbzY30=",
+        "provider_dropped": 2
+      },
+      "cbor": "rmhhcHBfbmFtZWpQb3dlclNoZWxsamFwcF9mYW1pbHlqcG93ZXJzaGVsbGxjb250ZW50X25hbWVqc2NyaXB0LnBzMWdzZXNzaW9uGCpqcHJvY2Vzc19pZABycHJvY2Vzc19zdGFydF90aW1lGxiGwOZ/SQAAbXByb2Nlc3NfaW1hZ2V4OUM6XFdpbmRvd3NcU3lzdGVtMzJcV2luZG93c1Bvd2VyU2hlbGxcdjEuMFxwb3dlcnNoZWxsLmV4ZWh1c2VyX3NpZGhTLTEtNS0xOG1jb250ZW50X3N0YXRlZnJlcGVhdG1vcmlnaW5hbF9zaXplGCJpdHJ1bmNhdGVk9G5jb250ZW50X3NoYTI1Nlgg+2dpRMsWm8tfrycjETBgPuy1l8su2+I1HrKn4GxU8B5tc3RvcmVkX3NoYTI1NlggK8ytQBjpPMku20/LKb6JFZ45rnyC94zX0SUDXCbzY31wcHJvdmlkZXJfZHJvcHBlZAI=",
+      "original_bytes": "VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIAAnAEjFVbEnAA==",
+      "stored_hash_input": "dFdyaXRlLU91dHB1dCAn7JWI64WVJw==",
+      "decodes": true
+    },
+    {
+      "name": "amsi:truncated_full",
+      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "kind": 1001,
+      "os": "windows",
+      "value": {
+        "app_name": "PowerShell",
+        "app_family": "powershell",
+        "content_name": "script.ps1",
+        "session": 42,
+        "process_id": 0,
+        "process_start_time": "2026-01-02T00:00:00Z",
+        "process_image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "user_sid": "S-1-5-18",
+        "content_state": "full",
+        "content_text": "Write-Output",
+        "original_size": 34,
+        "truncated": true,
+        "content_sha256": "+2dpRMsWm8tfrycjETBgPuy1l8su2+I1HrKn4GxU8B4=",
+        "stored_sha256": "7ZE2Kja1ocnDzNK8GVz31CUNEbGHuofK4NJYmlZKhUs=",
+        "provider_dropped": 2
+      },
+      "cbor": "r2hhcHBfbmFtZWpQb3dlclNoZWxsamFwcF9mYW1pbHlqcG93ZXJzaGVsbGxjb250ZW50X25hbWVqc2NyaXB0LnBzMWdzZXNzaW9uGCpqcHJvY2Vzc19pZABycHJvY2Vzc19zdGFydF90aW1lGxiGwOZ/SQAAbXByb2Nlc3NfaW1hZ2V4OUM6XFdpbmRvd3NcU3lzdGVtMzJcV2luZG93c1Bvd2VyU2hlbGxcdjEuMFxwb3dlcnNoZWxsLmV4ZWh1c2VyX3NpZGhTLTEtNS0xOG1jb250ZW50X3N0YXRlZGZ1bGxsY29udGVudF90ZXh0bFdyaXRlLU91dHB1dG1vcmlnaW5hbF9zaXplGCJpdHJ1bmNhdGVk9W5jb250ZW50X3NoYTI1Nlgg+2dpRMsWm8tfrycjETBgPuy1l8su2+I1HrKn4GxU8B5tc3RvcmVkX3NoYTI1Nlgg7ZE2Kja1ocnDzNK8GVz31CUNEbGHuofK4NJYmlZKhUtwcHJvdmlkZXJfZHJvcHBlZAI=",
+      "original_bytes": "VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIAAnAEjFVbEnAA==",
+      "stored_hash_input": "dFdyaXRlLU91dHB1dA==",
+      "decodes": true
+    },
+    {
+      "name": "amsi:suppressed",
+      "description": "content_sha256 hashes original_bytes; stored_sha256 hashes stored_hash_input including its 0x74 (UTF-8 text) or 0x62 (binary) prefix. Text original_bytes are UTF-16LE without a BOM.",
+      "kind": 1001,
+      "os": "windows",
+      "value": {
+        "app_name": "PowerShell",
+        "app_family": "powershell",
+        "content_name": "script.ps1",
+        "session": 42,
+        "content_state": "suppressed",
+        "original_size": 34,
+        "truncated": false,
+        "content_sha256": "+2dpRMsWm8tfrycjETBgPuy1l8su2+I1HrKn4GxU8B4=",
+        "suppressed_count": 7,
+        "provider_dropped": 2
+      },
+      "cbor": "qmhhcHBfbmFtZWpQb3dlclNoZWxsamFwcF9mYW1pbHlqcG93ZXJzaGVsbGxjb250ZW50X25hbWVqc2NyaXB0LnBzMWdzZXNzaW9uGCptY29udGVudF9zdGF0ZWpzdXBwcmVzc2VkbW9yaWdpbmFsX3NpemUYIml0cnVuY2F0ZWT0bmNvbnRlbnRfc2hhMjU2WCD7Z2lEyxaby1+vJyMRMGA+7LWXyy7b4jUesqfgbFTwHnBzdXBwcmVzc2VkX2NvdW50B3Bwcm92aWRlcl9kcm9wcGVkAg==",
+      "original_bytes": "VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIAAnAEjFVbEnAA==",
+      "decodes": true
+    },
+    {
+      "name": "etw:mixed_properties",
+      "description": "etw:mixed_properties",
+      "kind": 1002,
+      "os": "windows",
+      "value": {
+        "provider": "Microsoft-Windows-DotNETRuntime",
+        "provider_guid": "e13c0d23-ccbc-4e12-931b-d9cc2eee27e4",
+        "event_id": 1,
+        "version": 2,
+        "level": 4,
+        "opcode": 1,
+        "task": 1,
+        "keywords": 1,
+        "process_id": 42,
+        "thread_id": 43,
+        "process_start_time": "2026-01-02T00:00:00Z",
+        "process_image": "C:\\dotnet\\dotnet.exe",
+        "properties": [
+          {
+            "name": "payload",
+            "value": {
+              "text": "hello"
+            }
+          },
+          {
+            "name": "payload",
+            "value": {
+              "bytes": "AP8="
+            }
+          }
+        ]
+      },
+      "cbor": "rWhwcm92aWRlcngfTWljcm9zb2Z0LVdpbmRvd3MtRG90TkVUUnVudGltZW1wcm92aWRlcl9ndWlkUOE8DSPMvE4SkxvZzC7uJ+RoZXZlbnRfaWQBZ3ZlcnNpb24CZWxldmVsBGZvcGNvZGUBZHRhc2sBaGtleXdvcmRzAWpwcm9jZXNzX2lkGCppdGhyZWFkX2lkGCtycHJvY2Vzc19zdGFydF90aW1lGxiGwOZ/SQAAbXByb2Nlc3NfaW1hZ2V0QzpcZG90bmV0XGRvdG5ldC5leGVqcHJvcGVydGllc4KiZG5hbWVncGF5bG9hZGV2YWx1ZWVoZWxsb6JkbmFtZWdwYXlsb2FkZXZhbHVlQgD/",
+      "decodes": true
+    },
+    {
+      "name": "invalid:amsi_hash_length",
+      "description": "invalid:amsi_hash_length",
+      "kind": 1001,
+      "os": "windows",
+      "value": {
+        "app_name": "PowerShell",
+        "app_family": "powershell",
+        "content_name": "script.ps1",
+        "session": 42,
+        "process_id": 0,
+        "process_start_time": "2026-01-02T00:00:00Z",
+        "process_image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "user_sid": "S-1-5-18",
+        "content_state": "full",
+        "content_text": "Write-Output '안녕'",
+        "original_size": 34,
+        "truncated": false,
+        "content_sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "stored_sha256": "K8ytQBjpPMku20/LKb6JFZ45rnyC94zX0SUDXCbzY30=",
+        "provider_dropped": 2
+      },
+      "cbor": "r2hhcHBfbmFtZWpQb3dlclNoZWxsamFwcF9mYW1pbHlqcG93ZXJzaGVsbGxjb250ZW50X25hbWVqc2NyaXB0LnBzMWdzZXNzaW9uGCpqcHJvY2Vzc19pZABycHJvY2Vzc19zdGFydF90aW1lGxiGwOZ/SQAAbXByb2Nlc3NfaW1hZ2V4OUM6XFdpbmRvd3NcU3lzdGVtMzJcV2luZG93c1Bvd2VyU2hlbGxcdjEuMFxwb3dlcnNoZWxsLmV4ZWh1c2VyX3NpZGhTLTEtNS0xOG1jb250ZW50X3N0YXRlZGZ1bGxsY29udGVudF90ZXh0dVdyaXRlLU91dHB1dCAn7JWI64WVJ21vcmlnaW5hbF9zaXplGCJpdHJ1bmNhdGVk9G5jb250ZW50X3NoYTI1NlgfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG1zdG9yZWRfc2hhMjU2WCArzK1AGOk8yS7bT8spvokVnjmufIL3jNfRJQNcJvNjfXBwcm92aWRlcl9kcm9wcGVkAg==",
+      "decodes": false
+    }
+  ]
+}

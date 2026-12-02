@@ -424,6 +424,75 @@
         ]
       },
       "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5Z2ZyZWVic2RndmVyc2lvbmQxNC4xa2tleV9zdG9yYWdlY2hzbWZrZXlzZXSibnJlY292ZXJ5X2Vwb2NoAW5rZXlzZXRfdmVyc2lvbgJ0cmVjb3Zlcnlfa2V5X3ZlcnNpb24BaWRvY3VtZW50c4GkY3R5cGxzZW50YS1mdXR1cmVmdGFyZ2V0ZWZsZWV0ZXN0YXRlZmZyb3plbml1bnRydXN0ZWT0amNvbGxlY3Rpb26jb2NvbGxlY3Rpb25fbW9kZWhmb3JlbnNpY2ZzeXNtb26hZXN0YXRlaGVtYmVkZGVkbGF1ZGl0X3BvbGljeWdwYXJ0aWFsaXRyYW5zcG9ydKVnZW50cmllc4BwYnVmZmVyZWRfcmVjb3JkcwBuYnVmZmVyZWRfYnl0ZXMAbmRyb3BwZWRfcmFuZ2VzAHN1bnN1cHBvcnRlZF9kcm9wcGVkAGVjbG9ja6FxZXhjZWVkc190b2xlcmFuY2X0aGhhcmR3YXJloW9tYWNoaW5lX2lkX2hhc2hYIKGxJvPknVtfPYQvr3Ff2n9wA8DEcxHLpqBecqcbGf7jaHByb2JsZW1zgWlkaXNrX2Z1bGw="
+    },
+    {
+      "name": "status_report:collection_depth_problems",
+      "description": "Restored targets (known and unknown) and the maintenance mode end time.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "linux",
+            "version": "6.8.0-45-generic"
+          },
+          "key_storage": "file",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [
+          {
+            "typ": "senta-addresses",
+            "state": "current",
+            "untrusted": false
+          }
+        ],
+        "collection": {
+          "collection_mode": "essential",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off"
+        },
+        "transport": {
+          "entries": [
+            {
+              "entry_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+            }
+          ],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "obEm8+SdW189hC+vcV/af3ADwMRzEcumoF5ypxsZ/uM="
+        },
+        "problems": [
+          {
+            "tamper_repaired": {
+              "target": "sysmon_service"
+            }
+          },
+          {
+            "tamper_repaired": {
+              "target": "future_target"
+            }
+          },
+          {
+            "maintenance_mode": {
+              "until": "2026-01-02T01:00:00Z"
+            }
+          }
+        ]
+      },
+      "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4Ohb3RhbXBlcl9yZXBhaXJlZKFmdGFyZ2V0bnN5c21vbl9zZXJ2aWNloW90YW1wZXJfcmVwYWlyZWShZnRhcmdldG1mdXR1cmVfdGFyZ2V0oXBtYWludGVuYW5jZV9tb2RloWV1bnRpbBsYhsQssAGgAA=="
     }
   ]
 }

@@ -25,6 +25,8 @@ pub const SYSMON_PROCESS_CREATE: u16 = 1;
 pub const SYSMON_FILE_CREATE_TIME: u16 = 2;
 /// Sysmon NetworkConnect.
 pub const SYSMON_NETWORK_CONNECT: u16 = 3;
+/// Sysmon service state change.
+pub const SYSMON_SERVICE_STATE_CHANGE: u16 = 4;
 /// Sysmon ProcessTerminate.
 pub const SYSMON_PROCESS_TERMINATE: u16 = 5;
 /// Sysmon DriverLoad.
@@ -47,6 +49,8 @@ pub const SYSMON_REGISTRY_VALUE_SET: u16 = 13;
 pub const SYSMON_REGISTRY_RENAME: u16 = 14;
 /// Sysmon FileCreateStreamHash.
 pub const SYSMON_FILE_CREATE_STREAM_HASH: u16 = 15;
+/// Sysmon configuration change.
+pub const SYSMON_CONFIG_CHANGE: u16 = 16;
 /// Sysmon PipeEvent (Pipe Created).
 pub const SYSMON_PIPE_CREATED: u16 = 17;
 /// Sysmon DnsQuery.
@@ -57,8 +61,14 @@ pub const SYSMON_FILE_DELETE: u16 = 23;
 pub const SYSMON_PROCESS_TAMPERING: u16 = 25;
 /// Sysmon FileDeleteDetected.
 pub const SYSMON_FILE_DELETE_DETECTED: u16 = 26;
+/// Sysmon error.
+pub const SYSMON_ERROR: u16 = 255;
 /// The Windows event log.
 pub const WINDOWS_EVENT_LOG: u16 = 1000;
+/// An AMSI scan.
+pub const AMSI_SCAN: u16 = 1001;
+/// A Windows ETW event.
+pub const WINDOWS_ETW: u16 = 1002;
 /// journald.
 pub const JOURNALD: u16 = 1100;
 /// auditd.
@@ -164,6 +174,9 @@ pub fn info(kind: u16) -> Option<KindInfo> {
     let os = match kind {
         SYSMON_PROCESS_CREATE
         | SYSMON_NETWORK_CONNECT
+        | SYSMON_SERVICE_STATE_CHANGE
+        | SYSMON_CONFIG_CHANGE
+        | SYSMON_ERROR
         | SYSMON_PROCESS_TERMINATE
         | SYSMON_PROCESS_ACCESS
         | SYSMON_FILE_CREATE
@@ -194,7 +207,9 @@ pub fn info(kind: u16) -> Option<KindInfo> {
         | SYSMON_DNS_QUERY
         | SYSMON_PROCESS_TAMPERING
         | SYSMON_FILE_DELETE_DETECTED
-        | WINDOWS_EVENT_LOG => WINDOWS,
+        | WINDOWS_EVENT_LOG
+        | AMSI_SCAN
+        | WINDOWS_ETW => WINDOWS,
         SYSMON_RAW_ACCESS_READ | JOURNALD | AUDITD => LINUX,
         _ => return None,
     };

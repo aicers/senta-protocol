@@ -1,4 +1,4 @@
-//! The nineteen Sysmon kind bodies, each declared once as its list of
+//! The twenty-two Sysmon kind bodies, each declared once as its list of
 //! fields, from which its struct, its serde attributes, its conversion
 //! from the Windows notation and its row of the field descriptor table
 //! are made.
@@ -16,12 +16,12 @@ use super::{BodyError, ConvertError, HashEntry};
 use crate::connection::EncodeError;
 use crate::telemetry::RecordBody;
 use crate::telemetry::kind::{
-    SYSMON_CREATE_REMOTE_THREAD, SYSMON_DNS_QUERY, SYSMON_DRIVER_LOAD, SYSMON_FILE_CREATE,
-    SYSMON_FILE_CREATE_STREAM_HASH, SYSMON_FILE_CREATE_TIME, SYSMON_FILE_DELETE,
-    SYSMON_FILE_DELETE_DETECTED, SYSMON_IMAGE_LOAD, SYSMON_NETWORK_CONNECT, SYSMON_PIPE_CREATED,
-    SYSMON_PROCESS_ACCESS, SYSMON_PROCESS_CREATE, SYSMON_PROCESS_TAMPERING,
+    SYSMON_CONFIG_CHANGE, SYSMON_CREATE_REMOTE_THREAD, SYSMON_DNS_QUERY, SYSMON_DRIVER_LOAD,
+    SYSMON_ERROR, SYSMON_FILE_CREATE, SYSMON_FILE_CREATE_STREAM_HASH, SYSMON_FILE_CREATE_TIME,
+    SYSMON_FILE_DELETE, SYSMON_FILE_DELETE_DETECTED, SYSMON_IMAGE_LOAD, SYSMON_NETWORK_CONNECT,
+    SYSMON_PIPE_CREATED, SYSMON_PROCESS_ACCESS, SYSMON_PROCESS_CREATE, SYSMON_PROCESS_TAMPERING,
     SYSMON_PROCESS_TERMINATE, SYSMON_RAW_ACCESS_READ, SYSMON_REGISTRY_ADD_DELETE,
-    SYSMON_REGISTRY_RENAME, SYSMON_REGISTRY_VALUE_SET,
+    SYSMON_REGISTRY_RENAME, SYSMON_REGISTRY_VALUE_SET, SYSMON_SERVICE_STATE_CHANGE,
 };
 
 #[cfg(test)]
@@ -158,7 +158,7 @@ macro_rules! sysmon_kinds {
             }
         )*
 
-        /// The body of one of the nineteen Sysmon kinds, told apart by the
+        /// The body of one of the twenty-two Sysmon kinds, told apart by the
         /// record kind's number.
         #[derive(Debug, Clone, PartialEq, Eq, Hash)]
         #[non_exhaustive]
@@ -284,6 +284,13 @@ sysmon_kinds! {
         "DestinationHostname" => destination_hostname: String,
         "DestinationPort" => destination_port: u16,
         "DestinationPortName" => destination_port_name: String,
+    }
+
+    /// The body of Sysmon service state change, event 4. It has no process.
+    ServiceStateChange = SYSMON_SERVICE_STATE_CHANGE {
+        "State" => state: String,
+        "Version" => version: String,
+        "SchemaVersion" => schema_version: String,
     }
 
     /// The body of Sysmon ProcessTerminate, event 5.
@@ -430,6 +437,12 @@ sysmon_kinds! {
         "User" => user: String,
     }
 
+    /// The body of Sysmon configuration change, event 16. It has no process.
+    ConfigChange = SYSMON_CONFIG_CHANGE {
+        "Configuration" => configuration: String,
+        "ConfigurationFileHash" => configuration_file_hash: String,
+    }
+
     /// The body of Sysmon PipeEvent (Pipe Created), event 17.
     PipeCreated = SYSMON_PIPE_CREATED, key = process_guid {
         "RuleName" => rule_name: String,
@@ -488,4 +501,10 @@ sysmon_kinds! {
         "Hashes" => hashes: Vec<HashEntry>,
         "IsExecutable" => is_executable: bool,
     }
+    /// The body of Sysmon error, event 255. It has no process.
+    Error = SYSMON_ERROR {
+        "ID" => id: String,
+        "Description" => description: String,
+    }
+
 }

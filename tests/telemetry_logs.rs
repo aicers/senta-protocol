@@ -1096,9 +1096,11 @@ fn bodies_decode_by_kind_number() {
 }
 
 #[test]
-fn body_types_cover_the_registered_log_kinds() {
+fn log_body_types_cover_only_the_three_original_log_kinds() {
     let registered: BTreeSet<u16> = (1000..=1199)
-        .filter(|&number| kind::info(number).is_some())
+        .filter(|&number| {
+            kind::info(number).is_some() && !matches!(number, kind::AMSI_SCAN | kind::WINDOWS_ETW)
+        })
         .collect();
     let with_bodies: BTreeSet<u16> = KINDS.into_iter().collect();
     assert_eq!(with_bodies, registered);
@@ -1202,8 +1204,8 @@ fn log_records_carry_no_process_key() {
     let bytes = sysmon.to_bytes().unwrap();
     let value: Value = ciborium::from_reader(bytes.as_slice()).unwrap();
     assert!(keys(field(&value, "header")).contains("process_key"));
-    // So may every other kind outside the three.
-    for other in [1001, 1099, 1102, 1199, 1200] {
+    // Other kinds without a sender prohibition may carry a key.
+    for other in [1003, 1099, 1102, 1199, 1200] {
         let record = Record {
             kind: other,
             ..sysmon.clone()

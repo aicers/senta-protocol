@@ -28,8 +28,8 @@ const HASHES: &str = "SHA1=3F0D0A5A2B8F6A3C9E5F1E2D3C4B5A6978695A4B,\
                       SHA256=00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF,\
                       IMPHASH=FEDCBA9876543210FEDCBA9876543210";
 
-const SYSMON_KINDS: [u16; 19] = [
-    1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 22, 23, 25, 26,
+const SYSMON_KINDS: [u16; 22] = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 22, 23, 25, 26, 255,
 ];
 
 fn utc(text: &str) -> Timestamp {
@@ -44,6 +44,22 @@ fn sample(kind: u16) -> Vec<(&'static str, &'static str)> {
         fields
     };
     match kind {
+        4 => vec![
+            ("UtcTime", UTC_TIME),
+            ("State", "Started"),
+            ("Version", "15.15"),
+            ("SchemaVersion", "4.90"),
+        ],
+        16 => vec![
+            ("UtcTime", UTC_TIME),
+            ("Configuration", "test.xml"),
+            ("ConfigurationFileHash", "SHA256=abc"),
+        ],
+        255 => vec![
+            ("UtcTime", UTC_TIME),
+            ("ID", "DriverCommunication"),
+            ("Description", "Communication failed"),
+        ],
         1 => common(&[
             ("ProcessGuid", GUID_TEXT),
             ("ProcessId", "6228"),
@@ -352,7 +368,12 @@ fn every_kind_round_trips_with_snake_case_keys() {
             );
         }
         assert!(!keys.iter().any(|key| key == "utc_time"), "kind {kind}");
-        assert_eq!(entry(&body, "rule_name"), Some(Value::Text("-".to_owned())));
+        if ![4, 16, 255].contains(&kind) {
+            assert_eq!(entry(&body, "rule_name"), Some(Value::Text("-".to_owned())));
+        } else {
+            assert_eq!(converted.body.process_key(&OsFamily::Windows), None);
+            assert_eq!(converted.body.process_key(&OsFamily::Linux), None);
+        }
 
         let received = Body::from_record_body(kind, &body).unwrap();
         assert_eq!(received, converted.body, "kind {kind}");
@@ -763,7 +784,7 @@ fn dns_query_results_stay_as_written() {
 
 #[test]
 fn unsupported_kinds() {
-    for kind in [4, 16, 18, 19, 20, 21, 24, 100, 255, 0, 27, 1000] {
+    for kind in [18, 19, 20, 21, 24, 100, 0, 27, 1000] {
         assert_eq!(
             sysmon::convert(kind, &[("UtcTime", UTC_TIME)]),
             Err(ConvertError::UnsupportedKind(kind))

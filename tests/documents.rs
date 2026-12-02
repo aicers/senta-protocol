@@ -573,6 +573,8 @@ fn policy_content() -> PolicyContent {
         ]),
         status_ui: StatusUi::Tray,
         host_state: None,
+        depth: None,
+        self_protection: None,
     }
 }
 
@@ -3327,4 +3329,95 @@ fn host_state_policy_is_optional_ordered_and_strict() {
             "{key}"
         );
     }
+}
+
+#[test]
+fn depth_and_self_protection_are_optional_ordered_and_strict() {
+    use senta_protocol::auth::documents::{
+        ContentError, DepthPolicy, HostStatePolicy, SelfProtectionPolicy,
+    };
+    let nonempty = |value: &str| NonEmptyString::new(value).unwrap();
+    let mut policy = policy_content();
+    let old_bytes = serde_json::to_vec(&policy).unwrap();
+    let text = String::from_utf8(old_bytes.clone()).unwrap();
+    assert!(!text.contains("depth"));
+    assert!(!text.contains("self_protection"));
+    assert_eq!(
+        strict::from_slice::<PolicyContent>(&old_bytes).unwrap(),
+        policy
+    );
+    policy.depth =
+        Some(DepthPolicy::new(false, vec![nonempty("Microsoft-Windows-DotNETRuntime")]).unwrap());
+    policy.self_protection = Some(SelfProtectionPolicy { enabled: false });
+    for host in [
+        None,
+        Some(HostStatePolicy {
+            tables: BTreeMap::new(),
+        }),
+    ] {
+        policy.host_state = host;
+        let text = serde_json::to_string(&policy).unwrap();
+        let prefix = if policy.host_state.is_some() {
+            r#""host_state":{"tables":{}}"#
+        } else {
+            r#""status_ui":"tray""#
+        };
+        assert!(text.contains(&format!(r#"{prefix},"depth":{{"amsi":false,"etw_disabled":["Microsoft-Windows-DotNETRuntime"]}},"self_protection":{{"enabled":false}}"#)));
+        assert_eq!(
+            strict::from_slice::<PolicyContent>(text.as_bytes()).unwrap(),
+            policy
+        );
+        assert!(
+            verify_policy(
+                &sign_value(Typ::Policy, &serde_json::to_value(&policy).unwrap()),
+                &source()
+            )
+            .is_ok()
+        );
+    }
+    let base = serde_json::to_value(policy_content()).unwrap();
+    for providers in [json!([]), json!(["unknown"]), json!(["A", "Z", "a", "é"])] {
+        let mut v = base.clone();
+        v["depth"] = json!({"amsi":true,"etw_disabled":providers});
+        assert!(
+            verify_policy(&sign_value(Typ::Policy, &v), &source()).is_ok(),
+            "{v}"
+        );
+    }
+    for (key, invalid) in [
+        ("depth", json!(null)),
+        ("self_protection", json!(null)),
+        ("depth", json!({})),
+        ("depth", json!({"amsi":true})),
+        ("depth", json!({"etw_disabled":[]})),
+        ("depth", json!({"amsi":true,"etw_disabled":[],"extra":0})),
+        ("depth", json!({"amsi":"true","etw_disabled":[]})),
+        ("depth", json!({"amsi":null,"etw_disabled":[]})),
+        ("depth", json!({"amsi":true,"etw_disabled":null})),
+        ("depth", json!({"amsi":true,"etw_disabled":{}})),
+        ("depth", json!({"amsi":true,"etw_disabled":["b","a"]})),
+        ("depth", json!({"amsi":true,"etw_disabled":["a","a"]})),
+        ("depth", json!({"amsi":true,"etw_disabled":[""]})),
+        ("depth", json!({"amsi":true,"etw_disabled":[null]})),
+        ("self_protection", json!({})),
+        ("self_protection", json!({"enabled":false,"extra":0})),
+        ("self_protection", json!({"enabled":null})),
+        ("self_protection", json!({"enabled":1})),
+    ] {
+        let mut v = base.clone();
+        v[key] = invalid;
+        assert!(
+            verify_policy(&sign_value(Typ::Policy, &v), &source()).is_err(),
+            "{v}"
+        );
+    }
+    for names in [["b", "a"], ["a", "a"]] {
+        assert_eq!(
+            DepthPolicy::new(true, names.into_iter().map(nonempty).collect()),
+            Err(ContentError::UnsortedEtwDisabled)
+        );
+    }
+    let depth = DepthPolicy::new(true, vec![]).unwrap();
+    assert!(depth.amsi());
+    assert!(depth.etw_disabled().is_empty());
 }

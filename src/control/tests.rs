@@ -1494,6 +1494,33 @@ fn content_enums_round_trip_in_their_shapes() {
         (Problem::SysmonStopped, text("sysmon_stopped")),
         (Problem::SysmonConfigChanged, text("sysmon_config_changed")),
         (Problem::UnexpectedRestart, text("unexpected_restart")),
+        (
+            Problem::TamperRepaired {
+                target: "sysmon_service".into(),
+            },
+            map(vec![(
+                "tamper_repaired",
+                map(vec![("target", text("sysmon_service"))]),
+            )]),
+        ),
+        (
+            Problem::TamperRepaired {
+                target: "future_target".into(),
+            },
+            map(vec![(
+                "tamper_repaired",
+                map(vec![("target", text("future_target"))]),
+            )]),
+        ),
+        (
+            Problem::MaintenanceMode {
+                until: Timestamp::UNIX_EPOCH,
+            },
+            map(vec![(
+                "maintenance_mode",
+                map(vec![("until", Value::Integer(0.into()))]),
+            )]),
+        ),
     ]);
     assert_shapes(vec![
         (
@@ -1567,7 +1594,12 @@ fn tag_rules_hold_for_every_enum() {
     assert_tag_rules(
         Problem::Other,
         Some(("keyset_gap", Problem::KeysetGap)),
-        &["signature_rejected", "unknown_kid"],
+        &[
+            "signature_rejected",
+            "unknown_kid",
+            "tamper_repaired",
+            "maintenance_mode",
+        ],
     );
     assert_tag_rules(
         EnrollOutcome::Other,

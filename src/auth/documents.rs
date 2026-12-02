@@ -45,11 +45,12 @@ use serde::de::DeserializeOwned;
 
 pub use self::content::{
     AddressesContent, AssignContent, AuditSettings, CommandAction, CommandContent, CommandKind,
-    ContentError, ControlEntry, DeploymentCertContent, DiagnoseArgs, EnrollContent,
+    ContentError, ControlEntry, DeploymentCertContent, DepthPolicy, DiagnoseArgs, EnrollContent,
     EnrollResultContent, ExistingSysmon, Hash32, HostStatePolicy, HostStateTable,
     InstallConfigContent, KeysetContent, KeysetEntry, PolicyCollectionMode, PolicyContent,
-    RecoveryKeyContent, StatusUi, SysmonConfig, SysmonConfigs, TelemetryEntry, UpdateContent,
-    UpdatePackage, UpdateRelease, UpdateTarget, WindowsSysmonPackage,
+    RecoveryKeyContent, SelfProtectionPolicy, StatusUi, SysmonConfig, SysmonConfigs,
+    TelemetryEntry, UpdateContent, UpdatePackage, UpdateRelease, UpdateTarget,
+    WindowsSysmonPackage,
 };
 pub use self::forms::{
     AbsoluteUrl, Address, AddressHost, CertificatePem, CustomerKeyName, CustomerKid, DnsName,

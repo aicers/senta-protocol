@@ -17,6 +17,7 @@
 
 mod cbor_cases;
 mod chain_cases;
+mod endpoint_depth_cases;
 mod fixtures;
 mod generate;
 mod hardware_cases;
@@ -378,6 +379,8 @@ fn problem_variant(problem: &Problem) -> &'static str {
         Problem::SysmonStopped => "sysmon_stopped",
         Problem::SysmonConfigChanged => "sysmon_config_changed",
         Problem::UnexpectedRestart => "unexpected_restart",
+        Problem::TamperRepaired { .. } => "tamper_repaired",
+        Problem::MaintenanceMode { .. } => "maintenance_mode",
         Problem::Other(_) => "other",
         other => panic!("a Problem value the vectors do not cover: {other:?}"),
     }
@@ -405,6 +408,8 @@ fn cbor_cases_cover_every_problem_and_every_entry_state() {
             "sysmon_stopped",
             "sysmon_config_changed",
             "unexpected_restart",
+            "tamper_repaired",
+            "maintenance_mode",
             "other",
         ])
     );
@@ -518,4 +523,26 @@ fn reproduction_catches_a_payload_out_of_member_order() {
             && mismatches[0].contains("order the crate serializes"),
         "{mismatches:?}"
     );
+}
+
+#[test]
+fn reproduction_catches_an_incorrect_amsi_hash_preimage() {
+    for field in ["original_bytes", "stored_hash_input"] {
+        let mismatches =
+            reproduce_changed::<endpoint_depth_cases::Case>("endpoint_depth.json", |file| {
+                let case = file
+                    .cases
+                    .iter_mut()
+                    .find(|case| case.name == "amsi:full_text")
+                    .unwrap();
+                let incorrect = Some(cbor_cases::b64_standard(b"incorrect hash input"));
+                if field == "original_bytes" {
+                    case.original_bytes = incorrect;
+                } else {
+                    case.stored_hash_input = incorrect;
+                }
+            });
+        assert_eq!(mismatches.len(), 1, "{mismatches:?}");
+        assert!(mismatches[0].contains("hash"), "{mismatches:?}");
+    }
 }
