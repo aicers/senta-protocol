@@ -13,7 +13,10 @@ use serde::{
 };
 use uuid::Uuid;
 
-use crate::connection::{DecodeError, EncodeError, cbor};
+use crate::connection::{
+    DecodeError, EncodeError, cbor,
+    cbor::{Head, Reader},
+};
 
 /// The largest encoded command output map: 1 MiB.
 pub const OUTPUT_LIMIT: usize = 1_048_576;
@@ -21,8 +24,14 @@ pub const OUTPUT_LIMIT: usize = 1_048_576;
 /// A command output map of at most [`OUTPUT_LIMIT`] encoded bytes.
 ///
 /// The command result does not carry its kind. The caller uses [`Self::decode`]
-/// with the output type belonging to the original command. Maps have text
-/// keys at every depth, and duplicate keys fail before typed decoding.
+/// with the output type belonging to the original command. The map has text
+/// keys, and a duplicate key at any depth fails before typed decoding. The
+/// value under each key is left to that typed decoding, which ignores a key
+/// its type does not name whatever the value, as [`cbor::from_slice`] does.
+/// Encoding a message that carries the output writes the map again through
+/// `ciborium::Value`, so a received output holding a value that type cannot
+/// hold, such as `simple(16)` or a bignum wider than 128 bits, fails to
+/// encode; [`Self::as_bytes`] still returns it as received.
 ///
 /// ```
 /// use senta_protocol::control::{CommandOutput, RestoreFileOutput};
@@ -42,8 +51,9 @@ impl CommandOutput {
     ///
     /// # Errors
     ///
-    /// Returns an error for an encoding failure, a non-map, a non-text or
-    /// duplicate map key, or an encoded size greater than [`OUTPUT_LIMIT`].
+    /// Returns an error for an encoding failure, a non-map, a non-text key
+    /// in the map, a duplicate map key at any depth, or an encoded size
+    /// greater than [`OUTPUT_LIMIT`].
     pub fn encode<T: Serialize + ?Sized>(value: &T) -> Result<Self, EncodeError> {
         let bytes = cbor::to_vec(value)?;
         Self::from_bytes(bytes).map_err(|error| EncodeError::new(error.to_string()))
@@ -66,8 +76,8 @@ impl CommandOutput {
         if bytes.len() > OUTPUT_LIMIT {
             return Err(DecodeError::invalid("command output exceeds 1 MiB"));
         }
-        let value: Value = cbor::from_slice(&bytes)?;
-        if !matches!(value, Value::Map(_)) || !text_keys(&value) {
+        cbor::check_body(&bytes)?;
+        if !text_keyed_map(&bytes)? {
             return Err(DecodeError::invalid(
                 "command output must be a map with text keys",
             ));
@@ -75,15 +85,26 @@ impl CommandOutput {
         Ok(Self(bytes))
     }
 }
-fn text_keys(value: &Value) -> bool {
-    match value {
-        Value::Map(entries) => entries
-            .iter()
-            .all(|(key, value)| matches!(key, Value::Text(_)) && text_keys(value)),
-        Value::Array(values) => values.iter().all(text_keys),
-        Value::Tag(_, value) => text_keys(value),
-        _ => true,
+/// Returns whether `bytes` hold a map whose keys are all text strings.
+///
+/// Each value is passed over unread, whatever CBOR it holds: which keys are
+/// known, and how their values must look, is for the kind's output type.
+fn text_keyed_map(bytes: &[u8]) -> Result<bool, DecodeError> {
+    let mut reader = Reader::new(bytes);
+    let Head::Map(len) = reader.head()? else {
+        return Ok(false);
+    };
+    let mut entries = 0;
+    while len != Some(entries) {
+        match reader.head()? {
+            Head::Break if len.is_none() => break,
+            Head::Text(key) => reader.string(true, key, None)?,
+            _ => return Ok(false),
+        }
+        cbor::skip_value(&mut reader)?;
+        entries += 1;
     }
+    Ok(true)
 }
 impl Serialize for CommandOutput {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -385,7 +406,8 @@ pub(super) mod ip_text {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::control::{AllowEntry, AllowProtocol, Cidr};
+    use crate::control::{AllowEntry, AllowProtocol, Cidr, CommandResult};
+    use crate::results::CommandResultKind;
 
     fn round_trip<T: Serialize + DeserializeOwned + PartialEq + fmt::Debug>(value: T) {
         let output = CommandOutput::encode(&value).unwrap();
@@ -393,6 +415,37 @@ mod tests {
         assert_eq!(encoded.first(), output.as_bytes().first());
         let decoded: CommandOutput = cbor::from_slice(&encoded).unwrap();
         assert_eq!(decoded.decode::<T>().unwrap(), value);
+        // Unknown keys are ignored whatever they hold, as they are when the
+        // same map is decoded straight into the output type.
+        let extended = with_unknown_keys(output.as_bytes());
+        assert_eq!(cbor::from_slice::<T>(&extended).unwrap(), value);
+        let decoded: CommandOutput = cbor::from_slice(&extended).unwrap();
+        assert_eq!(decoded.as_bytes(), extended.as_slice());
+        assert_eq!(decoded.decode::<T>().unwrap(), value);
+    }
+
+    /// Adds to an encoded map three unknown keys whose values
+    /// `ciborium::Value` cannot hold: `simple(16)`, a 136-bit bignum, and a
+    /// map with an integer key holding both kinds again.
+    fn with_unknown_keys(map: &[u8]) -> Vec<u8> {
+        let (&head, rest) = map.split_first().unwrap();
+        // A definite map of at most 20 entries, so three more fit the head.
+        assert!((0xa0..=0xb4).contains(&head), "{head:#x}");
+        let mut out = vec![head + 3];
+        out.extend_from_slice(rest);
+        out.push(0x66);
+        out.extend_from_slice(b"simple");
+        out.push(0xf0);
+        out.push(0x66);
+        out.extend_from_slice(b"bignum");
+        out.extend_from_slice(&[0xc2, 0x51]);
+        out.extend_from_slice(&[0xff; 17]);
+        out.push(0x66);
+        out.extend_from_slice(b"nested");
+        // {1: [simple(16), -1 - (2^136 - 1)]}
+        out.extend_from_slice(&[0xa1, 0x01, 0x82, 0xf0, 0xc3, 0x51]);
+        out.extend_from_slice(&[0xff; 17]);
+        out
     }
 
     #[test]
@@ -468,6 +521,48 @@ mod tests {
         });
     }
 
+    #[test]
+    fn command_results_carry_outputs_with_unknown_keys_ciborium_cannot_hold() {
+        let output = CommandOutput::encode(&RestoreFileOutput {
+            path: "/tmp/example".into(),
+        })
+        .unwrap();
+        let message = CommandResult {
+            command_id: Uuid::nil(),
+            result: CommandResultKind::Done,
+            bundle: None,
+            output: Some(output.clone()),
+        };
+        let mut wire = cbor::to_vec(&message).unwrap();
+        assert!(wire.ends_with(output.as_bytes()));
+        wire.truncate(wire.len() - output.as_bytes().len());
+        let extended = with_unknown_keys(output.as_bytes());
+        wire.extend_from_slice(&extended);
+        let decoded: CommandResult = cbor::from_slice(&wire).unwrap();
+        let decoded = decoded.output.unwrap();
+        assert_eq!(decoded.as_bytes(), extended.as_slice());
+        // Writing it again goes through `ciborium::Value`, which has no
+        // simple values beyond the four it names, so it fails rather than
+        // writing different bytes.
+        assert!(cbor::to_vec(&decoded).is_err());
+        assert_eq!(
+            decoded.decode::<RestoreFileOutput>().unwrap().path,
+            "/tmp/example"
+        );
+        // A duplicate key is refused even inside an unknown key's value.
+        let mut duplicate = output.as_bytes().to_vec();
+        *duplicate.first_mut().unwrap() += 1;
+        duplicate.push(0x61);
+        duplicate.push(b'x');
+        duplicate.extend_from_slice(&[0xa2, 0x01, 0xf0, 0x01, 0xf0]);
+        assert_eq!(
+            cbor::from_slice::<CommandOutput>(&duplicate)
+                .unwrap_err()
+                .kind(),
+            crate::connection::DecodeErrorKind::DuplicateKey
+        );
+    }
+
     fn map(entries: Vec<(&str, Value)>) -> Value {
         Value::Map(
             entries
@@ -518,6 +613,25 @@ mod tests {
                 .decode::<RestoreFileOutput>()
                 .is_err()
         );
+        // Below the top level, keys are the output type's to judge: a
+        // non-text key in a known field's map fails that type's decoding.
+        let pinned = |key| {
+            map(vec![
+                (
+                    "pinned",
+                    Value::Array(vec![Value::Map(vec![
+                        (Value::Text("ip".into()), Value::Text("192.0.2.1".into())),
+                        (Value::Text("port".into()), Value::Integer(1.into())),
+                        (key, Value::Bool(true)),
+                    ])]),
+                ),
+                ("allow", Value::Array(vec![])),
+            ])
+        };
+        let text = CommandOutput::encode(&pinned(Value::Text("future".into()))).unwrap();
+        assert!(text.decode::<IsolateOutput>().is_ok());
+        let integer = CommandOutput::encode(&pinned(Value::Integer(1.into()))).unwrap();
+        assert!(integer.decode::<IsolateOutput>().is_err());
         // Incoming nonminimal encodings count toward the bound too.
         let mut nonminimal = made.as_bytes().to_vec();
         nonminimal.splice(0..1, [0xb8, 0x01]);

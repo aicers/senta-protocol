@@ -17,6 +17,12 @@ use super::message::{
 };
 use super::{CloseReason, ConnectionKind, decode_builtin, pong_for, unsupported_for};
 
+/// The earliest ping stamp the wire carries: `sent_at` is an `i64` count of
+/// nanoseconds.
+const FIRST_PING_STAMP: Timestamp = Timestamp::constant(-9_223_372_036, -854_775_808);
+/// The latest ping stamp the wire carries.
+const LAST_PING_STAMP: Timestamp = Timestamp::constant(9_223_372_036, 854_775_807);
+
 /// The kind of an endpoint-side connection, with what a telemetry
 /// connection expects of the entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -172,7 +178,8 @@ pub struct EndpointConnection {
     hello_sent: (Timestamp, Duration),
     // Wire identity, actual wall send time, and monotonic send time.
     pending_ping: Option<(Timestamp, Timestamp, Duration)>,
-    latest_ping_stamp: Option<Timestamp>,
+    // The earliest and the latest stamp of every ping sent so far.
+    ping_stamps: Option<(Timestamp, Timestamp)>,
 }
 
 impl EndpointConnection {
@@ -205,7 +212,7 @@ impl EndpointConnection {
             liveness: Liveness::new(now),
             hello_sent: (wall, now),
             pending_ping: None,
-            latest_ping_stamp: None,
+            ping_stamps: None,
         };
         Ok((connection, frame))
     }
@@ -317,9 +324,8 @@ impl EndpointConnection {
                         // ping may carry the same stamp, and a pong for it
                         // would pass for this one's: such a ping is not
                         // paired at all.
-                        let ambiguous = self.latest_ping_stamp.is_some_and(|stamp| wall <= stamp);
-                        self.latest_ping_stamp =
-                            Some(self.latest_ping_stamp.map_or(wall, |stamp| stamp.max(wall)));
+                        let ambiguous = self.ping_stamps.is_some_and(|(_, latest)| wall <= latest);
+                        self.record_ping_stamp(wall);
                         self.pending_ping = (!ambiguous).then_some((wall, wall, now));
                         Some(EndpointAction::Send(frame))
                     }
@@ -335,39 +341,51 @@ impl EndpointConnection {
     /// Sends a ping immediately on an established connection and restarts
     /// the periodic ping interval at `now`.
     ///
-    /// Returns no action before the handshake or after closing. The wire
-    /// stamp is `wall` when it exceeds every earlier ping stamp, otherwise
-    /// one nanosecond beyond their maximum. This makes delayed answers
-    /// distinguishable even when the wall clock repeats or steps backwards,
-    /// without changing the ping/pong wire format. Clock measurements use
-    /// the actual `wall`, never the synthetic wire stamp. If a unique stamp
-    /// cannot be encoded, the returned action closes the connection.
-    /// This method does not check the idle timeout; the caller must keep
-    /// driving [`Self::poll`] to close idle connections at their deadline.
+    /// Returns no action before the handshake or after closing, and a ping
+    /// to send on an established connection. The wire stamp lies within
+    /// the range the wire encodes, an `i64` count of nanoseconds since the
+    /// Unix epoch: it is `wall`, brought into that range, when that exceeds
+    /// every earlier ping stamp; otherwise one nanosecond beyond their
+    /// maximum; or, once that maximum is the last encodable stamp, one
+    /// nanosecond before their minimum. No earlier ping on the connection
+    /// carries the same stamp, so delayed answers stay distinguishable even
+    /// when the wall clock repeats, steps backwards or reaches the end of
+    /// that range, without changing the ping/pong wire format. Only when
+    /// both the first and the last encodable stamp have already been sent
+    /// does the ping carry the clamped `wall` and, like a periodic ping
+    /// whose stamp repeats, go unpaired with any `pong`. Clock measurements
+    /// use the actual `wall`, never the synthetic wire stamp. This method
+    /// does not check the idle timeout; the caller must keep driving
+    /// [`Self::poll`] to close idle connections at their deadline.
     #[must_use]
     pub fn ping_now(&mut self, wall: Timestamp, now: Duration) -> Option<EndpointAction> {
         if !self.is_established() {
             return None;
         }
-        let stamp = match self.latest_ping_stamp {
-            Some(previous) if wall <= previous => {
-                match previous.checked_add(jiff::SignedDuration::from_nanos(1)) {
-                    Ok(stamp) => stamp,
-                    Err(error) => {
-                        self.state = State::Closed;
-                        return Some(EndpointAction::Close(CloseReason::Encode(
-                            EncodeError::new(error.to_string()),
-                        )));
-                    }
-                }
+        let clamped = wall.clamp(FIRST_PING_STAMP, LAST_PING_STAMP);
+        let stamp = match self.ping_stamps {
+            Some((earliest, latest)) if clamped <= latest => {
+                let one = jiff::SignedDuration::from_nanos(1);
+                let after = latest
+                    .checked_add(one)
+                    .ok()
+                    .filter(|stamp| *stamp <= LAST_PING_STAMP);
+                let before = || {
+                    earliest
+                        .checked_sub(one)
+                        .ok()
+                        .filter(|stamp| *stamp >= FIRST_PING_STAMP)
+                };
+                after.or_else(before)
             }
-            _ => wall,
+            _ => Some(clamped),
         };
-        match Frame::from_message(&Ping { sent_at: stamp }) {
+        let sent_at = stamp.unwrap_or(clamped);
+        match Frame::from_message(&Ping { sent_at }) {
             Ok(frame) => {
                 self.liveness.ping_sent(now);
-                self.latest_ping_stamp = Some(stamp);
-                self.pending_ping = Some((stamp, wall, now));
+                self.record_ping_stamp(sent_at);
+                self.pending_ping = stamp.map(|stamp| (stamp, wall, now));
                 Some(EndpointAction::Send(frame))
             }
             Err(error) => {
@@ -382,6 +400,15 @@ impl EndpointConnection {
     #[must_use]
     pub fn next_deadline(&self) -> Option<Duration> {
         (!self.is_closed()).then(|| self.liveness.next_deadline())
+    }
+
+    fn record_ping_stamp(&mut self, stamp: Timestamp) {
+        self.ping_stamps = Some(
+            self.ping_stamps
+                .map_or((stamp, stamp), |(earliest, latest)| {
+                    (earliest.min(stamp), latest.max(stamp))
+                }),
+        );
     }
 
     fn close(&mut self, actions: &mut Vec<EndpointAction>, reason: CloseReason) {
