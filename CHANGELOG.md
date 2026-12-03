@@ -4,6 +4,16 @@ This file documents recent notable changes to this project. The format of this
 file is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0](https://github.com/aicers/senta-protocol/compare/0.4.0...0.5.0) - 2026-12-03
+
+### Added
+
+- [**breaking**] add endpoint response commands, results, status and immediate ping ([#87](https://github.com/aicers/senta-protocol/pull/87))
+
+### Fixed
+
+- skip unknown output keys and keep ping stamps encodable ([#90](https://github.com/aicers/senta-protocol/pull/90))
+
 ## [0.4.0](https://github.com/aicers/senta-protocol/compare/0.3.0...0.4.0) - 2026-12-02
 
 ### Added
