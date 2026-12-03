@@ -26,9 +26,10 @@
 //! A record is kept until one hour after its command's `expires_at`, and
 //! [`CommandStateMachine::prune`] removes it after that. The crate stores
 //! only the result's kind, never an output or the diagnostic bundle a
-//! `diagnose` command makes. The caller keeps that bundle, findable by `command_id`, from
-//! before it writes `Done` until `prune` removes the record, and sends it
-//! again whenever a stored `Done` comes back for that `command_id`.
+//! `diagnose` command makes. The caller keeps that bundle, findable by
+//! `command_id`, from before it writes `Done` until `prune` removes the
+//! record, and sends it again whenever a stored `Done` comes back for that
+//! `command_id`.
 //! The caller also keeps any output before recording `Done` or `Failed`
 //! until `prune`, and resends it whenever either stored result comes back.
 

@@ -342,6 +342,8 @@ impl EndpointConnection {
     /// without changing the ping/pong wire format. Clock measurements use
     /// the actual `wall`, never the synthetic wire stamp. If a unique stamp
     /// cannot be encoded, the returned action closes the connection.
+    /// This method does not check the idle timeout; the caller must keep
+    /// driving [`Self::poll`] to close idle connections at their deadline.
     #[must_use]
     pub fn ping_now(&mut self, wall: Timestamp, now: Duration) -> Option<EndpointAction> {
         if !self.is_established() {

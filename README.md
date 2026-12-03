@@ -34,6 +34,10 @@ journald and auditd kinds, Sysmon events, AMSI scans and Windows ETW
 events, and host-state snapshot envelopes, field definitions and
 deterministic content hashes.
 
+Isolation allow entries in signed command arguments and CBOR outputs use
+IPv4 or IPv6 CIDR text. Prefix lengths are decimal without leading zeroes
+(except `0` itself); host bits may be set and are preserved without masking.
+
 ## License
 
 Copyright 2026 ClumL Inc.

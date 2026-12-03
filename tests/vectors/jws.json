@@ -5982,6 +5982,301 @@
         "revoked_kids": []
       },
       "expected": "schema_error"
+    },
+    {
+      "name": "senta-command:invalid_cidr_prefix_ipv4_zero",
+      "description": "A CIDR prefix length with leading zeroes is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWNvbW1hbmQiLCJraWQiOiJlbmRwb2ludC0wZjhmYWQ1Yi1kOWNiLTQ2OWYtYTE2NS03MDg2NzcyODk1MGU6MSJ9.eyJjb21tYW5kX2lkIjoiYzBlZWJjOTktOWMwYi00ZWY4LWJiNmQtNmJiOWJkMzgwYTAxIiwiZW5kcG9pbnRfaWQiOiI3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTciLCJzZXEiOjE3NjczMDg0NjAwMDAsImlzc3VlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDE6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMDEtMDFUMjM6MTY6MDBaIiwicmVjb3ZlcnlfZXBvY2giOjEsImtpbmQiOiJpc29sYXRlIiwiYXJncyI6eyJhbGxvdyI6W3siY2lkciI6IjE5Mi4wLjIuMC8wMCJ9XSwicmVsZWFzZV90b2tlbl9zaGEyNTYiOiJCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjIn19.buhM3PDGfWcNOP6kIpGY7_P_P00iyOXh7yujNE4_R0cPaEA65f2t_QYZJpG0ohanoR0bjow9zhI-hF6UD4JEBg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-command\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"seq\":1767308460000,\"issued_at\":\"2026-01-01T23:01:00Z\",\"expires_at\":\"2026-01-01T23:16:00Z\",\"recovery_epoch\":1,\"kind\":\"isolate\",\"args\":{\"allow\":[{\"cidr\":\"192.0.2.0/00\"}],\"release_token_sha256\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\"}}",
+        "expected_typ": "senta-command",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-command:invalid_cidr_prefix_ipv4_padded",
+      "description": "A CIDR prefix length with leading zeroes is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWNvbW1hbmQiLCJraWQiOiJlbmRwb2ludC0wZjhmYWQ1Yi1kOWNiLTQ2OWYtYTE2NS03MDg2NzcyODk1MGU6MSJ9.eyJjb21tYW5kX2lkIjoiYzBlZWJjOTktOWMwYi00ZWY4LWJiNmQtNmJiOWJkMzgwYTAxIiwiZW5kcG9pbnRfaWQiOiI3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTciLCJzZXEiOjE3NjczMDg0NjAwMDAsImlzc3VlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDE6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMDEtMDFUMjM6MTY6MDBaIiwicmVjb3ZlcnlfZXBvY2giOjEsImtpbmQiOiJpc29sYXRlIiwiYXJncyI6eyJhbGxvdyI6W3siY2lkciI6IjE5Mi4wLjIuMC8wMjQifV0sInJlbGVhc2VfdG9rZW5fc2hhMjU2IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3YyJ9fQ.dB4CNWJrjI9P581c9XMM0WmdPEWoEzTpM7MTdm2oWP1X_D4Ak7_WEG8mGNlwdtWB-7HgdBrSn3YVaadVF2xwAQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-command\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"seq\":1767308460000,\"issued_at\":\"2026-01-01T23:01:00Z\",\"expires_at\":\"2026-01-01T23:16:00Z\",\"recovery_epoch\":1,\"kind\":\"isolate\",\"args\":{\"allow\":[{\"cidr\":\"192.0.2.0/024\"}],\"release_token_sha256\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\"}}",
+        "expected_typ": "senta-command",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-command:invalid_cidr_prefix_ipv4_many_zeroes",
+      "description": "A CIDR prefix length with leading zeroes is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWNvbW1hbmQiLCJraWQiOiJlbmRwb2ludC0wZjhmYWQ1Yi1kOWNiLTQ2OWYtYTE2NS03MDg2NzcyODk1MGU6MSJ9.eyJjb21tYW5kX2lkIjoiYzBlZWJjOTktOWMwYi00ZWY4LWJiNmQtNmJiOWJkMzgwYTAxIiwiZW5kcG9pbnRfaWQiOiI3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTciLCJzZXEiOjE3NjczMDg0NjAwMDAsImlzc3VlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDE6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMDEtMDFUMjM6MTY6MDBaIiwicmVjb3ZlcnlfZXBvY2giOjEsImtpbmQiOiJpc29sYXRlIiwiYXJncyI6eyJhbGxvdyI6W3siY2lkciI6IjE5Mi4wLjIuMC8wMDAyNCJ9XSwicmVsZWFzZV90b2tlbl9zaGEyNTYiOiJCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjIn19.0XPNngGZ0uh8rmShzAS7gv2i3r2CQROjUo8hSFal7wPx465mSHEcdpE4d8lRW5y4Z5OC5BqjTzPAMxzBaCMEBg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-command\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"seq\":1767308460000,\"issued_at\":\"2026-01-01T23:01:00Z\",\"expires_at\":\"2026-01-01T23:16:00Z\",\"recovery_epoch\":1,\"kind\":\"isolate\",\"args\":{\"allow\":[{\"cidr\":\"192.0.2.0/00024\"}],\"release_token_sha256\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\"}}",
+        "expected_typ": "senta-command",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-command:invalid_cidr_prefix_ipv6_zero",
+      "description": "A CIDR prefix length with leading zeroes is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWNvbW1hbmQiLCJraWQiOiJlbmRwb2ludC0wZjhmYWQ1Yi1kOWNiLTQ2OWYtYTE2NS03MDg2NzcyODk1MGU6MSJ9.eyJjb21tYW5kX2lkIjoiYzBlZWJjOTktOWMwYi00ZWY4LWJiNmQtNmJiOWJkMzgwYTAxIiwiZW5kcG9pbnRfaWQiOiI3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTciLCJzZXEiOjE3NjczMDg0NjAwMDAsImlzc3VlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDE6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMDEtMDFUMjM6MTY6MDBaIiwicmVjb3ZlcnlfZXBvY2giOjEsImtpbmQiOiJpc29sYXRlIiwiYXJncyI6eyJhbGxvdyI6W3siY2lkciI6IjIwMDE6ZGI4OjovMDAifV0sInJlbGVhc2VfdG9rZW5fc2hhMjU2IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3YyJ9fQ.mE9UmVaVRqaO8h8GQw9EF_yYmSOva3omm0VWp-AAOw3_9ckisEbK7UOLlaoV2zKjxjKQWtTTjhrbxq2lgwkQCA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-command\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"seq\":1767308460000,\"issued_at\":\"2026-01-01T23:01:00Z\",\"expires_at\":\"2026-01-01T23:16:00Z\",\"recovery_epoch\":1,\"kind\":\"isolate\",\"args\":{\"allow\":[{\"cidr\":\"2001:db8::/00\"}],\"release_token_sha256\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\"}}",
+        "expected_typ": "senta-command",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-command:invalid_cidr_prefix_ipv6_padded",
+      "description": "A CIDR prefix length with leading zeroes is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWNvbW1hbmQiLCJraWQiOiJlbmRwb2ludC0wZjhmYWQ1Yi1kOWNiLTQ2OWYtYTE2NS03MDg2NzcyODk1MGU6MSJ9.eyJjb21tYW5kX2lkIjoiYzBlZWJjOTktOWMwYi00ZWY4LWJiNmQtNmJiOWJkMzgwYTAxIiwiZW5kcG9pbnRfaWQiOiI3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTciLCJzZXEiOjE3NjczMDg0NjAwMDAsImlzc3VlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDE6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMDEtMDFUMjM6MTY6MDBaIiwicmVjb3ZlcnlfZXBvY2giOjEsImtpbmQiOiJpc29sYXRlIiwiYXJncyI6eyJhbGxvdyI6W3siY2lkciI6IjIwMDE6ZGI4OjovMDY0In1dLCJyZWxlYXNlX3Rva2VuX3NoYTI1NiI6IkJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2MifX0.dtry-x1aN8_cUYvjNowx9ub_fHXpyy6s7hfM9OpWd4_KliIHOEd49L3_vnWlbTzhSOwEGIMssaARtg5LYov4Ag",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-command\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"seq\":1767308460000,\"issued_at\":\"2026-01-01T23:01:00Z\",\"expires_at\":\"2026-01-01T23:16:00Z\",\"recovery_epoch\":1,\"kind\":\"isolate\",\"args\":{\"allow\":[{\"cidr\":\"2001:db8::/064\"}],\"release_token_sha256\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\"}}",
+        "expected_typ": "senta-command",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-command:valid_cidr_ipv4_zero",
+      "description": "A CIDR with host bits set is preserved, including with prefix length zero.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWNvbW1hbmQiLCJraWQiOiJlbmRwb2ludC0wZjhmYWQ1Yi1kOWNiLTQ2OWYtYTE2NS03MDg2NzcyODk1MGU6MSJ9.eyJjb21tYW5kX2lkIjoiYzBlZWJjOTktOWMwYi00ZWY4LWJiNmQtNmJiOWJkMzgwYTAxIiwiZW5kcG9pbnRfaWQiOiI3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTciLCJzZXEiOjE3NjczMDg0NjAwMDAsImlzc3VlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDE6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMDEtMDFUMjM6MTY6MDBaIiwicmVjb3ZlcnlfZXBvY2giOjEsImtpbmQiOiJpc29sYXRlIiwiYXJncyI6eyJhbGxvdyI6W3siY2lkciI6IjE5Mi4wLjIuOS8wIn1dLCJyZWxlYXNlX3Rva2VuX3NoYTI1NiI6IkJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2MifX0.SQF8u0-5tFkOiNhd4RC31fRey2SDMFuMNHdi-GUZEklg__5xJCLBxWO7v4gv1Wm2RML3G_AaKp5_WXKpfmd4Dg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-command\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"seq\":1767308460000,\"issued_at\":\"2026-01-01T23:01:00Z\",\"expires_at\":\"2026-01-01T23:16:00Z\",\"recovery_epoch\":1,\"kind\":\"isolate\",\"args\":{\"allow\":[{\"cidr\":\"192.0.2.9/0\"}],\"release_token_sha256\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\"}}",
+        "expected_typ": "senta-command",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "k2ik_raAGrXEi62qdwwMzyaWTZrgnJJoZlL1MStq9L4"
+        }
+      }
+    },
+    {
+      "name": "senta-command:valid_cidr_ipv6_zero",
+      "description": "A CIDR with host bits set is preserved, including with prefix length zero.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWNvbW1hbmQiLCJraWQiOiJlbmRwb2ludC0wZjhmYWQ1Yi1kOWNiLTQ2OWYtYTE2NS03MDg2NzcyODk1MGU6MSJ9.eyJjb21tYW5kX2lkIjoiYzBlZWJjOTktOWMwYi00ZWY4LWJiNmQtNmJiOWJkMzgwYTAxIiwiZW5kcG9pbnRfaWQiOiI3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTciLCJzZXEiOjE3NjczMDg0NjAwMDAsImlzc3VlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDE6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMDEtMDFUMjM6MTY6MDBaIiwicmVjb3ZlcnlfZXBvY2giOjEsImtpbmQiOiJpc29sYXRlIiwiYXJncyI6eyJhbGxvdyI6W3siY2lkciI6IjIwMDE6ZGI4Ojo5LzAifV0sInJlbGVhc2VfdG9rZW5fc2hhMjU2IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3YyJ9fQ.A0o2KFuWkj8jglSdwOjKb0u37U9PQXk7Ny_ZZVTPxm_re1KRs0nHzgKA-LGJ3wUfBLcgIIJa5vq5JA-Df6YRBQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-command\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"seq\":1767308460000,\"issued_at\":\"2026-01-01T23:01:00Z\",\"expires_at\":\"2026-01-01T23:16:00Z\",\"recovery_epoch\":1,\"kind\":\"isolate\",\"args\":{\"allow\":[{\"cidr\":\"2001:db8::9/0\"}],\"release_token_sha256\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\"}}",
+        "expected_typ": "senta-command",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "7f_tdJbPc0ZSH0qzokaJTzZ9XOE7ZmGOn6HtFXGPtuU"
+        }
+      }
+    },
+    {
+      "name": "senta-command:valid_cidr_ipv4_host_bits",
+      "description": "A CIDR with host bits set is preserved, including with prefix length zero.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWNvbW1hbmQiLCJraWQiOiJlbmRwb2ludC0wZjhmYWQ1Yi1kOWNiLTQ2OWYtYTE2NS03MDg2NzcyODk1MGU6MSJ9.eyJjb21tYW5kX2lkIjoiYzBlZWJjOTktOWMwYi00ZWY4LWJiNmQtNmJiOWJkMzgwYTAxIiwiZW5kcG9pbnRfaWQiOiI3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTciLCJzZXEiOjE3NjczMDg0NjAwMDAsImlzc3VlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDE6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMDEtMDFUMjM6MTY6MDBaIiwicmVjb3ZlcnlfZXBvY2giOjEsImtpbmQiOiJpc29sYXRlIiwiYXJncyI6eyJhbGxvdyI6W3siY2lkciI6IjE5Mi4wLjIuOS8yNCJ9XSwicmVsZWFzZV90b2tlbl9zaGEyNTYiOiJCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjIn19.f6wCw9gfWZxz76QOyFmDcJfkC5NKLBzz3JCWi7yARKSKOrbbWo79pZz9cQVjKKcmxBJxOk1HnwYoVBKTI48TBg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-command\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"seq\":1767308460000,\"issued_at\":\"2026-01-01T23:01:00Z\",\"expires_at\":\"2026-01-01T23:16:00Z\",\"recovery_epoch\":1,\"kind\":\"isolate\",\"args\":{\"allow\":[{\"cidr\":\"192.0.2.9/24\"}],\"release_token_sha256\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\"}}",
+        "expected_typ": "senta-command",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "oid93h_KtOuQy1s6R4WyukLmYZNp_yMCTbrypG1k_Ck"
+        }
+      }
+    },
+    {
+      "name": "senta-command:valid_cidr_ipv6_host_bits",
+      "description": "A CIDR with host bits set is preserved, including with prefix length zero.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWNvbW1hbmQiLCJraWQiOiJlbmRwb2ludC0wZjhmYWQ1Yi1kOWNiLTQ2OWYtYTE2NS03MDg2NzcyODk1MGU6MSJ9.eyJjb21tYW5kX2lkIjoiYzBlZWJjOTktOWMwYi00ZWY4LWJiNmQtNmJiOWJkMzgwYTAxIiwiZW5kcG9pbnRfaWQiOiI3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTciLCJzZXEiOjE3NjczMDg0NjAwMDAsImlzc3VlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDE6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMDEtMDFUMjM6MTY6MDBaIiwicmVjb3ZlcnlfZXBvY2giOjEsImtpbmQiOiJpc29sYXRlIiwiYXJncyI6eyJhbGxvdyI6W3siY2lkciI6IjIwMDE6ZGI4Ojo5LzY0In1dLCJyZWxlYXNlX3Rva2VuX3NoYTI1NiI6IkJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2MifX0.GQKEc_4jDhlNOqoljhj5pP0qbhQ1W_tQ2YGaB6FiYlW-BXCijH0zZ9w3fo2JTrEKgQHOtEMuo39wvUTl0MBDAA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-command\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"seq\":1767308460000,\"issued_at\":\"2026-01-01T23:01:00Z\",\"expires_at\":\"2026-01-01T23:16:00Z\",\"recovery_epoch\":1,\"kind\":\"isolate\",\"args\":{\"allow\":[{\"cidr\":\"2001:db8::9/64\"}],\"release_token_sha256\":\"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\"}}",
+        "expected_typ": "senta-command",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "B0B0a-Bh2czgZT4Ik1H7edhPc9ZSWr8AFeGzUSOWjPY"
+        }
+      }
     }
   ]
 }

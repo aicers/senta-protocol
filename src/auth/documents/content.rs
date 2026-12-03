@@ -1434,6 +1434,7 @@ pub enum CommandKind {
     /// `diagnose`.
     Diagnose,
 }
+
 string_enum!(CommandKind, "a command kind", {
     Isolate => "isolate",
     ReleaseIsolation => "release_isolation",
@@ -1460,16 +1461,19 @@ pub struct IsolateArgs {
     /// The SHA-256 of the local release token.
     pub release_token_sha256: Hash32,
 }
+
 /// The arguments for listing processes.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ListProcessesArgs {
     /// Whether to include command lines.
     pub include_command_line: bool,
 }
+
 /// A nonempty ProcessGuid byte value as unpadded base64url.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "Base64UrlBytes", into = "Base64UrlBytes")]
 pub struct CommandProcessKey(Base64UrlBytes);
+
 impl CommandProcessKey {
     /// Returns the ProcessGuid bytes.
     #[must_use]
@@ -1477,8 +1481,10 @@ impl CommandProcessKey {
         self.0.as_bytes()
     }
 }
+
 impl TryFrom<Base64UrlBytes> for CommandProcessKey {
     type Error = ContentError;
+
     fn try_from(value: Base64UrlBytes) -> Result<Self, Self::Error> {
         if value.as_bytes().is_empty() {
             Err(ContentError::CommandArgs)
@@ -1487,11 +1493,13 @@ impl TryFrom<Base64UrlBytes> for CommandProcessKey {
         }
     }
 }
+
 impl From<CommandProcessKey> for Base64UrlBytes {
     fn from(value: CommandProcessKey) -> Self {
         value.0
     }
 }
+
 /// The identity of a process to terminate.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "RawProcessTarget", into = "RawProcessTarget")]
@@ -1508,6 +1516,7 @@ pub enum ProcessTarget {
         image_path: NonEmptyString,
     },
 }
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct RawProcessTarget {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1519,8 +1528,10 @@ struct RawProcessTarget {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     image_path: Option<NonEmptyString>,
 }
+
 impl TryFrom<RawProcessTarget> for ProcessTarget {
     type Error = ContentError;
+
     fn try_from(raw: RawProcessTarget) -> Result<Self, Self::Error> {
         match (raw.process_key, raw.pid, raw.start_time, raw.image_path) {
             (Some(key), None, None, None) => Ok(Self::ProcessKey(key)),
@@ -1533,6 +1544,7 @@ impl TryFrom<RawProcessTarget> for ProcessTarget {
         }
     }
 }
+
 impl From<ProcessTarget> for RawProcessTarget {
     fn from(value: ProcessTarget) -> Self {
         match value {
@@ -1553,6 +1565,7 @@ impl From<ProcessTarget> for RawProcessTarget {
         }
     }
 }
+
 /// The arguments for terminating a process.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct KillProcessArgs {
@@ -1561,6 +1574,7 @@ pub struct KillProcessArgs {
     /// Whether to terminate descendants too.
     pub tree: bool,
 }
+
 /// The arguments for quarantining a file.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct QuarantineFileArgs {
@@ -1570,12 +1584,14 @@ pub struct QuarantineFileArgs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sha256: Option<Hash32>,
 }
+
 /// The arguments for restoring a quarantined file.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct RestoreFileArgs {
     /// The quarantine identifier.
     pub quarantine_id: LowerUuid,
 }
+
 /// What a command does: its `kind` with the `args` of that kind.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CommandAction {
@@ -1594,6 +1610,7 @@ pub enum CommandAction {
     /// `kind` `diagnose`.
     Diagnose(DiagnoseArgs),
 }
+
 impl CommandAction {
     /// Returns the kind.
     #[must_use]
@@ -1744,6 +1761,7 @@ struct RawCommandArgs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quarantine_id: Option<LowerUuid>,
 }
+
 impl RawCommandArgs {
     fn into_action(mut self, kind: CommandKind) -> Result<CommandAction, ContentError> {
         let action = match kind {
@@ -1782,6 +1800,7 @@ impl RawCommandArgs {
         Ok(action)
     }
 }
+
 impl From<CommandAction> for RawCommandArgs {
     fn from(action: CommandAction) -> Self {
         match action {
@@ -1812,8 +1831,10 @@ impl From<CommandAction> for RawCommandArgs {
         }
     }
 }
+
 impl TryFrom<RawCommand> for CommandContent {
     type Error = ContentError;
+
     fn try_from(raw: RawCommand) -> Result<Self, ContentError> {
         let action = raw.args.into_action(raw.kind)?;
         Self::new(
@@ -1827,6 +1848,7 @@ impl TryFrom<RawCommand> for CommandContent {
         )
     }
 }
+
 impl From<CommandContent> for RawCommand {
     fn from(content: CommandContent) -> Self {
         Self {

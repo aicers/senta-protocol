@@ -533,6 +533,11 @@ order and reject mixed/empty targets, empty process keys, unknown arguments,
 ports without protocols, unknown protocols, invalid CIDRs, short release
 hashes, null arguments and arguments belonging to another kind.
 
+CIDR prefix lengths must not have leading zeroes, except `0` itself.
+The `senta-command:invalid_cidr_prefix_…` cases reject zero-padded IPv4 and
+IPv6 prefix lengths. The `senta-command:valid_cidr_…` cases accept `/0`
+and addresses with host bits set, preserving the original text.
+
 ### Starting state and how steps change it
 
 1. Verify `initial` as a trust chain. Its trust state is stored as the

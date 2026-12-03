@@ -6,6 +6,9 @@ use std::num::NonZeroU16;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
 /// An IPv4 or IPv6 address followed by its CIDR prefix length.
+///
+/// The prefix length is decimal without leading zeroes, except `0` itself.
+/// Host bits may be set; the address is preserved without masking them.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Cidr(String);
@@ -16,7 +19,10 @@ impl Cidr {
     pub fn parse(text: &str) -> Option<Self> {
         let (address, prefix) = text.split_once('/')?;
         let address: IpAddr = address.parse().ok()?;
-        if prefix.is_empty() || !prefix.bytes().all(|b| b.is_ascii_digit()) {
+        if prefix.is_empty()
+            || !prefix.bytes().all(|b| b.is_ascii_digit())
+            || (prefix.len() > 1 && prefix.starts_with('0'))
+        {
             return None;
         }
         let prefix: u8 = prefix.parse().ok()?;
@@ -132,6 +138,39 @@ impl From<AllowEntry> for RawAllowEntry {
             cidr: value.cidr,
             protocol: value.protocol,
             port: value.port,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Cidr;
+
+    #[test]
+    fn cidr_preserves_host_bits_and_accepts_prefix_boundaries() {
+        for text in [
+            "192.0.2.9/0",
+            "192.0.2.9/24",
+            "192.0.2.9/32",
+            "2001:db8::9/0",
+            "2001:db8::9/64",
+            "2001:db8::9/128",
+        ] {
+            assert_eq!(Cidr::parse(text).unwrap().as_str(), text);
+        }
+    }
+
+    #[test]
+    fn cidr_rejects_leading_zeroes_in_prefix_lengths() {
+        for text in [
+            "192.0.2.0/00",
+            "192.0.2.0/024",
+            "192.0.2.0/00024",
+            "2001:db8::/00",
+            "2001:db8::/064",
+            "2001:db8::/00064",
+        ] {
+            assert!(Cidr::parse(text).is_none(), "{text}");
         }
     }
 }

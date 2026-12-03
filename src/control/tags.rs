@@ -207,15 +207,6 @@ pub enum DocumentTarget {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Problem {
-    /// A quarantine staging directory was lost, tagged `quarantine_staging_lost`.
-    QuarantineStagingLost {
-        /// The original file path.
-        path: String,
-        /// The device holding the staging directory.
-        device: u64,
-        /// The staging directory inode.
-        inode: u64,
-    },
     /// A signed document was rejected before any of its identity could be
     /// trusted, tagged `signature_rejected`.
     ///
@@ -307,6 +298,15 @@ pub enum Problem {
     MaintenanceMode {
         /// When maintenance mode ends, in integer Unix nanoseconds.
         until: Timestamp,
+    },
+    /// A quarantine staging directory was lost, tagged `quarantine_staging_lost`.
+    QuarantineStagingLost {
+        /// The original file path.
+        path: String,
+        /// The device holding the staging directory.
+        device: u64,
+        /// The staging directory inode.
+        inode: u64,
     },
     /// A problem this version of the crate does not know, by its tag.
     Other(String),

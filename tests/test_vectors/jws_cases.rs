@@ -773,5 +773,36 @@ fn command_variants(content: &J) -> Vec<FieldVariant> {
             isolate.with("args", args),
         ));
     }
+    for (name, cidr) in [
+        ("invalid_cidr_prefix_ipv4_zero", "192.0.2.0/00"),
+        ("invalid_cidr_prefix_ipv4_padded", "192.0.2.0/024"),
+        ("invalid_cidr_prefix_ipv4_many_zeroes", "192.0.2.0/00024"),
+        ("invalid_cidr_prefix_ipv6_zero", "2001:db8::/00"),
+        ("invalid_cidr_prefix_ipv6_padded", "2001:db8::/064"),
+    ] {
+        cases.push(invalid_variant(
+            name,
+            "A CIDR prefix length with leading zeroes is rejected.",
+            isolate.with(
+                "args",
+                args.with("allow", J::arr([J::obj([("cidr", J::str(cidr))])])),
+            ),
+        ));
+    }
+    for (name, cidr) in [
+        ("valid_cidr_ipv4_zero", "192.0.2.9/0"),
+        ("valid_cidr_ipv6_zero", "2001:db8::9/0"),
+        ("valid_cidr_ipv4_host_bits", "192.0.2.9/24"),
+        ("valid_cidr_ipv6_host_bits", "2001:db8::9/64"),
+    ] {
+        cases.push(valid_variant(
+            name,
+            "A CIDR with host bits set is preserved, including with prefix length zero.",
+            isolate.with(
+                "args",
+                args.with("allow", J::arr([J::obj([("cidr", J::str(cidr))])])),
+            ),
+        ));
+    }
     cases
 }
