@@ -14,13 +14,17 @@ use jiff::{SignedDuration, Timestamp};
 use senta_protocol::auth::active_list::{EntryState, ListEntry, ListUpdate};
 use senta_protocol::connection::{ClockOffset, cbor};
 use senta_protocol::control::{
-    AuditPolicyState, ClockStatus, CollectionStatus, DocumentSlot, DocumentSlotState,
-    DocumentTarget, EndpointStatus, EnrollRequest, EnrollToken, EntryStatus, Hardware,
-    InUseDocument, KeyStorage, KeysetPosition, MachineId, Problem, StatusReport, SysmonState,
-    SysmonStatus, TransportStatus, machine_id_hash,
+    AllowEntry, AllowProtocol, AuditPolicyState, Cidr, ClockStatus, CollectionStatus,
+    CommandOutput, CommandResult, DocumentSlot, DocumentSlotState, DocumentTarget, EndpointStatus,
+    EnrollRequest, EnrollToken, EntryStatus, Hardware, InUseDocument, IsolateOutput,
+    IsolationState, KeyStorage, KeysetPosition, KillProcessOutput, KilledProcess,
+    ListProcessesOutput, MachineId, OutputHash, OutputTimestamp, PinnedIngress, Problem,
+    ProcessRow, QuarantineFileOutput, QuarantineId, ReleaseIsolationOutput, ResponseStatus,
+    RestoreFileOutput, SkippedProcess, StatusReport, SysmonState, SysmonStatus, TransportStatus,
+    machine_id_hash,
 };
 use senta_protocol::host::{CollectionMode, OsFamily, OsInfo};
-use senta_protocol::results::DocumentResult;
+use senta_protocol::results::{CommandResultKind, DocumentResult};
 use senta_protocol::standing::SuspendReason;
 use serde::Serialize;
 use uuid::Uuid;
@@ -64,17 +68,26 @@ pub const ENROLL_REQUEST: Schema = Schema {
 
 pub const STATUS_REPORT: Schema = Schema {
     uuids: &[
+        &["response", "isolation", "isolated", "command_id"],
         &["documents", "[]", "target", "group"],
         &["documents", "[]", "target", "endpoint"],
         &["documents", "[]", "target", "customer"],
         &["transport", "entries", "[]", "entry_id"],
     ],
     times: &[
+        &["response", "isolation", "isolated", "since"],
+        &["response", "isolation", "released_locally", "at"],
         &["transport", "entries", "[]", "last_success_at"],
         &["clock", "offset", "measured_at"],
         &["problems", "[]", "maintenance_mode", "until"],
     ],
     bytes: &[&["hardware", "machine_id_hash"]],
+};
+
+pub const COMMAND_RESULT: Schema = Schema {
+    uuids: &[&["command_id"]],
+    times: &[],
+    bytes: &[&["output", "processes", "[]", "process_key"]],
 };
 
 pub const LIST_UPDATE: Schema = Schema {
@@ -94,6 +107,7 @@ pub const LIST_UPDATE: Schema = Schema {
 
 pub fn schema_of(message_type: ControlMessageType) -> &'static Schema {
     match message_type {
+        ControlMessageType::CommandResult => &COMMAND_RESULT,
         ControlMessageType::EnrollRequest => &ENROLL_REQUEST,
         ControlMessageType::StatusReport => &STATUS_REPORT,
     }
@@ -479,6 +493,8 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "optional_fields_absent",
             description: "Every optional field left out: a slot with no target, versions or in_use, a Sysmon with no version, an entry with no last_success_at, no clock offset, no SMBIOS fields, and no problem.",
             value: StatusReport {
+                response: None,
+                addresses: Vec::new(),
                 endpoint: endpoint_status(linux_os(), KeyStorage::File),
                 documents: vec![bare_slot("senta-addresses", DocumentSlotState::Current)],
                 collection: CollectionStatus {
@@ -502,6 +518,8 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "empty_lists",
             description: "No document slot, no telemetry entry and no problem.",
             value: StatusReport {
+                response: None,
+                addresses: Vec::new(),
                 endpoint: endpoint_status(linux_os(), KeyStorage::File),
                 documents: Vec::new(),
                 collection: CollectionStatus {
@@ -522,6 +540,8 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "optional_fields_present",
             description: "Every optional field present: slots with each target and slot state, versions and a document in use from a prior epoch, a Sysmon version, a last success with nanoseconds, a negative clock offset and both SMBIOS fields.",
             value: StatusReport {
+                response: None,
+                addresses: Vec::new(),
                 endpoint: endpoint_status(windows_os(), KeyStorage::Dpapi),
                 documents: vec![
                     DocumentSlot {
@@ -618,6 +638,8 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "every_problem",
             description: "Every Problem value, the three tampering signs and an unknown tag among them, with a clock offset beyond one hour.",
             value: StatusReport {
+                response: None,
+                addresses: Vec::new(),
                 endpoint: endpoint_status(windows_os(), KeyStorage::Tpm),
                 documents: vec![bare_slot("senta-addresses", DocumentSlotState::Current)],
                 collection: CollectionStatus {
@@ -648,6 +670,8 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "unknown_tags",
             description: "A tag this crate does not know in each field that takes one, read as Other.",
             value: StatusReport {
+                response: None,
+                addresses: Vec::new(),
                 endpoint: endpoint_status(
                     OsInfo {
                         family: OsFamily::Other("freebsd".to_owned()),
@@ -694,6 +718,51 @@ pub fn status_reports() -> Vec<StatusReportCase> {
     reports.push(StatusReportCase {
         variant: "collection_depth_problems",
         description: "Restored targets (known and unknown) and the maintenance mode end time.",
+        value,
+    });
+    for (variant, isolation) in [
+        ("response_none", IsolationState::None),
+        (
+            "response_isolated",
+            IsolationState::Isolated {
+                since: now(),
+                command_id: uuid(ENDPOINT),
+            },
+        ),
+        (
+            "response_released_locally",
+            IsolationState::ReleasedLocally { at: now() },
+        ),
+        (
+            "response_unknown",
+            IsolationState::Unknown {
+                last_error: "firewall unavailable".into(),
+            },
+        ),
+    ] {
+        let mut value = reports.first().unwrap().value.clone();
+        value.response = Some(ResponseStatus {
+            isolation,
+            applied: false,
+            last_error: Some("application failed".into()),
+            quarantined_files: 3,
+        });
+        value.addresses = vec!["192.0.2.1".parse().unwrap(), "2001:db8::1".parse().unwrap()];
+        reports.push(StatusReportCase {
+            variant,
+            description: "Response state and IPv4/IPv6 host addresses as text.",
+            value,
+        });
+    }
+    let mut value = reports.first().unwrap().value.clone();
+    value.problems = vec![Problem::QuarantineStagingLost {
+        path: "/tmp/example".into(),
+        device: 42,
+        inode: 12345,
+    }];
+    reports.push(StatusReportCase {
+        variant: "quarantine_staging_lost",
+        description: "A missing quarantine staging directory.",
         value,
     });
     reports
@@ -784,6 +853,7 @@ fn control_case<T: Serialize>(
 ) -> ControlCborCase {
     let bytes = encode(value);
     let prefix = match message_type {
+        ControlMessageType::CommandResult => "command_result",
         ControlMessageType::EnrollRequest => "enroll_request",
         ControlMessageType::StatusReport => "status_report",
     };
@@ -814,6 +884,14 @@ pub fn control_file() -> VectorFile<ControlCborCase> {
             &case.value,
         ));
     }
+    for case in command_results() {
+        cases.push(control_case(
+            ControlMessageType::CommandResult,
+            case.variant,
+            "A kind-specific output map embedded directly in the command result.",
+            &case.value,
+        ));
+    }
     VectorFile {
         format_version: FORMAT_VERSION,
         category: Category::ControlCbor,
@@ -841,4 +919,113 @@ pub fn active_list_file() -> VectorFile<ActiveListCase> {
         keys: Vec::new(),
         cases,
     }
+}
+
+pub struct CommandResultCase {
+    pub variant: &'static str,
+    pub value: CommandResult,
+}
+pub fn command_results() -> Vec<CommandResultCase> {
+    fn result<T: Serialize>(variant: &'static str, output: &T) -> CommandResultCase {
+        CommandResultCase {
+            variant,
+            value: CommandResult {
+                command_id: uuid(ENDPOINT),
+                result: CommandResultKind::Done,
+                bundle: None,
+                output: Some(CommandOutput::encode(output).unwrap()),
+            },
+        }
+    }
+    let at = OutputTimestamp::new(now()).unwrap();
+    let mut cases = vec![
+        result(
+            "isolate",
+            &IsolateOutput {
+                pinned: vec![PinnedIngress {
+                    ip: "192.0.2.10".parse().unwrap(),
+                    port: 443,
+                }],
+                allow: vec![
+                    AllowEntry::new(
+                        Cidr::parse("192.0.2.0/24").unwrap(),
+                        Some(AllowProtocol::Tcp),
+                        std::num::NonZeroU16::new(443),
+                    )
+                    .unwrap(),
+                    AllowEntry::new(Cidr::parse("2001:db8::/32").unwrap(), None, None).unwrap(),
+                ],
+            },
+        ),
+        result(
+            "release_isolation",
+            &ReleaseIsolationOutput {
+                released_at: at,
+                already: false,
+            },
+        ),
+        result(
+            "list_processes",
+            &ListProcessesOutput {
+                processes: vec![ProcessRow {
+                    pid: 42,
+                    ppid: 1,
+                    process_key: Some(vec![1, 2, 3, 4]),
+                    start_time: at,
+                    image_path: "/bin/example".into(),
+                    user: "root".into(),
+                    command_line: Some("example --serve".into()),
+                    session_id: Some(1),
+                }],
+                truncated: false,
+            },
+        ),
+        result(
+            "kill_process",
+            &KillProcessOutput {
+                killed: vec![KilledProcess {
+                    pid: 42,
+                    image_path: "/bin/example".into(),
+                }],
+                skipped: vec![SkippedProcess {
+                    pid: 1,
+                    image_path: "/sbin/init".into(),
+                    reason: "protected_process".into(),
+                }],
+                already: false,
+            },
+        ),
+        result(
+            "quarantine_file",
+            &QuarantineFileOutput {
+                quarantine_id: QuarantineId::new(uuid(ENDPOINT)),
+                path: "/tmp/example".into(),
+                size: 123,
+                sha256: OutputHash::new([7; 32]),
+            },
+        ),
+        result(
+            "restore_file",
+            &RestoreFileOutput {
+                path: "/tmp/example".into(),
+            },
+        ),
+    ];
+    let mut failed = result(
+        "failed_with_output",
+        &KillProcessOutput {
+            killed: Vec::new(),
+            skipped: vec![SkippedProcess {
+                pid: 1,
+                image_path: "/sbin/init".into(),
+                reason: "future_reason".into(),
+            }],
+            already: false,
+        },
+    );
+    failed.value.result = CommandResultKind::Failed {
+        reason: "protected target".into(),
+    };
+    cases.push(failed);
+    cases
 }

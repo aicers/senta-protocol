@@ -397,6 +397,7 @@ fn update_variants(content: &J, release: J) -> Vec<FieldVariant> {
 fn field_cases(ring: &mut KeyRing, typ: Typ, content: &J) -> Vec<JwsCase> {
     let variants = match typ {
         Typ::Policy => policy_variants(content),
+        Typ::Command => command_variants(content),
         Typ::Update => {
             let mut issuer = fixtures::Issuer::new();
             let (at, version) = issuer.issue(&format!("{typ}:{ENDPOINT}"));
@@ -695,4 +696,113 @@ pub fn file() -> VectorFile<JwsCase> {
         keys: ring.entries(),
         cases,
     }
+}
+
+fn command_variants(content: &J) -> Vec<FieldVariant> {
+    let mut cases = Vec::new();
+    let J::Str(issued) = content.get("issued_at").unwrap() else {
+        panic!("issued timestamp");
+    };
+    let expires = fixtures::time(issued) + jiff::SignedDuration::from_mins(15);
+    let content = content.with("expires_at", J::str(fixtures::rfc3339(expires)));
+    for (name, kind, args) in fixtures::response_actions() {
+        cases.push(valid_variant(
+            name,
+            "A response command with kind-specific arguments.",
+            content.with("kind", J::str(kind)).with("args", args),
+        ));
+    }
+    let kill = content.with("kind", J::str("kill_process"));
+    let target = J::obj([
+        ("process_key", J::str("AQIDBA")),
+        ("pid", J::Int(42)),
+        ("start_time", J::str("2026-01-01T00:00:00.123Z")),
+        ("image_path", J::str("/bin/example")),
+    ]);
+    for (name, target) in [
+        ("target_mixed", target),
+        ("target_empty", J::obj::<&str>([])),
+        ("process_key_empty", J::obj([("process_key", J::str(""))])),
+    ] {
+        cases.push(invalid_variant(
+            name,
+            "An invalid process target.",
+            kill.with(
+                "args",
+                J::obj([("target", target), ("tree", J::Bool(false))]),
+            ),
+        ));
+    }
+    let isolate = content.with("kind", J::str("isolate"));
+    let args = fixtures::response_actions().remove(0).2;
+    for (name, entry) in [
+        (
+            "port_without_protocol",
+            J::obj([("cidr", J::str("192.0.2.0/24")), ("port", J::Int(443))]),
+        ),
+        (
+            "unknown_protocol",
+            J::obj([
+                ("cidr", J::str("192.0.2.0/24")),
+                ("protocol", J::str("icmp")),
+            ]),
+        ),
+        ("invalid_cidr", J::obj([("cidr", J::str("192.0.2.1"))])),
+    ] {
+        cases.push(invalid_variant(
+            name,
+            "An invalid isolation allow entry.",
+            isolate.with("args", args.with("allow", J::arr([entry]))),
+        ));
+    }
+    for (name, args) in [
+        ("args_unknown_field", args.with("extra", J::Bool(true))),
+        (
+            "release_token_sha256_31_bytes",
+            args.with("release_token_sha256", J::str(b64(&[7; 31]))),
+        ),
+        (
+            "args_wrong_kind",
+            J::obj([("include_command_line", J::Bool(true))]),
+        ),
+        ("args_null", J::Null),
+    ] {
+        cases.push(invalid_variant(
+            name,
+            "Invalid isolate arguments.",
+            isolate.with("args", args),
+        ));
+    }
+    for (name, cidr) in [
+        ("invalid_cidr_prefix_ipv4_zero", "192.0.2.0/00"),
+        ("invalid_cidr_prefix_ipv4_padded", "192.0.2.0/024"),
+        ("invalid_cidr_prefix_ipv4_many_zeroes", "192.0.2.0/00024"),
+        ("invalid_cidr_prefix_ipv6_zero", "2001:db8::/00"),
+        ("invalid_cidr_prefix_ipv6_padded", "2001:db8::/064"),
+    ] {
+        cases.push(invalid_variant(
+            name,
+            "A CIDR prefix length with leading zeroes is rejected.",
+            isolate.with(
+                "args",
+                args.with("allow", J::arr([J::obj([("cidr", J::str(cidr))])])),
+            ),
+        ));
+    }
+    for (name, cidr) in [
+        ("valid_cidr_ipv4_zero", "192.0.2.9/0"),
+        ("valid_cidr_ipv6_zero", "2001:db8::9/0"),
+        ("valid_cidr_ipv4_host_bits", "192.0.2.9/24"),
+        ("valid_cidr_ipv6_host_bits", "2001:db8::9/64"),
+    ] {
+        cases.push(valid_variant(
+            name,
+            "A CIDR with host bits set is preserved, including with prefix length zero.",
+            isolate.with(
+                "args",
+                args.with("allow", J::arr([J::obj([("cidr", J::str(cidr))])])),
+            ),
+        ));
+    }
+    cases
 }

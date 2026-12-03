@@ -613,7 +613,7 @@ impl EndpointSide {
             for action in actions {
                 match action {
                     EndpointAction::Handshake(handshake) => self.handshake = Some(handshake),
-                    EndpointAction::ClockMeasured(_) => {}
+                    EndpointAction::ClockMeasured(_) | EndpointAction::PongReceived { .. } => {}
                     EndpointAction::Deliver(envelope) => {
                         self.delivered.push(envelope);
                         accept = self.helper.is_body_pending();

@@ -56,6 +56,9 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+/// Private serde protocol for preserving one scanned CBOR value.
+pub(crate) const RAW_VALUE: &str = "senta_protocol::cbor::raw_value";
+
 mod de;
 mod scan;
 

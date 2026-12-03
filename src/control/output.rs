@@ -1,0 +1,561 @@
+//! Response-command result maps and their typed payloads.
+//!
+//! Unlike status-report times and UUIDs, output times, hashes and quarantine
+//! identifiers are text. Times have exactly three fractional digits and Z.
+
+use std::{fmt, net::IpAddr};
+
+use ciborium::Value;
+use jiff::Timestamp;
+use serde::{
+    Deserialize, Deserializer, Serialize, Serializer,
+    de::{self, DeserializeOwned, Visitor},
+};
+use uuid::Uuid;
+
+use crate::connection::{DecodeError, EncodeError, cbor};
+
+/// The largest encoded command output map: 1 MiB.
+pub const OUTPUT_LIMIT: usize = 1_048_576;
+
+/// A command output map of at most [`OUTPUT_LIMIT`] encoded bytes.
+///
+/// The command result does not carry its kind. The caller uses [`Self::decode`]
+/// with the output type belonging to the original command. Maps have text
+/// keys at every depth, and duplicate keys fail before typed decoding.
+///
+/// ```
+/// use senta_protocol::control::{CommandOutput, RestoreFileOutput};
+///
+/// let output = CommandOutput::encode(&RestoreFileOutput {
+///     path: "/tmp/restored".into(),
+/// })?;
+/// // Choose this type from the original command's kind.
+/// let restored: RestoreFileOutput = output.decode()?;
+/// assert_eq!(restored.path, "/tmp/restored");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommandOutput(Vec<u8>);
+impl CommandOutput {
+    /// Encodes a kind's output as a bounded map.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an encoding failure, a non-map, a non-text or
+    /// duplicate map key, or an encoded size greater than [`OUTPUT_LIMIT`].
+    pub fn encode<T: Serialize + ?Sized>(value: &T) -> Result<Self, EncodeError> {
+        let bytes = cbor::to_vec(value)?;
+        Self::from_bytes(bytes).map_err(|error| EncodeError::new(error.to_string()))
+    }
+    /// Decodes the map using the output type for the original command kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if required fields are absent or have the wrong shape.
+    pub fn decode<T: DeserializeOwned>(&self) -> Result<T, DecodeError> {
+        cbor::from_slice(&self.0)
+    }
+    /// Returns the encoded map bytes.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    fn from_bytes(bytes: Vec<u8>) -> Result<Self, DecodeError> {
+        if bytes.len() > OUTPUT_LIMIT {
+            return Err(DecodeError::invalid("command output exceeds 1 MiB"));
+        }
+        let value: Value = cbor::from_slice(&bytes)?;
+        if !matches!(value, Value::Map(_)) || !text_keys(&value) {
+            return Err(DecodeError::invalid(
+                "command output must be a map with text keys",
+            ));
+        }
+        Ok(Self(bytes))
+    }
+}
+fn text_keys(value: &Value) -> bool {
+    match value {
+        Value::Map(entries) => entries
+            .iter()
+            .all(|(key, value)| matches!(key, Value::Text(_)) && text_keys(value)),
+        Value::Array(values) => values.iter().all(text_keys),
+        Value::Tag(_, value) => text_keys(value),
+        _ => true,
+    }
+}
+impl Serialize for CommandOutput {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let value: Value = cbor::from_slice(&self.0).map_err(serde::ser::Error::custom)?;
+        value.serialize(serializer)
+    }
+}
+impl<'de> Deserialize<'de> for CommandOutput {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct OutputVisitor;
+        impl<'de> Visitor<'de> for OutputVisitor {
+            type Value = CommandOutput;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a bounded command output map")
+            }
+            fn visit_borrowed_bytes<E: de::Error>(
+                self,
+                bytes: &'de [u8],
+            ) -> Result<Self::Value, E> {
+                if bytes.len() > OUTPUT_LIMIT {
+                    return Err(E::custom("command output exceeds 1 MiB"));
+                }
+                CommandOutput::from_bytes(bytes.to_vec()).map_err(E::custom)
+            }
+            fn visit_newtype_struct<D: Deserializer<'de>>(
+                self,
+                deserializer: D,
+            ) -> Result<Self::Value, D::Error> {
+                let value = Value::deserialize(deserializer)?;
+                CommandOutput::encode(&value).map_err(de::Error::custom)
+            }
+        }
+        deserializer.deserialize_newtype_struct(cbor::RAW_VALUE, OutputVisitor)
+    }
+}
+
+/// An RFC 3339 UTC output timestamp with millisecond precision.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct OutputTimestamp(Timestamp);
+impl OutputTimestamp {
+    /// Creates a timestamp with millisecond precision and a four-digit year.
+    #[must_use]
+    pub fn new(value: Timestamp) -> Option<Self> {
+        (value.as_nanosecond() % 1_000_000 == 0 && format!("{value:.3}").len() == 24)
+            .then_some(Self(value))
+    }
+    /// Returns the timestamp.
+    #[must_use]
+    pub fn get(self) -> Timestamp {
+        self.0
+    }
+}
+impl TryFrom<String> for OutputTimestamp {
+    type Error = &'static str;
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        const TEMPLATE: &[u8] = b"0000-00-00T00:00:00.000Z";
+        if text.len() != TEMPLATE.len()
+            || !text.bytes().zip(TEMPLATE).all(|(b, &t)| {
+                if t == b'0' {
+                    b.is_ascii_digit()
+                } else {
+                    b == t
+                }
+            })
+            || text.get(17..19).is_none_or(|s| s >= "60")
+        {
+            return Err("expected a UTC timestamp with exactly three fractional digits");
+        }
+        text.parse::<Timestamp>()
+            .ok()
+            .and_then(Self::new)
+            .ok_or("invalid output timestamp")
+    }
+}
+impl From<OutputTimestamp> for String {
+    fn from(value: OutputTimestamp) -> Self {
+        format!("{:.3}", value.0)
+    }
+}
+
+/// A SHA-256 digest written as exactly 64 lowercase hexadecimal digits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct OutputHash([u8; 32]);
+impl OutputHash {
+    /// Creates a digest from its bytes.
+    #[must_use]
+    pub fn new(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+    /// Returns the digest bytes.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+}
+impl TryFrom<String> for OutputHash {
+    type Error = &'static str;
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        if text.len() != 64
+            || !text
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err("expected 64 lowercase hexadecimal digits");
+        }
+        let mut bytes = [0; 32];
+        for (byte, pair) in bytes.iter_mut().zip(text.as_bytes().as_chunks::<2>().0) {
+            let text = std::str::from_utf8(pair).map_err(|_| "invalid hash")?;
+            *byte = u8::from_str_radix(text, 16).map_err(|_| "invalid hash")?;
+        }
+        Ok(Self(bytes))
+    }
+}
+impl From<OutputHash> for String {
+    fn from(value: OutputHash) -> Self {
+        value.0.iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+}
+
+/// A quarantine identifier written as a lowercase hyphenated UUID.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct QuarantineId(Uuid);
+impl QuarantineId {
+    /// Creates an identifier without imposing a UUID version.
+    #[must_use]
+    pub fn new(value: Uuid) -> Self {
+        Self(value)
+    }
+    /// Returns the UUID.
+    #[must_use]
+    pub fn get(self) -> Uuid {
+        self.0
+    }
+}
+impl TryFrom<String> for QuarantineId {
+    type Error = &'static str;
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let id = Uuid::parse_str(&text).map_err(|_| "invalid quarantine UUID")?;
+        if id.hyphenated().to_string() != text {
+            return Err("expected a lowercase hyphenated UUID");
+        }
+        Ok(Self(id))
+    }
+}
+impl From<QuarantineId> for String {
+    fn from(value: QuarantineId) -> Self {
+        value.0.hyphenated().to_string()
+    }
+}
+
+/// A control ingress pinned during network isolation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PinnedIngress {
+    /// The ingress IP address, encoded as text.
+    #[serde(with = "ip_text")]
+    pub ip: IpAddr,
+    /// The ingress port.
+    pub port: u16,
+}
+/// The output of `isolate`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IsolateOutput {
+    /// The pinned control ingress addresses.
+    pub pinned: Vec<PinnedIngress>,
+    /// The applied allow entries.
+    pub allow: Vec<crate::response::AllowEntry>,
+}
+/// The output of `release_isolation`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReleaseIsolationOutput {
+    /// When isolation was released.
+    pub released_at: OutputTimestamp,
+    /// Whether isolation was already released.
+    pub already: bool,
+}
+/// One process in a process listing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProcessRow {
+    /// The process id.
+    pub pid: u32,
+    /// The parent process id.
+    pub ppid: u32,
+    /// The Sysmon ProcessGuid bytes.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "cbor::bytes::option"
+    )]
+    pub process_key: Option<Vec<u8>>,
+    /// When the process started.
+    pub start_time: OutputTimestamp,
+    /// The executable path.
+    pub image_path: String,
+    /// The process owner.
+    pub user: String,
+    /// The command line, when requested and available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_line: Option<String>,
+    /// The session id, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<u32>,
+}
+/// The output of `list_processes`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListProcessesOutput {
+    /// The process rows.
+    pub processes: Vec<ProcessRow>,
+    /// Whether the listing was shortened.
+    pub truncated: bool,
+}
+/// A process terminated by a command.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KilledProcess {
+    /// The process id.
+    pub pid: u32,
+    /// The executable path.
+    pub image_path: String,
+}
+/// A process skipped during termination.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedProcess {
+    /// The process id.
+    pub pid: u32,
+    /// The executable path.
+    pub image_path: String,
+    /// The reason, including values unknown to this crate.
+    pub reason: String,
+}
+/// The output of `kill_process`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KillProcessOutput {
+    /// The processes terminated.
+    pub killed: Vec<KilledProcess>,
+    /// The processes skipped.
+    pub skipped: Vec<SkippedProcess>,
+    /// Whether the target had already exited.
+    pub already: bool,
+}
+/// The output of `quarantine_file`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuarantineFileOutput {
+    /// The quarantine identifier.
+    pub quarantine_id: QuarantineId,
+    /// The original path.
+    pub path: String,
+    /// The file size in bytes.
+    pub size: u64,
+    /// The file SHA-256.
+    pub sha256: OutputHash,
+}
+/// The output of `restore_file`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestoreFileOutput {
+    /// The restored path.
+    pub path: String,
+}
+
+pub(super) mod ip_text {
+    use std::net::IpAddr;
+
+    use serde::{Deserialize, Deserializer, Serializer, de};
+    pub(crate) fn serialize<S: Serializer>(ip: &IpAddr, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(ip)
+    }
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<IpAddr, D::Error> {
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(de::Error::custom)
+    }
+    pub(crate) mod list {
+        use std::net::IpAddr;
+
+        use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+        pub(crate) fn serialize<S: Serializer>(
+            ips: &[IpAddr],
+            serializer: S,
+        ) -> Result<S::Ok, S::Error> {
+            ips.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .serialize(serializer)
+        }
+        pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+            deserializer: D,
+        ) -> Result<Vec<IpAddr>, D::Error> {
+            Vec::<String>::deserialize(deserializer)?
+                .iter()
+                .map(|ip| ip.parse().map_err(de::Error::custom))
+                .collect()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::control::{AllowEntry, AllowProtocol, Cidr};
+
+    fn round_trip<T: Serialize + DeserializeOwned + PartialEq + fmt::Debug>(value: T) {
+        let output = CommandOutput::encode(&value).unwrap();
+        let encoded = cbor::to_vec(&output).unwrap();
+        assert_eq!(encoded.first(), output.as_bytes().first());
+        let decoded: CommandOutput = cbor::from_slice(&encoded).unwrap();
+        assert_eq!(decoded.decode::<T>().unwrap(), value);
+    }
+
+    #[test]
+    fn every_output_type_round_trips_with_its_fields() {
+        let timestamp: Timestamp = "2026-12-03T01:02:03.456Z".parse().unwrap();
+        let at = OutputTimestamp::new(timestamp).unwrap();
+        assert_eq!(String::from(at), "2026-12-03T01:02:03.456Z");
+        let isolate = IsolateOutput {
+            pinned: vec![PinnedIngress {
+                ip: "2001:db8::1".parse().unwrap(),
+                port: 0,
+            }],
+            allow: vec![
+                AllowEntry::new(
+                    Cidr::parse("192.0.2.0/8").unwrap(),
+                    Some(AllowProtocol::Udp),
+                    std::num::NonZeroU16::new(65535),
+                )
+                .unwrap(),
+                AllowEntry::new(Cidr::parse("::/0").unwrap(), None, None).unwrap(),
+            ],
+        };
+        round_trip(isolate);
+        round_trip(ReleaseIsolationOutput {
+            released_at: at,
+            already: true,
+        });
+        round_trip(ListProcessesOutput {
+            processes: vec![
+                ProcessRow {
+                    pid: u32::MAX,
+                    ppid: 0,
+                    process_key: Some(vec![1, 2, 3]),
+                    start_time: at,
+                    image_path: "example".into(),
+                    user: "user".into(),
+                    command_line: Some(String::new()),
+                    session_id: Some(0),
+                },
+                ProcessRow {
+                    pid: 1,
+                    ppid: 0,
+                    process_key: None,
+                    start_time: at,
+                    image_path: String::new(),
+                    user: String::new(),
+                    command_line: None,
+                    session_id: None,
+                },
+            ],
+            truncated: true,
+        });
+        round_trip(KillProcessOutput {
+            killed: vec![KilledProcess {
+                pid: 42,
+                image_path: "example".into(),
+            }],
+            skipped: vec![SkippedProcess {
+                pid: 1,
+                image_path: "init".into(),
+                reason: "future_reason".into(),
+            }],
+            already: false,
+        });
+        round_trip(QuarantineFileOutput {
+            quarantine_id: QuarantineId::new(Uuid::nil()),
+            path: "example".into(),
+            size: u64::MAX,
+            sha256: OutputHash::new([255; 32]),
+        });
+        round_trip(RestoreFileOutput {
+            path: "example".into(),
+        });
+    }
+
+    fn map(entries: Vec<(&str, Value)>) -> Value {
+        Value::Map(
+            entries
+                .into_iter()
+                .map(|(key, value)| (Value::Text(key.into()), value))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn output_map_rules_and_size_boundaries() {
+        // map(1), text(1) + x, bytes(32-bit length): eight bytes overhead.
+        let output = |len| map(vec![("x", Value::Bytes(vec![0; len]))]);
+        let exact = output(OUTPUT_LIMIT - 8);
+        let made = CommandOutput::encode(&exact).unwrap();
+        assert_eq!(made.as_bytes().len(), OUTPUT_LIMIT);
+        assert!(cbor::from_slice::<CommandOutput>(made.as_bytes()).is_ok());
+        let too_large = output(OUTPUT_LIMIT - 7);
+        assert!(CommandOutput::encode(&too_large).is_err());
+        assert!(cbor::from_slice::<CommandOutput>(&cbor::to_vec(&too_large).unwrap()).is_err());
+        assert!(CommandOutput::encode(&vec![1]).is_err());
+        assert!(
+            CommandOutput::encode(&Value::Map(vec![(
+                Value::Integer(1.into()),
+                Value::Bool(true)
+            )]))
+            .is_err()
+        );
+        assert!(
+            CommandOutput::encode(&map(vec![
+                ("x", Value::Bool(true)),
+                ("x", Value::Bool(false))
+            ]))
+            .is_err()
+        );
+        let known = CommandOutput::encode(&map(vec![
+            ("path", Value::Text("/tmp/example".into())),
+            ("future", Value::Array(vec![Value::Bool(true)])),
+        ]))
+        .unwrap();
+        assert_eq!(
+            known.decode::<RestoreFileOutput>().unwrap().path,
+            "/tmp/example"
+        );
+        assert!(
+            CommandOutput::encode(&map(vec![]))
+                .unwrap()
+                .decode::<RestoreFileOutput>()
+                .is_err()
+        );
+        // Incoming nonminimal encodings count toward the bound too.
+        let mut nonminimal = made.as_bytes().to_vec();
+        nonminimal.splice(0..1, [0xb8, 0x01]);
+        assert_eq!(nonminimal.len(), OUTPUT_LIMIT + 1);
+        assert!(cbor::from_slice::<CommandOutput>(&nonminimal).is_err());
+    }
+
+    #[test]
+    fn output_timestamps_hashes_and_uuids_are_strict_text() {
+        for text in [
+            "2026-12-03T01:02:03Z",
+            "2026-12-03T01:02:03.45Z",
+            "2026-12-03T01:02:03.4560Z",
+            "2026-12-03T01:02:03.456+00:00",
+            "2026-12-03T01:02:60.456Z",
+            "2026-02-30T01:02:03.456Z",
+        ] {
+            let output = CommandOutput::encode(&map(vec![
+                ("released_at", Value::Text(text.into())),
+                ("already", Value::Bool(false)),
+            ]))
+            .unwrap();
+            assert!(output.decode::<ReleaseIsolationOutput>().is_err(), "{text}");
+        }
+        let id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+        for text in [id.to_uppercase(), id.replace('-', ""), format!("{{{id}}}")] {
+            assert!(cbor::from_slice::<QuarantineId>(&cbor::to_vec(&text).unwrap()).is_err());
+        }
+        for text in [
+            "A".repeat(64),
+            "a".repeat(63),
+            "a".repeat(65),
+            "g".repeat(64),
+        ] {
+            assert!(cbor::from_slice::<OutputHash>(&cbor::to_vec(&text).unwrap()).is_err());
+        }
+        assert!(OutputTimestamp::new(Timestamp::from_nanosecond(1).unwrap()).is_none());
+        assert!(cbor::from_slice::<OutputHash>(&cbor::to_vec(&[7u8; 32]).unwrap()).is_err());
+        assert!(cbor::from_slice::<QuarantineId>(&cbor::to_vec(&vec![7u8; 16]).unwrap()).is_err());
+    }
+}

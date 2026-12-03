@@ -954,10 +954,73 @@ fn command_cases(ring: &mut KeyRing) -> Vec<SequenceCase> {
             Some(first_seq),
         ))
         .push(receive_command(own, execute(), Some(own_seq)));
-    vec![seq.finish(
+    let mut cases = vec![seq.finish(
         "other_endpoint_rejected_first",
         "Commands for another endpoint of the same customer are rejected as wrong_target before the stored result and the sequence floor are looked at: one reusing the command_id of a command run here, one with the largest seq.",
-    )]
+    )];
+    for (n, (name, kind, args)) in fixtures::response_actions().into_iter().enumerate() {
+        let mut seq = Seq::new(ring);
+        seq.enroll();
+        let at = seq.issuer.tick();
+        let number = seq.issuer.number(&format!("command:{ENDPOINT}"), at);
+        let id = command_id(u8::try_from(n + 10).unwrap());
+        let content = fixtures::command(&CommandSpec {
+            command_id: &id,
+            endpoint_id: ENDPOINT,
+            seq: number,
+            issued_at: at,
+            epoch: EPOCH,
+        })
+        .with(
+            "expires_at",
+            J::str(rfc3339(at + SignedDuration::from_mins(15))),
+        )
+        .with("kind", J::str(kind))
+        .with("args", args);
+        let signed = seq.sign(Typ::Command, &kid, &content);
+        seq.push(receive_command(signed, execute(), Some(number)));
+        cases.push(seq.finish(
+            name,
+            "A response command at exactly the fifteen-minute lifetime limit is accepted.",
+        ));
+    }
+    for (name, kind, lifetime, expected) in [
+        (
+            "response_lifetime_exceeded",
+            "release_isolation",
+            SignedDuration::from_secs(901),
+            rejected("schema_error"),
+        ),
+        (
+            "diagnose_24_hours",
+            "diagnose",
+            SignedDuration::from_hours(24),
+            execute(),
+        ),
+    ] {
+        let mut seq = Seq::new(ring);
+        seq.enroll();
+        let at = seq.issuer.tick();
+        let number = seq.issuer.number(&format!("command:{ENDPOINT}"), at);
+        let id = command_id(30);
+        let content = fixtures::command(&CommandSpec {
+            command_id: &id,
+            endpoint_id: ENDPOINT,
+            seq: number,
+            issued_at: at,
+            epoch: EPOCH,
+        })
+        .with("expires_at", J::str(rfc3339(at + lifetime)))
+        .with("kind", J::str(kind));
+        let signed = seq.sign(Typ::Command, &kid, &content);
+        seq.push(receive_command(
+            signed,
+            expected,
+            (kind == "diagnose").then_some(number),
+        ));
+        cases.push(seq.finish(name, "Kind-specific command lifetime validation."));
+    }
+    cases
 }
 
 // --- files ---------------------------------------------------------------------------------

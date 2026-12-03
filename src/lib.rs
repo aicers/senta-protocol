@@ -43,6 +43,8 @@ pub mod connection;
 #[cfg(feature = "control")]
 pub mod control;
 pub mod host;
+#[cfg(any(feature = "auth", feature = "control"))]
+mod response;
 pub mod results;
 pub mod standing;
 #[cfg(feature = "telemetry")]

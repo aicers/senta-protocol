@@ -118,6 +118,13 @@ pub enum EndpointAction {
     /// A measurement of the clock offset, from the handshake or from a
     /// `pong` answering the latest `ping`.
     ClockMeasured(ClockMeasurement),
+    /// A pong answered the most recent paired ping, exactly once. The value
+    /// is the monotonic time that ping was sent, independent of whether
+    /// its round trip permits a clock measurement.
+    PongReceived {
+        /// The ping's monotonic send time, from the caller's clock origin.
+        sent_at: Duration,
+    },
     /// A message, with its body undecoded: after the handshake, one of a
     /// kind the caller handles; as the first message, anything but a
     /// `hello_ack` or a version refusal, which is followed by
@@ -163,7 +170,8 @@ pub struct EndpointConnection {
     body_pending: bool,
     liveness: Liveness,
     hello_sent: (Timestamp, Duration),
-    pending_ping: Option<(Timestamp, Duration)>,
+    // Wire identity, actual wall send time, and monotonic send time.
+    pending_ping: Option<(Timestamp, Timestamp, Duration)>,
     latest_ping_stamp: Option<Timestamp>,
 }
 
@@ -312,7 +320,7 @@ impl EndpointConnection {
                         let ambiguous = self.latest_ping_stamp.is_some_and(|stamp| wall <= stamp);
                         self.latest_ping_stamp =
                             Some(self.latest_ping_stamp.map_or(wall, |stamp| stamp.max(wall)));
-                        self.pending_ping = (!ambiguous).then_some((wall, now));
+                        self.pending_ping = (!ambiguous).then_some((wall, wall, now));
                         Some(EndpointAction::Send(frame))
                     }
                     Err(error) => {
@@ -320,6 +328,51 @@ impl EndpointConnection {
                         Some(EndpointAction::Close(CloseReason::Encode(error)))
                     }
                 }
+            }
+        }
+    }
+
+    /// Sends a ping immediately on an established connection and restarts
+    /// the periodic ping interval at `now`.
+    ///
+    /// Returns no action before the handshake or after closing. The wire
+    /// stamp is `wall` when it exceeds every earlier ping stamp, otherwise
+    /// one nanosecond beyond their maximum. This makes delayed answers
+    /// distinguishable even when the wall clock repeats or steps backwards,
+    /// without changing the ping/pong wire format. Clock measurements use
+    /// the actual `wall`, never the synthetic wire stamp. If a unique stamp
+    /// cannot be encoded, the returned action closes the connection.
+    /// This method does not check the idle timeout; the caller must keep
+    /// driving [`Self::poll`] to close idle connections at their deadline.
+    #[must_use]
+    pub fn ping_now(&mut self, wall: Timestamp, now: Duration) -> Option<EndpointAction> {
+        if !self.is_established() {
+            return None;
+        }
+        let stamp = match self.latest_ping_stamp {
+            Some(previous) if wall <= previous => {
+                match previous.checked_add(jiff::SignedDuration::from_nanos(1)) {
+                    Ok(stamp) => stamp,
+                    Err(error) => {
+                        self.state = State::Closed;
+                        return Some(EndpointAction::Close(CloseReason::Encode(
+                            EncodeError::new(error.to_string()),
+                        )));
+                    }
+                }
+            }
+            _ => wall,
+        };
+        match Frame::from_message(&Ping { sent_at: stamp }) {
+            Ok(frame) => {
+                self.liveness.ping_sent(now);
+                self.latest_ping_stamp = Some(stamp);
+                self.pending_ping = Some((stamp, wall, now));
+                Some(EndpointAction::Send(frame))
+            }
+            Err(error) => {
+                self.state = State::Closed;
+                Some(EndpointAction::Close(CloseReason::Encode(error)))
             }
         }
     }
@@ -493,13 +546,14 @@ impl EndpointConnection {
     /// Measures the clock offset from a `pong` answering the latest `ping`;
     /// a `pong` answering any other is ignored.
     fn match_pong(&mut self, pong: &Pong, arrived: Duration, actions: &mut Vec<EndpointAction>) {
-        let Some((sent_wall, sent_mono)) = self.pending_ping else {
+        let Some((stamp, sent_wall, sent_mono)) = self.pending_ping else {
             return;
         };
-        if pong.ping_sent_at != sent_wall {
+        if pong.ping_sent_at != stamp {
             return;
         }
         self.pending_ping = None;
+        actions.push(EndpointAction::PongReceived { sent_at: sent_mono });
         if let Some(measurement) =
             ClockMeasurement::from_round_trip(sent_wall, sent_mono, arrived, pong.sent_at)
         {

@@ -1434,7 +1434,11 @@ fn a_pong_for_the_latest_ping_measures_the_clock() {
         wall(0),
         first_at + ms(10),
     );
-    let [EndpointAction::ClockMeasured(measurement)] = actions.as_slice() else {
+    let [
+        EndpointAction::PongReceived { .. },
+        EndpointAction::ClockMeasured(measurement),
+    ] = actions.as_slice()
+    else {
         panic!("{actions:?}");
     };
     assert_eq!(measurement.offset().offset_ms, 5_000);
@@ -1465,7 +1469,10 @@ fn status_then(then: &Frame) -> Vec<u8> {
 fn a_pong_held_behind_a_pending_body_keeps_its_arrival() {
     let config = || control_endpoint().with_known_kinds(["status"]);
     let measure = |actions: &[EndpointAction]| match actions {
-        [EndpointAction::ClockMeasured(measurement)] => *measurement,
+        [
+            EndpointAction::PongReceived { .. },
+            EndpointAction::ClockMeasured(measurement),
+        ] => *measurement,
         _ => panic!("{actions:?}"),
     };
 
@@ -1601,7 +1608,10 @@ fn a_pong_for_an_earlier_ping_does_not_measure() {
     );
     assert!(matches!(
         actions.as_slice(),
-        [EndpointAction::ClockMeasured(_)]
+        [
+            EndpointAction::PongReceived { .. },
+            EndpointAction::ClockMeasured(_)
+        ]
     ));
 }
 
@@ -1658,7 +1668,13 @@ fn a_pong_for_a_ping_sharing_the_latest_stamp_does_not_measure() {
         fourth_at + ms(1),
     );
     assert!(
-        matches!(actions.as_slice(), [EndpointAction::ClockMeasured(_)]),
+        matches!(
+            actions.as_slice(),
+            [
+                EndpointAction::PongReceived { .. },
+                EndpointAction::ClockMeasured(_)
+            ]
+        ),
         "{actions:?}"
     );
 }
@@ -1687,7 +1703,7 @@ fn a_backwards_monotonic_clock_does_not_measure() {
         wall(0),
         ping_at - ms(1),
     );
-    assert_eq!(actions, []);
+    assert_eq!(actions, [EndpointAction::PongReceived { sent_at: ping_at }]);
 }
 
 #[test]
@@ -1702,9 +1718,140 @@ fn clock_measurements_flow_from_server_pongs() {
         panic!("{actions:?}");
     };
     let actions = endpoint.receive(pong.as_bytes(), wall(300), at + ms(2));
-    let [EndpointAction::ClockMeasured(measurement)] = actions.as_slice() else {
+    let [
+        EndpointAction::PongReceived { .. },
+        EndpointAction::ClockMeasured(measurement),
+    ] = actions.as_slice()
+    else {
         panic!("{actions:?}");
     };
     // Server 200 ns against endpoint 100 ns + 1 ms.
     assert_eq!(measurement.offset_nanos(), 100 - 1_000_000);
+}
+
+#[test]
+fn immediate_ping_restarts_timer_and_pairs_across_wall_clock_steps() {
+    for next_wall in [wall(500), wall(400)] {
+        let (_, mut endpoint) = connect(control_server(), control_endpoint());
+        let first_at = ms(2) + PING_INTERVAL;
+        let Some(EndpointAction::Send(first)) = endpoint.poll(wall(500), first_at) else {
+            panic!("first ping");
+        };
+        let first = decode::<Ping>(&first);
+        let immediate_at = first_at + ms(10);
+        let Some(EndpointAction::Send(immediate)) = endpoint.ping_now(next_wall, immediate_at)
+        else {
+            panic!("immediate ping");
+        };
+        let immediate = decode::<Ping>(&immediate);
+        assert_ne!(first.sent_at, immediate.sent_at);
+        assert_eq!(endpoint.next_deadline(), Some(immediate_at + PING_INTERVAL));
+        assert_eq!(
+            endpoint.poll(wall(600), immediate_at + PING_INTERVAL - ms(1)),
+            None
+        );
+        assert!(
+            endpoint
+                .receive(
+                    pong_for(&first, wall(700)).as_bytes(),
+                    wall(0),
+                    immediate_at + ms(1)
+                )
+                .is_empty()
+        );
+        let pong = pong_for(&immediate, wall(700));
+        let actions = endpoint.receive(pong.as_bytes(), wall(0), immediate_at + ms(2));
+        let [
+            EndpointAction::PongReceived { sent_at },
+            EndpointAction::ClockMeasured(measurement),
+        ] = actions.as_slice()
+        else {
+            panic!("{actions:?}");
+        };
+        assert_eq!(*sent_at, immediate_at);
+        // Synthetic wire stamps never enter the clock formula.
+        assert_eq!(
+            measurement.offset_nanos(),
+            wall(700).as_nanosecond() - next_wall.as_nanosecond() - 1_000_000
+        );
+        assert!(
+            endpoint
+                .receive(pong.as_bytes(), wall(0), immediate_at + ms(3))
+                .is_empty()
+        );
+        assert!(matches!(
+            endpoint.poll(wall(800), immediate_at + PING_INTERVAL),
+            Some(EndpointAction::Send(_))
+        ));
+    }
+}
+
+#[test]
+fn immediate_ping_requires_an_open_established_connection() {
+    let (mut endpoint, _) = EndpointConnection::new(control_endpoint(), wall(0), ms(0)).unwrap();
+    assert_eq!(endpoint.ping_now(wall(1), ms(1)), None);
+    let (_, mut endpoint) = connect(control_server(), control_endpoint());
+    let _ = endpoint.reject_body();
+    assert_eq!(endpoint.ping_now(wall(1), ms(1)), None);
+}
+
+#[test]
+fn immediate_ping_notifies_even_when_clock_measurement_fails() {
+    let (_, mut endpoint) = connect(control_server(), control_endpoint());
+    let at = ms(100);
+    let Some(EndpointAction::Send(ping)) = endpoint.ping_now(wall(500), at) else {
+        panic!("ping");
+    };
+    let ping = decode::<Ping>(&ping);
+    let pong = pong_for(&ping, wall(600));
+    assert_eq!(
+        endpoint.receive(pong.as_bytes(), wall(0), at - ms(1)),
+        [EndpointAction::PongReceived { sent_at: at }]
+    );
+    assert!(
+        endpoint
+            .receive(pong.as_bytes(), wall(0), at + ms(1))
+            .is_empty()
+    );
+}
+
+#[test]
+fn immediate_ping_replaces_an_unpaired_periodic_ping_and_earlier_immediate_pings() {
+    let (_, mut endpoint) = connect(control_server(), control_endpoint());
+    let at = ms(2) + PING_INTERVAL;
+    let Some(EndpointAction::Send(first)) = endpoint.poll(wall(500), at) else {
+        panic!("first");
+    };
+    let Some(EndpointAction::Send(unpaired)) = endpoint.poll(wall(400), at + PING_INTERVAL) else {
+        panic!("unpaired");
+    };
+    let sent_at = at + PING_INTERVAL + ms(1);
+    let Some(EndpointAction::Send(second)) = endpoint.ping_now(wall(300), sent_at) else {
+        panic!("second");
+    };
+    let Some(EndpointAction::Send(latest)) = endpoint.ping_now(wall(300), sent_at + ms(1)) else {
+        panic!("latest");
+    };
+    let latest = decode::<Ping>(&latest);
+    for old in [&first, &unpaired, &second] {
+        let ping = decode::<Ping>(old);
+        assert_ne!(ping.sent_at, latest.sent_at);
+        assert!(
+            endpoint
+                .receive(
+                    pong_for(&ping, wall(600)).as_bytes(),
+                    wall(300),
+                    sent_at + ms(2)
+                )
+                .is_empty()
+        );
+    }
+    let actions = endpoint.receive(
+        pong_for(&latest, wall(600)).as_bytes(),
+        wall(300),
+        sent_at + ms(3),
+    );
+    assert!(
+        matches!(actions.as_slice(), [EndpointAction::PongReceived { sent_at: stamp }, EndpointAction::ClockMeasured(_)] if *stamp == sent_at + ms(1))
+    );
 }

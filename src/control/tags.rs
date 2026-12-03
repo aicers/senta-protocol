@@ -61,6 +61,11 @@ const TAMPER_REPAIRED: &str = "tamper_repaired";
 const MAINTENANCE_MODE: &str = "maintenance_mode";
 const UNEXPECTED_RESTART: &str = "unexpected_restart";
 
+const QUARANTINE_STAGING_LOST: &str = "quarantine_staging_lost";
+const ISOLATED: &str = "isolated";
+const RELEASED_LOCALLY: &str = "released_locally";
+const UNKNOWN: &str = "unknown";
+
 const APPROVED: &str = "approved";
 const REJECTED: &str = "rejected";
 
@@ -293,6 +298,15 @@ pub enum Problem {
     MaintenanceMode {
         /// When maintenance mode ends, in integer Unix nanoseconds.
         until: Timestamp,
+    },
+    /// A quarantine staging directory was lost, tagged `quarantine_staging_lost`.
+    QuarantineStagingLost {
+        /// The original file path.
+        path: String,
+        /// The device holding the staging directory.
+        device: u64,
+        /// The staging directory inode.
+        inode: u64,
     },
     /// A problem this version of the crate does not know, by its tag.
     Other(String),
@@ -584,9 +598,31 @@ struct UntilFields {
     until: Timestamp,
 }
 
+#[derive(Serialize, Deserialize)]
+struct StagingFields<P> {
+    path: P,
+    device: u64,
+    inode: u64,
+}
+
 impl Serialize for Problem {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let tag = match self {
+            Self::QuarantineStagingLost {
+                path,
+                device,
+                inode,
+            } => {
+                return serialize_entry(
+                    serializer,
+                    QUARANTINE_STAGING_LOST,
+                    &StagingFields {
+                        path: path.as_str(),
+                        device: *device,
+                        inode: *inode,
+                    },
+                );
+            }
             Self::SignatureRejected { typ, kid, result } => {
                 return serialize_entry(
                     serializer,
@@ -636,6 +672,7 @@ impl Serialize for Problem {
 
 /// The variants of [`Problem`] with content.
 pub(crate) enum ProblemContent {
+    QuarantineStagingLost,
     TamperRepaired,
     MaintenanceMode,
     SignatureRejected,
@@ -649,6 +686,9 @@ impl Tagged for Problem {
 
     fn classify(tag: &str) -> Class<Self> {
         Class::Unit(match tag {
+            QUARANTINE_STAGING_LOST => {
+                return Class::Content(ProblemContent::QuarantineStagingLost);
+            }
             TAMPER_REPAIRED => return Class::Content(ProblemContent::TamperRepaired),
             MAINTENANCE_MODE => return Class::Content(ProblemContent::MaintenanceMode),
             SIGNATURE_REJECTED => return Class::Content(ProblemContent::SignatureRejected),
@@ -673,6 +713,18 @@ impl Tagged for Problem {
         map: &mut A,
     ) -> Result<Self, A::Error> {
         Ok(match content {
+            ProblemContent::QuarantineStagingLost => {
+                let StagingFields {
+                    path,
+                    device,
+                    inode,
+                } = map.next_value::<StagingFields<String>>()?;
+                Self::QuarantineStagingLost {
+                    path,
+                    device,
+                    inode,
+                }
+            }
             ProblemContent::TamperRepaired => {
                 let TargetFields { target } = map.next_value::<TargetFields<String>>()?;
                 Self::TamperRepaired { target }
@@ -798,6 +850,120 @@ impl Tagged for EnrollOutcome {
 }
 
 impl<'de> Deserialize<'de> for EnrollOutcome {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(TaggedVisitor(PhantomData))
+    }
+}
+
+/// The desired network isolation state in a response status report.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum IsolationState {
+    /// No isolation, tagged `none`.
+    None,
+    /// Isolation requested by a signed command, tagged `isolated`.
+    Isolated {
+        /// When isolation began, as integer nanoseconds.
+        since: Timestamp,
+        /// The command id, as sixteen UUID bytes.
+        command_id: Uuid,
+    },
+    /// Isolation released locally, tagged `released_locally`.
+    ReleasedLocally {
+        /// When the release happened, as integer nanoseconds.
+        at: Timestamp,
+    },
+    /// Isolation state could not be determined, tagged `unknown`.
+    Unknown {
+        /// The last error determining state.
+        last_error: String,
+    },
+    /// An unknown tag, with its content discarded.
+    Other(String),
+}
+#[derive(Serialize, Deserialize)]
+struct IsolatedFields {
+    #[serde(with = "cbor::timestamp")]
+    since: Timestamp,
+    #[serde(with = "cbor::uuid")]
+    command_id: Uuid,
+}
+#[derive(Serialize, Deserialize)]
+struct ReleasedFields {
+    #[serde(with = "cbor::timestamp")]
+    at: Timestamp,
+}
+#[derive(Serialize, Deserialize)]
+struct LastErrorFields<E> {
+    last_error: E,
+}
+impl Serialize for IsolationState {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::None => serializer.serialize_str(NONE),
+            Self::Isolated { since, command_id } => serialize_entry(
+                serializer,
+                ISOLATED,
+                &IsolatedFields {
+                    since: *since,
+                    command_id: *command_id,
+                },
+            ),
+            Self::ReleasedLocally { at } => {
+                serialize_entry(serializer, RELEASED_LOCALLY, &ReleasedFields { at: *at })
+            }
+            Self::Unknown { last_error } => serialize_entry(
+                serializer,
+                UNKNOWN,
+                &LastErrorFields {
+                    last_error: last_error.as_str(),
+                },
+            ),
+            Self::Other(tag) => serializer.serialize_str(tag),
+        }
+    }
+}
+pub(crate) enum IsolationContent {
+    Isolated,
+    ReleasedLocally,
+    Unknown,
+}
+impl Tagged for IsolationState {
+    type Content = IsolationContent;
+    const EXPECTING: &'static str = "an isolation tag or a one-entry map";
+    fn classify(tag: &str) -> Class<Self> {
+        match tag {
+            NONE => Class::Unit(Self::None),
+            ISOLATED => Class::Content(IsolationContent::Isolated),
+            RELEASED_LOCALLY => Class::Content(IsolationContent::ReleasedLocally),
+            UNKNOWN => Class::Content(IsolationContent::Unknown),
+            _ => Class::Unknown,
+        }
+    }
+    fn read_content<'de, A: MapAccess<'de>>(
+        content: IsolationContent,
+        map: &mut A,
+    ) -> Result<Self, A::Error> {
+        Ok(match content {
+            IsolationContent::Isolated => {
+                let IsolatedFields { since, command_id } = map.next_value()?;
+                Self::Isolated { since, command_id }
+            }
+            IsolationContent::ReleasedLocally => {
+                let ReleasedFields { at } = map.next_value()?;
+                Self::ReleasedLocally { at }
+            }
+            IsolationContent::Unknown => {
+                let LastErrorFields { last_error } = map.next_value::<LastErrorFields<String>>()?;
+                Self::Unknown { last_error }
+            }
+        })
+    }
+    fn other(tag: String) -> Self {
+        Self::Other(tag)
+    }
+}
+impl<'de> Deserialize<'de> for IsolationState {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         deserializer.deserialize_any(TaggedVisitor(PhantomData))
     }

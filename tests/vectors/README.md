@@ -4,7 +4,7 @@ The files here are language-neutral test vectors for the trust contracts
 of this crate: JWS verification, the install configuration trust chain,
 the key set, document version and command state machines, enrollment
 results and the hardware identifier hash; and for the CBOR encoding of
-two control messages, the active list's updates, host-state snapshots
+control messages, the active list's updates, host-state snapshots
 and endpoint collection-depth bodies.
 A signer, a verifier, an encoder or a decoder written in another language
 reads them to check that it follows the same rules as the crate: it builds the same
@@ -43,9 +43,9 @@ Each file holds one category, named by the file name without `.json`:
 | `leak.json` | a leaked customer key, before and after recovery |
 | `document_versions.json` | document version state machine |
 | `enroll_result.json` | enrollment result checks |
-| `commands.json` | command state machine targets |
+| `commands.json` | command targets, response kinds and lifetime limits |
 | `hardware_hash.json` | hardware identifier hash |
-| `control_cbor.json` | CBOR of `EnrollRequest` and `StatusReport` |
+| `control_cbor.json` | CBOR of enrollment, status and command results |
 | `active_list.json` | CBOR of the active list's updates |
 | `host_state.json` | host-state snapshot bodies and content hashes |
 | `endpoint_depth.json` | Sysmon, AMSI and ETW collection-depth bodies |
@@ -328,8 +328,8 @@ change of the `valid` content signed by the same key. Every case named
 ## `control_cbor.json` and `active_list.json`
 
 These two files hold CBOR encodings, not signed documents.
-`control_cbor.json` holds bodies of two control messages the endpoint
-sends, `EnrollRequest` and `StatusReport`; `active_list.json` holds
+`control_cbor.json` holds bodies of `EnrollRequest`, `StatusReport`
+and `CommandResult`; `active_list.json` holds
 updates of the active list, `ListUpdate`. Each case is one value written
 twice: as its CBOR bytes, and as a JSON view of the same value. A
 decoder decodes `cbor` and compares what it gets with `value`; an
@@ -339,11 +339,11 @@ encoder encodes the value `value` shows and compares its bytes with
 Each case has:
 
 - `name`: `<type>:<case>`, where `<type>` is `enroll_request` or
-  `status_report` in `control_cbor.json`, and `list_update` in
-  `active_list.json`.
+  `status_report` or `command_result` in `control_cbor.json`, and
+  `list_update` in `active_list.json`.
 - `description`: for people to read.
 - `type` (`control_cbor.json` only): `enroll_request` or
-  `status_report`, the message the bytes are the body of.
+  `status_report` or `command_result`, the message whose body the bytes encode.
 - `value`: the JSON view of the value (below).
 - `cbor`: the CBOR bytes, in **standard base64 with padding** (RFC 4648
   section 4: the alphabet with `+` and `/`, padded with `=`). This is not
@@ -389,10 +389,17 @@ Any other byte string is standard base64 with padding, as `cbor` is.
   - Other byte strings: `hardware.machine_id_hash`.
 - `StatusReport`:
   - UUIDs: `documents[].target.group`, `documents[].target.endpoint`,
-    `documents[].target.customer`, `transport.entries[].entry_id`.
+    `documents[].target.customer`, `transport.entries[].entry_id`,
+    `response.isolation.isolated.command_id`.
   - Times: `transport.entries[].last_success_at`,
-    `clock.offset.measured_at`, `problems[].maintenance_mode.until`.
+    `clock.offset.measured_at`, `problems[].maintenance_mode.until`,
+    `response.isolation.isolated.since`,
+    `response.isolation.released_locally.at`.
   - Other byte strings: `hardware.machine_id_hash`.
+- `CommandResult`:
+  - UUIDs: `command_id`.
+  - Times: none in integer form.
+  - Other byte strings: `output.processes[].process_key`.
 - `ListUpdate`:
   - UUIDs: `full.entries[].endpoint_id`,
     `full.entries[].customer_endpoint_id`,
@@ -401,6 +408,15 @@ Any other byte string is standard base64 with padding, as `cbor` is.
   - Times: none.
   - Other byte strings: `full.entries[].spki_sha256`,
     `diff.upserts[].spki_sha256`.
+
+`CommandResult.output` is a map embedded directly in the result, at most
+1,048,576 encoded bytes. Its times are CBOR text with exactly three
+fractional digits and `Z`; its SHA-256 hashes are 64 lowercase hex digits;
+its `quarantine_id` is lowercase hyphenated UUID text. These are already
+text in CBOR, so the view leaves them unchanged. Pinned ingress IPs and
+status-report `addresses` are IP text, including IPv6 in compressed form.
+Missing `response` means none; missing `addresses` means an empty list.
+Both are omitted when empty.
 
 Every other string of a view is a CBOR text string, and every number a
 CBOR integer. The `enroll_token` of an `EnrollRequest` is a fixed test
@@ -433,6 +449,18 @@ value in the form of a compact JWS; nothing verifies it.
   field that takes one.
 - `status_report:collection_depth_problems`: `tamper_repaired` with known
   and unknown targets, and `maintenance_mode` with its end time.
+
+- `status_report:response_none`, `response_isolated`,
+  `response_released_locally` and `response_unknown`: all four isolation
+  tags, host IPv4/IPv6 addresses and an application error outside the tag.
+  The `none` case has `applied: false` and `last_error`.
+- `status_report:quarantine_staging_lost`: the original file path and
+  staging directory device/inode.
+- `command_result:isolate`, `release_isolation`, `list_processes`,
+  `kill_process`, `quarantine_file` and `restore_file`: a `done` result
+  with the corresponding output type, including process-key bytes.
+- `command_result:failed_with_output`: a `failed` result carrying
+  `kill_process` output, with an unknown skipped-process reason retained.
 
 `active_list.json`:
 
@@ -494,6 +522,21 @@ state, then steps taken in order, each with its own expected result.
     like;
   - `expected`: the step's result;
   - `state` (optional): the state expected after the step (below).
+
+The command cases also include every response kind, both `kill_process`
+target forms and mixed isolation allow entries. Each valid response command
+lives exactly fifteen minutes. `response_lifetime_exceeded` lives fifteen
+minutes and one second: verification rejects it as a schema error, without
+raising the sequence floor. `diagnose_24_hours` retains the existing
+24-hour lifetime. In `jws.json`, the response command cases check member
+order and reject mixed/empty targets, empty process keys, unknown arguments,
+ports without protocols, unknown protocols, invalid CIDRs, short release
+hashes, null arguments and arguments belonging to another kind.
+
+CIDR prefix lengths must not have leading zeroes, except `0` itself.
+The `senta-command:invalid_cidr_prefix_…` cases reject zero-padded IPv4 and
+IPv6 prefix lengths. The `senta-command:valid_cidr_…` cases accept `/0`
+and addresses with host bits set, preserving the original text.
 
 ### Starting state and how steps change it
 

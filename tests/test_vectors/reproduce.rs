@@ -501,6 +501,7 @@ fn check_decodes(at: &str, bytes: &[u8], again: Result<Vec<u8>, String>, report:
 fn run_control_cbor(case: &ControlCborCase, report: &mut Report<'_>) {
     let at = case.name.as_str();
     let prefix = match case.message_type {
+        ControlMessageType::CommandResult => "command_result:",
         ControlMessageType::EnrollRequest => "enroll_request:",
         ControlMessageType::StatusReport => "status_report:",
     };
@@ -512,6 +513,9 @@ fn run_control_cbor(case: &ControlCborCase, report: &mut Report<'_>) {
         return;
     };
     let again = match case.message_type {
+        ControlMessageType::CommandResult => {
+            decode_again::<senta_protocol::control::CommandResult>(&bytes)
+        }
         ControlMessageType::EnrollRequest => decode_again::<EnrollRequest>(&bytes),
         ControlMessageType::StatusReport => decode_again::<StatusReport>(&bytes),
     };

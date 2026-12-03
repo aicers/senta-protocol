@@ -503,9 +503,16 @@ impl<'de> de::Deserializer<'de> for &mut Deserializer<'de> {
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
         self,
-        _name: &'static str,
+        name: &'static str,
         visitor: V,
     ) -> Result<V::Value, Error> {
+        if name == super::RAW_VALUE {
+            let mut start = self.reader.clone();
+            skip_value(&mut self.reader)?;
+            let len = self.reader.position() - start.position();
+            let len = u64::try_from(len).map_err(<Error as de::Error>::custom)?;
+            return visitor.visit_borrowed_bytes(start.take(len)?);
+        }
         visitor.visit_newtype_struct(self)
     }
 

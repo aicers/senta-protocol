@@ -153,6 +153,8 @@ fn samples() -> Vec<(&'static str, Frame)> {
         (
             "status_report",
             frame(StatusReport {
+                response: None,
+                addresses: Vec::new(),
                 endpoint: EndpointStatus {
                     senta_version: "1.4.0".to_owned(),
                     os: os(),
@@ -199,6 +201,7 @@ fn samples() -> Vec<(&'static str, Frame)> {
         (
             "command_result",
             frame(CommandResult {
+                output: None,
                 command_id: id(21),
                 result: CommandResultKind::Done,
                 bundle: None,
