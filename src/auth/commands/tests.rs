@@ -1417,3 +1417,24 @@ fn a_rotation_within_the_epoch_keeps_the_floor() {
     assert_eq!(ctl.take(), [Op::Reject]);
     assert_eq!(m.epoch(), 1);
 }
+
+#[test]
+fn response_lifetime_schema_rejection_writes_no_command_record() {
+    let trust = installed();
+    let (mut m, ctl) = machine(&trust);
+    let cmd = Cmd::new(1, 1).window(t0(), t0() + SignedDuration::from_secs(901));
+    let mut payload: serde_json::Value = serde_json::from_slice(&cmd.payload()).unwrap();
+    payload["kind"] = json!("release_isolation");
+    let payload = serde_json::to_vec(&payload).unwrap();
+    let signed = ck(NAME_A, 1).sign(Typ::Command, &ckid(NAME_A, 1), &payload);
+    assert!(matches!(
+        m.receive(&signed, &trust, now()).unwrap(),
+        CommandVerdict::Unverified {
+            result: DocumentResult::SchemaError,
+            ..
+        }
+    ));
+    assert!(ctl.take().is_empty());
+    assert_eq!(m.last_seq(), None);
+    assert!(m.state().records.is_empty());
+}

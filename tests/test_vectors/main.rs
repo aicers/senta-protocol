@@ -326,7 +326,10 @@ fn control_cbor_cases_decode_to_the_values_they_stand_for() {
     };
     let requests = cbor_cases::enroll_requests();
     let reports = cbor_cases::status_reports();
-    assert_eq!(file.cases.len(), requests.len() + reports.len());
+    assert_eq!(
+        file.cases.len(),
+        requests.len() + reports.len() + cbor_cases::command_results().len()
+    );
     for case in &requests {
         let name = format!("enroll_request:{}", case.variant);
         let vector = find(&name);
@@ -366,6 +369,7 @@ fn active_list_cases_decode_to_the_values_they_stand_for() {
 /// know fails it, so that a new one is added to the vectors.
 fn problem_variant(problem: &Problem) -> &'static str {
     match problem {
+        Problem::QuarantineStagingLost { .. } => "quarantine_staging_lost",
         Problem::SignatureRejected { .. } => "signature_rejected",
         Problem::UnknownKid { .. } => "unknown_kid",
         Problem::KeysetGap => "keyset_gap",
@@ -395,6 +399,7 @@ fn cbor_cases_cover_every_problem_and_every_entry_state() {
     assert_eq!(
         problems,
         BTreeSet::from([
+            "quarantine_staging_lost",
             "signature_rejected",
             "unknown_kid",
             "keyset_gap",
@@ -544,5 +549,45 @@ fn reproduction_catches_an_incorrect_amsi_hash_preimage() {
             });
         assert_eq!(mismatches.len(), 1, "{mismatches:?}");
         assert!(mismatches[0].contains("hash"), "{mismatches:?}");
+    }
+}
+
+#[test]
+fn command_output_vectors_decode_as_their_kind() {
+    use senta_protocol::control::{
+        CommandResult, IsolateOutput, KillProcessOutput, ListProcessesOutput, QuarantineFileOutput,
+        ReleaseIsolationOutput, RestoreFileOutput,
+    };
+    let file: VectorFile<ControlCborCase> = committed_file("control_cbor.json");
+    for case in cbor_cases::command_results() {
+        let vector = file
+            .cases
+            .iter()
+            .find(|v| v.name == format!("command_result:{}", case.variant))
+            .unwrap();
+        let result: CommandResult = cbor::from_slice(&case_bytes(&vector.cbor)).unwrap();
+        assert_eq!(result, case.value);
+        let output = result.output.as_ref().unwrap();
+        match case.variant {
+            "isolate" => {
+                output.decode::<IsolateOutput>().unwrap();
+            }
+            "release_isolation" => {
+                output.decode::<ReleaseIsolationOutput>().unwrap();
+            }
+            "list_processes" => {
+                output.decode::<ListProcessesOutput>().unwrap();
+            }
+            "kill_process" | "failed_with_output" => {
+                output.decode::<KillProcessOutput>().unwrap();
+            }
+            "quarantine_file" => {
+                output.decode::<QuarantineFileOutput>().unwrap();
+            }
+            "restore_file" => {
+                output.decode::<RestoreFileOutput>().unwrap();
+            }
+            _ => panic!("unknown command output vector"),
+        }
     }
 }

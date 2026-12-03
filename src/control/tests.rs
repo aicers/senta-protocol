@@ -323,6 +323,8 @@ fn slot(state: DocumentSlotState) -> DocumentSlot {
 /// [`DocumentSlotState`].
 fn full_report() -> StatusReport {
     StatusReport {
+        response: None,
+        addresses: Vec::new(),
         endpoint: EndpointStatus {
             senta_version: "1.4.0".to_owned(),
             os: os(),
@@ -382,6 +384,8 @@ fn full_report() -> StatusReport {
 /// A status report with every optional field empty.
 fn empty_report() -> StatusReport {
     StatusReport {
+        response: None,
+        addresses: Vec::new(),
         endpoint: EndpointStatus {
             senta_version: "1.4.0".to_owned(),
             os: OsInfo {
@@ -450,6 +454,7 @@ fn full_ack() -> DocumentAck {
 
 fn command_result(bundle: Option<Vec<u8>>) -> CommandResult {
     CommandResult {
+        output: None,
         command_id: id(21),
         result: CommandResultKind::Failed {
             reason: "timeout".to_owned(),
@@ -1952,6 +1957,7 @@ fn command_results_round_trip_every_kind() {
     ] {
         typed_round_trip(
             &CommandResult {
+                output: None,
                 command_id: id(9),
                 result,
                 bundle: None,
@@ -2162,4 +2168,120 @@ fn a_change_in_any_field_sends_at_once() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn command_output_is_an_embedded_map_on_done_and_failed_and_bounded_on_decode() {
+    let output = CommandOutput::encode(&RestoreFileOutput {
+        path: "/tmp/example".into(),
+    })
+    .unwrap();
+    for result in [
+        CommandResultKind::Done,
+        CommandResultKind::Failed {
+            reason: "failed".into(),
+        },
+    ] {
+        let message = CommandResult {
+            command_id: id(21),
+            result,
+            bundle: None,
+            output: Some(output.clone()),
+        };
+        let bytes = cbor::to_vec(&message).unwrap();
+        assert_eq!(cbor::from_slice::<CommandResult>(&bytes).unwrap(), message);
+        let value: Value = cbor::from_slice(&bytes).unwrap();
+        let Value::Map(entries) = value else {
+            panic!("map");
+        };
+        assert!(
+            entries
+                .iter()
+                .any(|(k, v)| k == &Value::Text("output".into()) && matches!(v, Value::Map(_)))
+        );
+    }
+    let oversized = Value::Map(vec![
+        (
+            Value::Text("command_id".into()),
+            Value::Bytes(id(21).as_bytes().to_vec()),
+        ),
+        (Value::Text("result".into()), Value::Text("done".into())),
+        (
+            Value::Text("output".into()),
+            Value::Map(vec![(
+                Value::Text("x".into()),
+                Value::Bytes(vec![0; OUTPUT_LIMIT]),
+            )]),
+        ),
+    ]);
+    assert!(cbor::from_slice::<CommandResult>(&cbor::to_vec(&oversized).unwrap()).is_err());
+}
+
+#[test]
+fn response_status_and_addresses_round_trip_with_forward_compatible_isolation() {
+    for isolation in [
+        IsolationState::None,
+        IsolationState::Isolated {
+            since: Timestamp::UNIX_EPOCH,
+            command_id: id(21),
+        },
+        IsolationState::ReleasedLocally {
+            at: Timestamp::UNIX_EPOCH,
+        },
+        IsolationState::Unknown {
+            last_error: "unknown".into(),
+        },
+    ] {
+        let mut report = empty_report();
+        report.response = Some(ResponseStatus {
+            isolation,
+            applied: false,
+            last_error: Some("apply failed".into()),
+            quarantined_files: u64::MAX,
+        });
+        report.addresses = vec![
+            "192.0.2.1".parse().unwrap(),
+            "::ffff:192.0.2.1".parse().unwrap(),
+        ];
+        report.problems = vec![Problem::QuarantineStagingLost {
+            path: "/tmp/example".into(),
+            device: u64::MAX,
+            inode: 0,
+        }];
+        let bytes = cbor::to_vec(&report).unwrap();
+        assert_eq!(cbor::from_slice::<StatusReport>(&bytes).unwrap(), report);
+    }
+    for unknown in [
+        Value::Text("future".into()),
+        Value::Map(vec![(Value::Text("future".into()), Value::Bool(true))]),
+    ] {
+        let state: IsolationState = cbor::from_slice(&cbor::to_vec(&unknown).unwrap()).unwrap();
+        assert_eq!(state, IsolationState::Other("future".into()));
+        let response = Value::Map(vec![
+            (Value::Text("isolation".into()), unknown),
+            (Value::Text("applied".into()), Value::Bool(false)),
+            (
+                Value::Text("quarantined_files".into()),
+                Value::Integer(0.into()),
+            ),
+        ]);
+        let mut value: Value = cbor::from_slice(&cbor::to_vec(&empty_report()).unwrap()).unwrap();
+        let Value::Map(entries) = &mut value else {
+            panic!("report map");
+        };
+        entries.push((Value::Text("response".into()), response));
+        assert_eq!(
+            cbor::from_slice::<StatusReport>(&cbor::to_vec(&value).unwrap())
+                .unwrap()
+                .response
+                .unwrap()
+                .isolation,
+            state
+        );
+    }
+    let report = empty_report();
+    let bytes = cbor::to_vec(&report).unwrap();
+    let old: StatusReport = cbor::from_slice(&bytes).unwrap();
+    assert_eq!(old.response, None);
+    assert!(old.addresses.is_empty());
 }

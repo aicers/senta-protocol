@@ -653,3 +653,72 @@ pub fn standard_install(ring: &mut KeyRing) -> String {
     let spec = standard_install_spec(ring);
     sign_install_config(ring, &spec)
 }
+
+/// Response-command arguments in their signed member order.
+pub fn response_actions() -> Vec<(&'static str, &'static str, J)> {
+    vec![
+        (
+            "isolate",
+            "isolate",
+            J::obj([
+                (
+                    "allow",
+                    J::arr([
+                        J::obj([
+                            ("cidr", J::str("192.0.2.0/24")),
+                            ("protocol", J::str("tcp")),
+                            ("port", J::Int(443)),
+                        ]),
+                        J::obj([("cidr", J::str("2001:db8::/32"))]),
+                    ]),
+                ),
+                ("release_token_sha256", J::str(b64(&[7; 32]))),
+            ]),
+        ),
+        ("release_isolation", "release_isolation", J::obj::<&str>([])),
+        (
+            "list_processes",
+            "list_processes",
+            J::obj([("include_command_line", J::Bool(true))]),
+        ),
+        (
+            "kill_process_key",
+            "kill_process",
+            J::obj([
+                (
+                    "target",
+                    J::obj([("process_key", J::str(b64(&[1, 2, 3, 4])))]),
+                ),
+                ("tree", J::Bool(true)),
+            ]),
+        ),
+        (
+            "kill_process_pid",
+            "kill_process",
+            J::obj([
+                (
+                    "target",
+                    J::obj([
+                        ("pid", J::Int(42)),
+                        ("start_time", J::str("2026-01-01T00:00:00.123Z")),
+                        ("image_path", J::str("/usr/bin/example")),
+                    ]),
+                ),
+                ("tree", J::Bool(false)),
+            ]),
+        ),
+        (
+            "quarantine_file",
+            "quarantine_file",
+            J::obj([
+                ("path", J::str("/tmp/example")),
+                ("sha256", J::str(b64(&[8; 32]))),
+            ]),
+        ),
+        (
+            "restore_file",
+            "restore_file",
+            J::obj([("quarantine_id", J::str(ENDPOINT))]),
+        ),
+    ]
+}

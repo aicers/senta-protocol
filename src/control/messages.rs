@@ -316,6 +316,10 @@ pub struct CommandResult {
         with = "cbor::bytes::option"
     )]
     pub bundle: Option<Bundle>,
+    /// A kind-specific result map of at most [`super::OUTPUT_LIMIT`] bytes.
+    /// Both completed and failed commands may carry an output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<super::CommandOutput>,
 }
 
 /// REview's notice that the endpoint is suspended, to the endpoint.
@@ -344,6 +348,9 @@ macro_rules! control_messages {
         /// One control message, of any kind.
         #[derive(Debug, Clone)]
         #[non_exhaustive]
+        // Preserve the public variants that directly own their body types;
+        // the optional response status enlarges StatusReport, not its peers.
+        #[allow(clippy::large_enum_variant)]
         pub enum ControlMessage {
             $(
                 #[doc = concat!("A `", $t, "` message.")]

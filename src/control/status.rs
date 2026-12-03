@@ -1,6 +1,6 @@
 //! The status report, and when to send it.
 
-use std::time::Duration;
+use std::{net::IpAddr, time::Duration};
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,16 @@ pub struct StatusReport {
     pub hardware: Hardware,
     /// The problems the endpoint reports.
     pub problems: Vec<Problem>,
+    /// The response subsystem's state, when supported by the endpoint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response: Option<ResponseStatus>,
+    /// The host IP addresses, encoded as IP text; absent means an empty list.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "super::output::ip_text::list"
+    )]
+    pub addresses: Vec<IpAddr>,
 }
 
 /// The endpoint software and its trust state, in a [`StatusReport`].
@@ -190,4 +200,18 @@ pub fn should_send_status_report(
         return true;
     };
     now.saturating_sub(sent_at) >= STATUS_REPORT_INTERVAL || sent != current
+}
+
+/// The state and application outcome of the response subsystem.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResponseStatus {
+    /// The desired isolation state.
+    pub isolation: super::IsolationState,
+    /// Whether the desired state has been applied.
+    pub applied: bool,
+    /// The most recent application error, even when isolation is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    /// The number of quarantined files.
+    pub quarantined_files: u64,
 }

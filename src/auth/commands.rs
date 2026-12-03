@@ -25,10 +25,12 @@
 //!
 //! A record is kept until one hour after its command's `expires_at`, and
 //! [`CommandStateMachine::prune`] removes it after that. The crate stores
-//! only the result's kind, never the diagnostic bundle a `diagnose` command
-//! makes. The caller keeps that bundle, findable by `command_id`, from
+//! only the result's kind, never an output or the diagnostic bundle a
+//! `diagnose` command makes. The caller keeps that bundle, findable by `command_id`, from
 //! before it writes `Done` until `prune` removes the record, and sends it
 //! again whenever a stored `Done` comes back for that `command_id`.
+//! The caller also keeps any output before recording `Done` or `Failed`
+//! until `prune`, and resends it whenever either stored result comes back.
 
 mod store;
 #[cfg(test)]
@@ -285,7 +287,8 @@ impl<S: CommandStore> CommandStateMachine<S> {
     /// diagnostic bundle of a command it writes `Done` for, findable by
     /// `command_id`, until [`prune`](Self::prune) removes that record; when
     /// a stored `Done` comes back here, the caller sends the bundle again
-    /// with it.
+    /// with it. Any output is also kept until `prune` and sent again whenever
+    /// a stored `Done` or `Failed` comes back.
     ///
     /// # Errors
     ///
@@ -391,7 +394,9 @@ impl<S: CommandStore> CommandStateMachine<S> {
     /// then writes `Done`. Stopping between the two then leaves the record
     /// running, which reports `AlreadyDone`, and never a `Done` with no
     /// bundle to send. The caller keeps the bundle until
-    /// [`prune`](Self::prune) removes the record.
+    /// [`prune`](Self::prune) removes the record. Any output is stored before
+    /// finishing either `Done` or `Failed`, kept until `prune`, and resent
+    /// whenever the stored terminal result is received again.
     ///
     /// # Errors
     ///
@@ -429,9 +434,9 @@ impl<S: CommandStore> CommandStateMachine<S> {
     /// 1 hour`, running ones included, and returns the removed
     /// `command_id`s in order.
     ///
-    /// The crate stores only the result's kind; the caller, which kept the
-    /// diagnostic bundle of each command it wrote `Done` for, discards the
-    /// bundle of each `command_id` returned. A pruned command received
+    /// The crate stores only the result's kind. The caller discards any
+    /// retained output (for `Done` or `Failed`) and diagnostic bundle (for
+    /// `Done`) of each `command_id` returned. A pruned command received
     /// again is judged from the start: at a time no earlier than `now` it
     /// is not run, but rejected as `Stale` by the sequence floor or else as
     /// `Expired`.

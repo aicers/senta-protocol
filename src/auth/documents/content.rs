@@ -18,7 +18,7 @@ use super::forms::{
     AbsoluteUrl, Address, CertificatePem, CustomerKeyName, CustomerKid, DnsName, InstallId,
     Integer, JwsText, KindNumber, NonEmptyString, PositiveInteger, SemVer,
 };
-use crate::auth::jws::strict::{Base64UrlArray, LowerUuid, Nullable, UtcTimestamp};
+use crate::auth::jws::strict::{Base64UrlArray, Base64UrlBytes, LowerUuid, Nullable, UtcTimestamp};
 use crate::auth::jws::{Jwk, KeyKind, Kid};
 
 /// Implements `as_str`, `Display`, `Serialize` and `Deserialize` for a
@@ -113,6 +113,12 @@ pub enum ContentError {
     /// `expires_at` is before `issued_at`.
     #[error("expires_at is before issued_at")]
     ExpiresBeforeIssued,
+    /// A response command lives longer than fifteen minutes.
+    #[error("response command lifetime exceeds fifteen minutes")]
+    ResponseCommandLifetime,
+    /// A command's arguments do not match its kind or target shape.
+    #[error("command args do not match kind or target shape")]
+    CommandArgs,
     /// An update names both or neither of `group_id` and `endpoint_id`.
     #[error("an update names exactly one of group_id and endpoint_id")]
     UpdateTarget,
@@ -1413,11 +1419,28 @@ impl From<UpdateContent> for RawUpdate {
 /// The kind of a command, as written in `kind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CommandKind {
+    /// `isolate`.
+    Isolate,
+    /// `release_isolation`.
+    ReleaseIsolation,
+    /// `list_processes`.
+    ListProcesses,
+    /// `kill_process`.
+    KillProcess,
+    /// `quarantine_file`.
+    QuarantineFile,
+    /// `restore_file`.
+    RestoreFile,
     /// `diagnose`.
     Diagnose,
 }
-
-string_enum!(CommandKind, "`diagnose`", {
+string_enum!(CommandKind, "a command kind", {
+    Isolate => "isolate",
+    ReleaseIsolation => "release_isolation",
+    ListProcesses => "list_processes",
+    KillProcess => "kill_process",
+    QuarantineFile => "quarantine_file",
+    RestoreFile => "restore_file",
     Diagnose => "diagnose",
 });
 
@@ -1425,18 +1448,163 @@ string_enum!(CommandKind, "`diagnose`", {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct DiagnoseArgs {}
 
+/// The `args` of a `release_isolation` command: the empty object `{}`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ReleaseIsolationArgs {}
+
+/// The arguments for applying network isolation.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct IsolateArgs {
+    /// The destinations allowed through isolation.
+    pub allow: Vec<crate::response::AllowEntry>,
+    /// The SHA-256 of the local release token.
+    pub release_token_sha256: Hash32,
+}
+/// The arguments for listing processes.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ListProcessesArgs {
+    /// Whether to include command lines.
+    pub include_command_line: bool,
+}
+/// A nonempty ProcessGuid byte value as unpadded base64url.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "Base64UrlBytes", into = "Base64UrlBytes")]
+pub struct CommandProcessKey(Base64UrlBytes);
+impl CommandProcessKey {
+    /// Returns the ProcessGuid bytes.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        self.0.as_bytes()
+    }
+}
+impl TryFrom<Base64UrlBytes> for CommandProcessKey {
+    type Error = ContentError;
+    fn try_from(value: Base64UrlBytes) -> Result<Self, Self::Error> {
+        if value.as_bytes().is_empty() {
+            Err(ContentError::CommandArgs)
+        } else {
+            Ok(Self(value))
+        }
+    }
+}
+impl From<CommandProcessKey> for Base64UrlBytes {
+    fn from(value: CommandProcessKey) -> Self {
+        value.0
+    }
+}
+/// The identity of a process to terminate.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "RawProcessTarget", into = "RawProcessTarget")]
+pub enum ProcessTarget {
+    /// A Sysmon ProcessGuid.
+    ProcessKey(CommandProcessKey),
+    /// A process matched by all three identity fields.
+    Pid {
+        /// The process id.
+        pid: u32,
+        /// The process start time.
+        start_time: UtcTimestamp,
+        /// The executable path.
+        image_path: NonEmptyString,
+    },
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct RawProcessTarget {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    process_key: Option<CommandProcessKey>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pid: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    start_time: Option<UtcTimestamp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image_path: Option<NonEmptyString>,
+}
+impl TryFrom<RawProcessTarget> for ProcessTarget {
+    type Error = ContentError;
+    fn try_from(raw: RawProcessTarget) -> Result<Self, Self::Error> {
+        match (raw.process_key, raw.pid, raw.start_time, raw.image_path) {
+            (Some(key), None, None, None) => Ok(Self::ProcessKey(key)),
+            (None, Some(pid), Some(start_time), Some(image_path)) => Ok(Self::Pid {
+                pid,
+                start_time,
+                image_path,
+            }),
+            _ => Err(ContentError::CommandArgs),
+        }
+    }
+}
+impl From<ProcessTarget> for RawProcessTarget {
+    fn from(value: ProcessTarget) -> Self {
+        match value {
+            ProcessTarget::ProcessKey(key) => Self {
+                process_key: Some(key),
+                ..Self::default()
+            },
+            ProcessTarget::Pid {
+                pid,
+                start_time,
+                image_path,
+            } => Self {
+                pid: Some(pid),
+                start_time: Some(start_time),
+                image_path: Some(image_path),
+                ..Self::default()
+            },
+        }
+    }
+}
+/// The arguments for terminating a process.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct KillProcessArgs {
+    /// The process identity.
+    pub target: ProcessTarget,
+    /// Whether to terminate descendants too.
+    pub tree: bool,
+}
+/// The arguments for quarantining a file.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct QuarantineFileArgs {
+    /// The original path.
+    pub path: NonEmptyString,
+    /// The expected SHA-256, if supplied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<Hash32>,
+}
+/// The arguments for restoring a quarantined file.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct RestoreFileArgs {
+    /// The quarantine identifier.
+    pub quarantine_id: LowerUuid,
+}
 /// What a command does: its `kind` with the `args` of that kind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CommandAction {
+    /// `kind` `isolate`.
+    Isolate(IsolateArgs),
+    /// `kind` `release_isolation`.
+    ReleaseIsolation(ReleaseIsolationArgs),
+    /// `kind` `list_processes`.
+    ListProcesses(ListProcessesArgs),
+    /// `kind` `kill_process`.
+    KillProcess(KillProcessArgs),
+    /// `kind` `quarantine_file`.
+    QuarantineFile(QuarantineFileArgs),
+    /// `kind` `restore_file`.
+    RestoreFile(RestoreFileArgs),
     /// `kind` `diagnose`.
     Diagnose(DiagnoseArgs),
 }
-
 impl CommandAction {
     /// Returns the kind.
     #[must_use]
-    pub fn kind(self) -> CommandKind {
+    pub fn kind(&self) -> CommandKind {
         match self {
+            Self::Isolate(_) => CommandKind::Isolate,
+            Self::ReleaseIsolation(_) => CommandKind::ReleaseIsolation,
+            Self::ListProcesses(_) => CommandKind::ListProcesses,
+            Self::KillProcess(_) => CommandKind::KillProcess,
+            Self::QuarantineFile(_) => CommandKind::QuarantineFile,
+            Self::RestoreFile(_) => CommandKind::RestoreFile,
             Self::Diagnose(_) => CommandKind::Diagnose,
         }
     }
@@ -1444,7 +1612,7 @@ impl CommandAction {
 
 /// The content of a `senta-command` document, signed by a customer key.
 ///
-/// `expires_at` is not before `issued_at`.
+/// `expires_at` is not before `issued_at`; response kinds live at most fifteen minutes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawCommand", into = "RawCommand")]
 pub struct CommandContent {
@@ -1464,6 +1632,8 @@ impl CommandContent {
     ///
     /// Returns [`ContentError::ExpiresBeforeIssued`] if `expires_at` is
     /// before `issued_at`.
+    /// Returns [`ContentError::ResponseCommandLifetime`] for a response kind
+    /// whose lifetime exceeds fifteen minutes.
     pub fn new(
         command_id: LowerUuid,
         endpoint_id: LowerUuid,
@@ -1474,6 +1644,12 @@ impl CommandContent {
         action: CommandAction,
     ) -> Result<Self, ContentError> {
         check_window(issued_at, expires_at)?;
+        if action.kind() != CommandKind::Diagnose
+            && expires_at.get().duration_since(issued_at.get())
+                > super::window::MAX_RESPONSE_COMMAND_LIFETIME
+        {
+            return Err(ContentError::ResponseCommandLifetime);
+        }
         Ok(Self {
             command_id,
             endpoint_id,
@@ -1529,8 +1705,8 @@ impl CommandContent {
 
     /// Returns the kind with its `args`.
     #[must_use]
-    pub fn action(&self) -> CommandAction {
-        self.action
+    pub fn action(&self) -> &CommandAction {
+        &self.action
     }
 }
 
@@ -1543,16 +1719,103 @@ struct RawCommand {
     expires_at: UtcTimestamp,
     recovery_epoch: Integer,
     kind: CommandKind,
-    args: DiagnoseArgs,
+    args: RawCommandArgs,
 }
 
+// Every possible argument field is typed before dispatch, so the strict
+// parser checks unknown fields, nulls and numeric spellings without an
+// untyped serde buffer. Dispatch then requires exactly the kind's fields.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct RawCommandArgs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    allow: Option<Vec<crate::response::AllowEntry>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    release_token_sha256: Option<Hash32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    include_command_line: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    target: Option<ProcessTarget>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tree: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    path: Option<NonEmptyString>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sha256: Option<Hash32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quarantine_id: Option<LowerUuid>,
+}
+impl RawCommandArgs {
+    fn into_action(mut self, kind: CommandKind) -> Result<CommandAction, ContentError> {
+        let action = match kind {
+            CommandKind::Diagnose => CommandAction::Diagnose(DiagnoseArgs {}),
+            CommandKind::ReleaseIsolation => {
+                CommandAction::ReleaseIsolation(ReleaseIsolationArgs {})
+            }
+            CommandKind::Isolate => CommandAction::Isolate(IsolateArgs {
+                allow: self.allow.take().ok_or(ContentError::CommandArgs)?,
+                release_token_sha256: self
+                    .release_token_sha256
+                    .take()
+                    .ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::ListProcesses => CommandAction::ListProcesses(ListProcessesArgs {
+                include_command_line: self
+                    .include_command_line
+                    .take()
+                    .ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::KillProcess => CommandAction::KillProcess(KillProcessArgs {
+                target: self.target.take().ok_or(ContentError::CommandArgs)?,
+                tree: self.tree.take().ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::QuarantineFile => CommandAction::QuarantineFile(QuarantineFileArgs {
+                path: self.path.take().ok_or(ContentError::CommandArgs)?,
+                sha256: self.sha256.take(),
+            }),
+            CommandKind::RestoreFile => CommandAction::RestoreFile(RestoreFileArgs {
+                quarantine_id: self.quarantine_id.take().ok_or(ContentError::CommandArgs)?,
+            }),
+        };
+        if self != Self::default() {
+            return Err(ContentError::CommandArgs);
+        }
+        Ok(action)
+    }
+}
+impl From<CommandAction> for RawCommandArgs {
+    fn from(action: CommandAction) -> Self {
+        match action {
+            CommandAction::Diagnose(_) | CommandAction::ReleaseIsolation(_) => Self::default(),
+            CommandAction::Isolate(args) => Self {
+                allow: Some(args.allow),
+                release_token_sha256: Some(args.release_token_sha256),
+                ..Self::default()
+            },
+            CommandAction::ListProcesses(args) => Self {
+                include_command_line: Some(args.include_command_line),
+                ..Self::default()
+            },
+            CommandAction::KillProcess(args) => Self {
+                target: Some(args.target),
+                tree: Some(args.tree),
+                ..Self::default()
+            },
+            CommandAction::QuarantineFile(args) => Self {
+                path: Some(args.path),
+                sha256: args.sha256,
+                ..Self::default()
+            },
+            CommandAction::RestoreFile(args) => Self {
+                quarantine_id: Some(args.quarantine_id),
+                ..Self::default()
+            },
+        }
+    }
+}
 impl TryFrom<RawCommand> for CommandContent {
     type Error = ContentError;
-
     fn try_from(raw: RawCommand) -> Result<Self, ContentError> {
-        let action = match raw.kind {
-            CommandKind::Diagnose => CommandAction::Diagnose(raw.args),
-        };
+        let action = raw.args.into_action(raw.kind)?;
         Self::new(
             raw.command_id,
             raw.endpoint_id,
@@ -1564,12 +1827,8 @@ impl TryFrom<RawCommand> for CommandContent {
         )
     }
 }
-
 impl From<CommandContent> for RawCommand {
     fn from(content: CommandContent) -> Self {
-        let (kind, args) = match content.action {
-            CommandAction::Diagnose(args) => (CommandKind::Diagnose, args),
-        };
         Self {
             command_id: content.command_id,
             endpoint_id: content.endpoint_id,
@@ -1577,8 +1836,8 @@ impl From<CommandContent> for RawCommand {
             issued_at: content.issued_at,
             expires_at: content.expires_at,
             recovery_epoch: content.recovery_epoch,
-            kind,
-            args,
+            kind: content.action.kind(),
+            args: content.action.into(),
         }
     }
 }

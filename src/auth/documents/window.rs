@@ -9,9 +9,12 @@ use crate::results::DocumentResult;
 /// `expires_at`.
 pub const CLOCK_SKEW: SignedDuration = SignedDuration::from_hours(1);
 
-/// The longest a `senta-command` may live, from `issued_at` to
-/// `expires_at`: 24 hours.
+/// The longest a `diagnose` command may live, from `issued_at` to
+/// `expires_at`: 24 hours. Response kinds have a separate content-schema cap.
 pub const MAX_COMMAND_LIFETIME: SignedDuration = SignedDuration::from_hours(24);
+
+/// The longest a response command may live: fifteen minutes.
+pub const MAX_RESPONSE_COMMAND_LIFETIME: SignedDuration = SignedDuration::from_mins(15);
 
 /// The longest a `senta-update` may live, from `issued_at` to `expires_at`:
 /// 30 × 24 hours, not a calendar month.

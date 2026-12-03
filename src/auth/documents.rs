@@ -20,7 +20,8 @@
 //! | signature | `BadSignature` |
 //! | content schema | `SchemaError` |
 //!
-//! Verification does not compare recovery epochs, versions or sequence
+//! Verification checks the response-command lifetime cap as content schema.
+//! It does not compare recovery epochs, versions or sequence
 //! numbers, targets, or validity windows; the state machines do.
 //! [`check_validity_window`] is the window check they run on commands and
 //! updates.
@@ -45,23 +46,26 @@ use serde::de::DeserializeOwned;
 
 pub use self::content::{
     AddressesContent, AssignContent, AuditSettings, CommandAction, CommandContent, CommandKind,
-    ContentError, ControlEntry, DeploymentCertContent, DepthPolicy, DiagnoseArgs, EnrollContent,
-    EnrollResultContent, ExistingSysmon, Hash32, HostStatePolicy, HostStateTable,
-    InstallConfigContent, KeysetContent, KeysetEntry, PolicyCollectionMode, PolicyContent,
-    RecoveryKeyContent, SelfProtectionPolicy, StatusUi, SysmonConfig, SysmonConfigs,
-    TelemetryEntry, UpdateContent, UpdatePackage, UpdateRelease, UpdateTarget,
-    WindowsSysmonPackage,
+    CommandProcessKey, ContentError, ControlEntry, DeploymentCertContent, DepthPolicy,
+    DiagnoseArgs, EnrollContent, EnrollResultContent, ExistingSysmon, Hash32, HostStatePolicy,
+    HostStateTable, InstallConfigContent, IsolateArgs, KeysetContent, KeysetEntry, KillProcessArgs,
+    ListProcessesArgs, PolicyCollectionMode, PolicyContent, ProcessTarget, QuarantineFileArgs,
+    RecoveryKeyContent, ReleaseIsolationArgs, RestoreFileArgs, SelfProtectionPolicy, StatusUi,
+    SysmonConfig, SysmonConfigs, TelemetryEntry, UpdateContent, UpdatePackage, UpdateRelease,
+    UpdateTarget, WindowsSysmonPackage,
 };
 pub use self::forms::{
     AbsoluteUrl, Address, AddressHost, CertificatePem, CustomerKeyName, CustomerKid, DnsName,
     InstallId, Integer, JwsText, KindNumber, NonEmptyString, PositiveInteger, SemVer,
 };
 pub use self::window::{
-    CLOCK_SKEW, MAX_COMMAND_LIFETIME, MAX_UPDATE_LIFETIME, check_validity_window,
+    CLOCK_SKEW, MAX_COMMAND_LIFETIME, MAX_RESPONSE_COMMAND_LIFETIME, MAX_UPDATE_LIFETIME,
+    check_validity_window,
 };
 use super::jws::strict::{self, SchemaError};
 use super::jws::{self, HeaderDiagnostics, KeySource, Kid, Typ, Unverified, Verified, VerifyError};
 use super::keyset::CurrentKidSource;
+pub use crate::response::{AllowEntry, AllowProtocol, Cidr};
 use crate::results::DocumentResult;
 
 /// A signed document whose signature verified, with its content parsed.
@@ -308,7 +312,8 @@ macro_rules! verify_fn {
         /// Runs [`jws::verify`] with the key `key_source` holds under the
         /// header's kid, then parses the content strictly, only once the
         /// signature has verified. Recovery epochs, versions, targets and
-        /// validity windows are not checked.
+        /// validity against the receiver clock are not checked. Response command
+        /// lifetime limits are part of the content schema and are checked.
         ///
         /// # Errors
         ///

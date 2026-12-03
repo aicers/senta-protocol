@@ -493,6 +493,479 @@
         ]
       },
       "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4Ohb3RhbXBlcl9yZXBhaXJlZKFmdGFyZ2V0bnN5c21vbl9zZXJ2aWNloW90YW1wZXJfcmVwYWlyZWShZnRhcmdldG1mdXR1cmVfdGFyZ2V0oXBtYWludGVuYW5jZV9tb2RloWV1bnRpbBsYhsQssAGgAA=="
+    },
+    {
+      "name": "status_report:response_none",
+      "description": "Response state and IPv4/IPv6 host addresses as text.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "linux",
+            "version": "6.8.0-45-generic"
+          },
+          "key_storage": "file",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [
+          {
+            "typ": "senta-addresses",
+            "state": "current",
+            "untrusted": false
+          }
+        ],
+        "collection": {
+          "collection_mode": "essential",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off"
+        },
+        "transport": {
+          "entries": [
+            {
+              "entry_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+            }
+          ],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "obEm8+SdW189hC+vcV/af3ADwMRzEcumoF5ypxsZ/uM="
+        },
+        "problems": [],
+        "response": {
+          "isolation": "none",
+          "applied": false,
+          "last_error": "application failed",
+          "quarantined_files": 3
+        },
+        "addresses": [
+          "192.0.2.1",
+          "2001:db8::1"
+        ]
+      },
+      "cbor": "qWhlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4BocmVzcG9uc2WkaWlzb2xhdGlvbmRub25lZ2FwcGxpZWT0amxhc3RfZXJyb3JyYXBwbGljYXRpb24gZmFpbGVkcXF1YXJhbnRpbmVkX2ZpbGVzA2lhZGRyZXNzZXOCaTE5Mi4wLjIuMWsyMDAxOmRiODo6MQ=="
+    },
+    {
+      "name": "status_report:response_isolated",
+      "description": "Response state and IPv4/IPv6 host addresses as text.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "linux",
+            "version": "6.8.0-45-generic"
+          },
+          "key_storage": "file",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [
+          {
+            "typ": "senta-addresses",
+            "state": "current",
+            "untrusted": false
+          }
+        ],
+        "collection": {
+          "collection_mode": "essential",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off"
+        },
+        "transport": {
+          "entries": [
+            {
+              "entry_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+            }
+          ],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "obEm8+SdW189hC+vcV/af3ADwMRzEcumoF5ypxsZ/uM="
+        },
+        "problems": [],
+        "response": {
+          "isolation": {
+            "isolated": {
+              "since": "2026-01-02T00:00:00Z",
+              "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+            }
+          },
+          "applied": false,
+          "last_error": "application failed",
+          "quarantined_files": 3
+        },
+        "addresses": [
+          "192.0.2.1",
+          "2001:db8::1"
+        ]
+      },
+      "cbor": "qWhlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4BocmVzcG9uc2WkaWlzb2xhdGlvbqFoaXNvbGF0ZWSiZXNpbmNlGxiGwOZ/SQAAamNvbW1hbmRfaWRQfJ5meXQlQN6US+B/wfkK52dhcHBsaWVk9GpsYXN0X2Vycm9ycmFwcGxpY2F0aW9uIGZhaWxlZHFxdWFyYW50aW5lZF9maWxlcwNpYWRkcmVzc2VzgmkxOTIuMC4yLjFrMjAwMTpkYjg6OjE="
+    },
+    {
+      "name": "status_report:response_released_locally",
+      "description": "Response state and IPv4/IPv6 host addresses as text.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "linux",
+            "version": "6.8.0-45-generic"
+          },
+          "key_storage": "file",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [
+          {
+            "typ": "senta-addresses",
+            "state": "current",
+            "untrusted": false
+          }
+        ],
+        "collection": {
+          "collection_mode": "essential",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off"
+        },
+        "transport": {
+          "entries": [
+            {
+              "entry_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+            }
+          ],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "obEm8+SdW189hC+vcV/af3ADwMRzEcumoF5ypxsZ/uM="
+        },
+        "problems": [],
+        "response": {
+          "isolation": {
+            "released_locally": {
+              "at": "2026-01-02T00:00:00Z"
+            }
+          },
+          "applied": false,
+          "last_error": "application failed",
+          "quarantined_files": 3
+        },
+        "addresses": [
+          "192.0.2.1",
+          "2001:db8::1"
+        ]
+      },
+      "cbor": "qWhlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4BocmVzcG9uc2WkaWlzb2xhdGlvbqFwcmVsZWFzZWRfbG9jYWxseaFiYXQbGIbA5n9JAABnYXBwbGllZPRqbGFzdF9lcnJvcnJhcHBsaWNhdGlvbiBmYWlsZWRxcXVhcmFudGluZWRfZmlsZXMDaWFkZHJlc3Nlc4JpMTkyLjAuMi4xazIwMDE6ZGI4Ojox"
+    },
+    {
+      "name": "status_report:response_unknown",
+      "description": "Response state and IPv4/IPv6 host addresses as text.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "linux",
+            "version": "6.8.0-45-generic"
+          },
+          "key_storage": "file",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [
+          {
+            "typ": "senta-addresses",
+            "state": "current",
+            "untrusted": false
+          }
+        ],
+        "collection": {
+          "collection_mode": "essential",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off"
+        },
+        "transport": {
+          "entries": [
+            {
+              "entry_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+            }
+          ],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "obEm8+SdW189hC+vcV/af3ADwMRzEcumoF5ypxsZ/uM="
+        },
+        "problems": [],
+        "response": {
+          "isolation": {
+            "unknown": {
+              "last_error": "firewall unavailable"
+            }
+          },
+          "applied": false,
+          "last_error": "application failed",
+          "quarantined_files": 3
+        },
+        "addresses": [
+          "192.0.2.1",
+          "2001:db8::1"
+        ]
+      },
+      "cbor": "qWhlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4BocmVzcG9uc2WkaWlzb2xhdGlvbqFndW5rbm93bqFqbGFzdF9lcnJvcnRmaXJld2FsbCB1bmF2YWlsYWJsZWdhcHBsaWVk9GpsYXN0X2Vycm9ycmFwcGxpY2F0aW9uIGZhaWxlZHFxdWFyYW50aW5lZF9maWxlcwNpYWRkcmVzc2VzgmkxOTIuMC4yLjFrMjAwMTpkYjg6OjE="
+    },
+    {
+      "name": "status_report:quarantine_staging_lost",
+      "description": "A missing quarantine staging directory.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "linux",
+            "version": "6.8.0-45-generic"
+          },
+          "key_storage": "file",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [
+          {
+            "typ": "senta-addresses",
+            "state": "current",
+            "untrusted": false
+          }
+        ],
+        "collection": {
+          "collection_mode": "essential",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off"
+        },
+        "transport": {
+          "entries": [
+            {
+              "entry_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+            }
+          ],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "obEm8+SdW189hC+vcV/af3ADwMRzEcumoF5ypxsZ/uM="
+        },
+        "problems": [
+          {
+            "quarantine_staging_lost": {
+              "path": "/tmp/example",
+              "device": 42,
+              "inode": 12345
+            }
+          }
+        ]
+      },
+      "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4Ghd3F1YXJhbnRpbmVfc3RhZ2luZ19sb3N0o2RwYXRobC90bXAvZXhhbXBsZWZkZXZpY2UYKmVpbm9kZRkwOQ=="
+    },
+    {
+      "name": "command_result:isolate",
+      "description": "A kind-specific output map embedded directly in the command result.",
+      "type": "command_result",
+      "value": {
+        "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "result": "done",
+        "output": {
+          "pinned": [
+            {
+              "ip": "192.0.2.10",
+              "port": 443
+            }
+          ],
+          "allow": [
+            {
+              "cidr": "192.0.2.0/24",
+              "protocol": "tcp",
+              "port": 443
+            },
+            {
+              "cidr": "2001:db8::/32"
+            }
+          ]
+        }
+      },
+      "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0ZGRvbmVmb3V0cHV0omZwaW5uZWSBomJpcGoxOTIuMC4yLjEwZHBvcnQZAbtlYWxsb3eCo2RjaWRybDE5Mi4wLjIuMC8yNGhwcm90b2NvbGN0Y3BkcG9ydBkBu6FkY2lkcm0yMDAxOmRiODo6LzMy"
+    },
+    {
+      "name": "command_result:release_isolation",
+      "description": "A kind-specific output map embedded directly in the command result.",
+      "type": "command_result",
+      "value": {
+        "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "result": "done",
+        "output": {
+          "released_at": "2026-01-02T00:00:00.000Z",
+          "already": false
+        }
+      },
+      "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0ZGRvbmVmb3V0cHV0omtyZWxlYXNlZF9hdHgYMjAyNi0wMS0wMlQwMDowMDowMC4wMDBaZ2FscmVhZHn0"
+    },
+    {
+      "name": "command_result:list_processes",
+      "description": "A kind-specific output map embedded directly in the command result.",
+      "type": "command_result",
+      "value": {
+        "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "result": "done",
+        "output": {
+          "processes": [
+            {
+              "pid": 42,
+              "ppid": 1,
+              "process_key": "AQIDBA==",
+              "start_time": "2026-01-02T00:00:00.000Z",
+              "image_path": "/bin/example",
+              "user": "root",
+              "command_line": "example --serve",
+              "session_id": 1
+            }
+          ],
+          "truncated": false
+        }
+      },
+      "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0ZGRvbmVmb3V0cHV0omlwcm9jZXNzZXOBqGNwaWQYKmRwcGlkAWtwcm9jZXNzX2tleUQBAgMEanN0YXJ0X3RpbWV4GDIwMjYtMDEtMDJUMDA6MDA6MDAuMDAwWmppbWFnZV9wYXRobC9iaW4vZXhhbXBsZWR1c2VyZHJvb3RsY29tbWFuZF9saW5lb2V4YW1wbGUgLS1zZXJ2ZWpzZXNzaW9uX2lkAWl0cnVuY2F0ZWT0"
+    },
+    {
+      "name": "command_result:kill_process",
+      "description": "A kind-specific output map embedded directly in the command result.",
+      "type": "command_result",
+      "value": {
+        "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "result": "done",
+        "output": {
+          "killed": [
+            {
+              "pid": 42,
+              "image_path": "/bin/example"
+            }
+          ],
+          "skipped": [
+            {
+              "pid": 1,
+              "image_path": "/sbin/init",
+              "reason": "protected_process"
+            }
+          ],
+          "already": false
+        }
+      },
+      "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0ZGRvbmVmb3V0cHV0o2ZraWxsZWSBomNwaWQYKmppbWFnZV9wYXRobC9iaW4vZXhhbXBsZWdza2lwcGVkgaNjcGlkAWppbWFnZV9wYXRoai9zYmluL2luaXRmcmVhc29ucXByb3RlY3RlZF9wcm9jZXNzZ2FscmVhZHn0"
+    },
+    {
+      "name": "command_result:quarantine_file",
+      "description": "A kind-specific output map embedded directly in the command result.",
+      "type": "command_result",
+      "value": {
+        "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "result": "done",
+        "output": {
+          "quarantine_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+          "path": "/tmp/example",
+          "size": 123,
+          "sha256": "0707070707070707070707070707070707070707070707070707070707070707"
+        }
+      },
+      "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0ZGRvbmVmb3V0cHV0pG1xdWFyYW50aW5lX2lkeCQ3YzllNjY3OS03NDI1LTQwZGUtOTQ0Yi1lMDdmYzFmOTBhZTdkcGF0aGwvdG1wL2V4YW1wbGVkc2l6ZRh7ZnNoYTI1NnhAMDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNw=="
+    },
+    {
+      "name": "command_result:restore_file",
+      "description": "A kind-specific output map embedded directly in the command result.",
+      "type": "command_result",
+      "value": {
+        "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "result": "done",
+        "output": {
+          "path": "/tmp/example"
+        }
+      },
+      "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0ZGRvbmVmb3V0cHV0oWRwYXRobC90bXAvZXhhbXBsZQ=="
+    },
+    {
+      "name": "command_result:failed_with_output",
+      "description": "A kind-specific output map embedded directly in the command result.",
+      "type": "command_result",
+      "value": {
+        "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "result": {
+          "failed": {
+            "reason": "protected target"
+          }
+        },
+        "output": {
+          "killed": [],
+          "skipped": [
+            {
+              "pid": 1,
+              "image_path": "/sbin/init",
+              "reason": "future_reason"
+            }
+          ],
+          "already": false
+        }
+      },
+      "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0oWZmYWlsZWShZnJlYXNvbnBwcm90ZWN0ZWQgdGFyZ2V0Zm91dHB1dKNma2lsbGVkgGdza2lwcGVkgaNjcGlkAWppbWFnZV9wYXRoai9zYmluL2luaXRmcmVhc29ubWZ1dHVyZV9yZWFzb25nYWxyZWFkefQ="
     }
   ]
 }

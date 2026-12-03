@@ -33,6 +33,11 @@
 //! Unix epoch, a byte value a byte string, a JWS a text string, and an
 //! integer an unsigned integer unless its type says otherwise.
 //!
+//! Command output maps have their own text representation for times, hashes
+//! and quarantine ids; see [`OutputTimestamp`], [`OutputHash`] and
+//! [`QuarantineId`]. [`StatusReport::addresses`] and [`PinnedIngress::ip`]
+//! are IP address text. An output is embedded as a map, never a byte string.
+//!
 //! Every enum here is a snake_case text tag decoded by the rules of
 //! [`crate::results`]: a variant without content is its tag as text, and
 //! one with content the one-entry map `{tag: content}`. A tag this crate
@@ -66,6 +71,7 @@
 
 mod hardware;
 mod messages;
+mod output;
 mod status;
 mod tags;
 #[cfg(test)]
@@ -79,14 +85,21 @@ pub use self::messages::{
     ControlMessage, DocumentAck, Documents, EnrollRequest, EnrollResult, EnrollResultPoll,
     EnrollToken, MESSAGE_KINDS, SuspendNotice, Unenroll, UninstallToken,
 };
+pub use self::output::{
+    CommandOutput, IsolateOutput, KillProcessOutput, KilledProcess, ListProcessesOutput,
+    OUTPUT_LIMIT, OutputHash, OutputTimestamp, PinnedIngress, ProcessRow, QuarantineFileOutput,
+    QuarantineId, ReleaseIsolationOutput, RestoreFileOutput, SkippedProcess,
+};
 pub use self::status::{
     ClockStatus, CollectionStatus, DocumentSlot, EndpointStatus, EntryStatus, InUseDocument,
-    STATUS_REPORT_INTERVAL, StatusReport, SysmonStatus, TransportStatus, should_send_status_report,
+    ResponseStatus, STATUS_REPORT_INTERVAL, StatusReport, SysmonStatus, TransportStatus,
+    should_send_status_report,
 };
 pub use self::tags::{
     AuditPolicyState, DocumentSlotState, DocumentTarget, EnrollOutcome, EnrollRejectReason,
-    KeyStorage, PendingReason, Problem, SysmonState,
+    IsolationState, KeyStorage, PendingReason, Problem, SysmonState,
 };
+pub use crate::response::{AllowEntry, AllowProtocol, Cidr};
 
 /// A position in the key set's history: a recovery epoch and the key set
 /// version within it.

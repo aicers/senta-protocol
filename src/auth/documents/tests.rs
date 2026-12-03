@@ -9,6 +9,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 
 use super::*;
+use crate::auth::jws::strict::UtcTimestamp;
 use crate::auth::jws::test_util::TestKey;
 use crate::auth::jws::{KeyKind, KeyLookup};
 use crate::auth::tls;
@@ -253,4 +254,206 @@ fn window_bounds_are_strict() {
         check_validity_window(issued, issued, expires + nano, MAX_COMMAND_LIFETIME),
         Err(DocumentResult::Expired)
     );
+}
+
+fn response_command(kind: &str, args: &str, lifetime: i64) -> String {
+    let issued: Timestamp = "2026-01-01T00:00:00Z".parse().unwrap();
+    let expires = issued + SignedDuration::from_secs(lifetime);
+    format!(
+        r#"{{"command_id":"{ENDPOINT}","endpoint_id":"{ENDPOINT}","seq":1,"issued_at":"{issued}","expires_at":"{expires}","recovery_epoch":1,"kind":"{kind}","args":{args}}}"#
+    )
+}
+
+fn response_args() -> Vec<(&'static str, String)> {
+    let hash = serde_json::to_string(&Hash32::from([7; 32])).unwrap();
+    vec![
+        ("isolate", format!(r#"{{"allow":[{{"cidr":"192.0.2.0/24","protocol":"tcp","port":443}},{{"cidr":"2001:db8::/32"}}],"release_token_sha256":{hash}}}"#)),
+        ("release_isolation", "{}".into()),
+        ("list_processes", r#"{"include_command_line":true}"#.into()),
+        ("kill_process", r#"{"target":{"process_key":"AQIDBA"},"tree":true}"#.into()),
+        ("kill_process", r#"{"target":{"pid":42,"start_time":"2026-01-01T00:00:00.123Z","image_path":"/bin/example"},"tree":false}"#.into()),
+        ("quarantine_file", format!(r#"{{"path":"/tmp/example","sha256":{hash}}}"#)),
+        ("restore_file", format!(r#"{{"quarantine_id":"{ENDPOINT}"}}"#)),
+        ("diagnose", "{}".into()),
+    ]
+}
+
+#[test]
+fn response_arguments_round_trip_in_contract_member_order() {
+    for (kind, args) in response_args() {
+        let json = response_command(kind, &args, 900);
+        let content: CommandContent = strict::from_slice(json.as_bytes()).unwrap();
+        assert_eq!(content.kind().as_str(), kind);
+        assert_eq!(serde_json::to_string(&content).unwrap(), json);
+        let encoded_kind = serde_json::to_vec(&content.kind()).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<CommandKind>(&encoded_kind).unwrap(),
+            content.kind()
+        );
+    }
+    let empty_allow = format!(
+        r#"{{"allow":[],"release_token_sha256":{}}}"#,
+        serde_json::to_string(&Hash32::from([7; 32])).unwrap()
+    );
+    assert!(
+        strict::from_slice::<CommandContent>(
+            response_command("isolate", &empty_allow, 900).as_bytes()
+        )
+        .is_ok()
+    );
+    let args = r#"{"path":"/tmp/example"}"#;
+    let json = response_command("quarantine_file", args, 900);
+    let content: CommandContent = strict::from_slice(json.as_bytes()).unwrap();
+    assert_eq!(serde_json::to_string(&content).unwrap(), json);
+}
+
+#[test]
+fn response_arguments_reject_schema_violations() {
+    for (kind, args) in response_args() {
+        for bad in [
+            "null".to_owned(),
+            r#"{"unexpected":true}"#.to_owned(),
+            format!(
+                "{}{}",
+                args.trim_end_matches('}'),
+                r#", "unexpected":true}"#
+            ),
+        ] {
+            assert!(
+                strict::from_slice::<CommandContent>(response_command(kind, &bad, 900).as_bytes())
+                    .is_err(),
+                "{kind}: {bad}"
+            );
+        }
+        let value: serde_json::Value = serde_json::from_str(&args).unwrap();
+        let object = value.as_object().unwrap();
+        for key in object.keys() {
+            let mut missing = object.clone();
+            missing.remove(key);
+            if key != "sha256" {
+                assert!(
+                    strict::from_slice::<CommandContent>(
+                        response_command(kind, &serde_json::to_string(&missing).unwrap(), 900)
+                            .as_bytes()
+                    )
+                    .is_err(),
+                    "{kind}: missing {key}"
+                );
+            }
+            let mut null = object.clone();
+            null.insert(key.clone(), serde_json::Value::Null);
+            assert!(
+                strict::from_slice::<CommandContent>(
+                    response_command(kind, &serde_json::to_string(&null).unwrap(), 900).as_bytes()
+                )
+                .is_err()
+            );
+        }
+    }
+    for target in [
+        r#"{}"#,
+        r#"{"process_key":""}"#,
+        r#"{"process_key":"AQ","pid":42}"#,
+        r#"{"pid":42,"start_time":"2026-01-01T00:00:00Z"}"#,
+        r#"{"pid":42,"start_time":"2026-01-01T00:00:00+00:00","image_path":"/bin/x"}"#,
+        r#"{"pid":42,"start_time":"2026-01-01T00:00:00Z","image_path":""}"#,
+        r#"{"pid":4294967296,"start_time":"2026-01-01T00:00:00Z","image_path":"/bin/x"}"#,
+    ] {
+        assert!(
+            strict::from_slice::<CommandContent>(
+                response_command(
+                    "kill_process",
+                    &format!(r#"{{"target":{target},"tree":false}}"#),
+                    900
+                )
+                .as_bytes()
+            )
+            .is_err(),
+            "{target}"
+        );
+    }
+    let hash = serde_json::to_string(&Hash32::from([7; 32])).unwrap();
+    for entry in [
+        r#"{"cidr":"192.0.2.0/24","port":443}"#,
+        r#"{"cidr":"192.0.2.0/24","protocol":"icmp"}"#,
+        r#"{"cidr":"192.0.2.0/24","protocol":"tcp","port":0}"#,
+        r#"{"cidr":"192.0.2.0/24","protocol":"tcp","port":65536}"#,
+        r#"{"cidr":"192.0.2.0/24","protocol":"tcp","port":1.0}"#,
+        r#"{"cidr":"192.0.2.1"}"#,
+        r#"{"cidr":"192.0.2.0/33"}"#,
+        r#"{"cidr":"2001:db8::/129"}"#,
+        r#"{"cidr":"192.0.2.0/24","protocol":null}"#,
+        r#"{"cidr":"192.0.2.0/24","extra":false}"#,
+    ] {
+        let args = format!(r#"{{"allow":[{entry}],"release_token_sha256":{hash}}}"#);
+        assert!(
+            strict::from_slice::<CommandContent>(
+                response_command("isolate", &args, 900).as_bytes()
+            )
+            .is_err(),
+            "{entry}"
+        );
+    }
+    for (kind, args) in [
+        ("isolate", r#"{"include_command_line":true}"#.to_owned()),
+        (
+            "isolate",
+            r#"{"allow":[],"release_token_sha256":"AQ"}"#.to_owned(),
+        ),
+        ("quarantine_file", r#"{"path":""}"#.to_owned()),
+        (
+            "quarantine_file",
+            r#"{"path":"/tmp/x","sha256":"AQ"}"#.to_owned(),
+        ),
+        (
+            "restore_file",
+            format!(r#"{{"quarantine_id":"{}"}}"#, ENDPOINT.to_uppercase()),
+        ),
+        ("other", "{}".to_owned()),
+    ] {
+        assert!(
+            strict::from_slice::<CommandContent>(response_command(kind, &args, 900).as_bytes())
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn response_lifetime_is_content_schema_at_constructor_and_verification() {
+    let source = OneKey(TestKey::from_seed(&[1; 32]));
+    for (kind, args) in response_args() {
+        let content: CommandContent =
+            strict::from_slice(response_command(kind, &args, 900).as_bytes()).unwrap();
+        for seconds in [900, 901, 86400] {
+            let valid = kind == "diagnose" || seconds == 900;
+            let expires =
+                UtcTimestamp::from(content.issued_at() + SignedDuration::from_secs(seconds));
+            let constructed = CommandContent::new(
+                content.command_id(),
+                content.endpoint_id(),
+                content.seq(),
+                content.issued_at().into(),
+                expires,
+                content.recovery_epoch(),
+                content.action().clone(),
+            );
+            assert_eq!(constructed.is_ok(), valid, "{kind}: {seconds}");
+            if !valid {
+                assert_eq!(
+                    constructed.unwrap_err(),
+                    ContentError::ResponseCommandLifetime
+                );
+            }
+            let signed = source.0.sign(
+                Typ::Command,
+                KID,
+                response_command(kind, &args, seconds).as_bytes(),
+            );
+            let verified = verify_command(&signed, &source);
+            assert_eq!(verified.is_ok(), valid, "{kind}: {seconds}");
+            if !valid {
+                assert_eq!(verified.unwrap_err().result(), DocumentResult::SchemaError);
+            }
+        }
+    }
 }
