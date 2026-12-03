@@ -2171,6 +2171,62 @@ fn a_change_in_any_field_sends_at_once() {
 }
 
 #[test]
+fn command_results_without_output_keep_the_legacy_bytes() {
+    let message = CommandResult {
+        command_id: id(21),
+        result: CommandResultKind::Done,
+        bundle: None,
+        output: None,
+    };
+    // The 0.4.0 map: command_id as sixteen bytes, then result as text.
+    let mut legacy = vec![0xa2, 0x6a];
+    legacy.extend_from_slice(b"command_id");
+    legacy.push(0x50);
+    legacy.extend_from_slice(id(21).as_bytes());
+    legacy.push(0x66);
+    legacy.extend_from_slice(b"result");
+    legacy.push(0x64);
+    legacy.extend_from_slice(b"done");
+    assert_eq!(cbor::to_vec(&message).unwrap(), legacy);
+    assert_eq!(cbor::from_slice::<CommandResult>(&legacy).unwrap(), message);
+
+    // A diagnostic bundle keeps the same third field when present.
+    let mut with_bundle = message;
+    with_bundle.bundle = Some(Bundle::try_from(vec![1, 2, 3]).unwrap());
+    *legacy.first_mut().unwrap() = 0xa3;
+    legacy.push(0x66);
+    legacy.extend_from_slice(b"bundle");
+    legacy.extend_from_slice(&[0x43, 1, 2, 3]);
+    assert_eq!(cbor::to_vec(&with_bundle).unwrap(), legacy);
+    assert_eq!(
+        cbor::from_slice::<CommandResult>(&legacy).unwrap(),
+        with_bundle
+    );
+}
+
+#[test]
+fn command_results_accept_exactly_one_mib_of_output_and_reject_oversized_wire_maps() {
+    // map(1), text(1) + x, bytes(32-bit length): eight bytes overhead.
+    let output = map(vec![("x", Value::Bytes(vec![0; OUTPUT_LIMIT - 8]))]);
+    let output = CommandOutput::encode(&output).unwrap();
+    assert_eq!(output.as_bytes().len(), OUTPUT_LIMIT);
+    let message = CommandResult {
+        command_id: id(21),
+        result: CommandResultKind::Done,
+        bundle: None,
+        output: Some(output),
+    };
+    let mut wire = cbor::to_vec(&message).unwrap();
+    assert_eq!(cbor::from_slice::<CommandResult>(&wire).unwrap(), message);
+    let offset = wire.len() - OUTPUT_LIMIT;
+    assert_eq!(wire.get(offset), Some(&0xa1));
+    // The same one-entry map with a wider header is one byte over the
+    // limit, although normalizing its encoding would fit exactly.
+    wire.splice(offset..offset + 1, [0xb8, 0x01]);
+    assert!(cbor::from_slice::<CommandResult>(&wire).is_err());
+}
+
+#[test]
 fn command_output_is_an_embedded_map_on_done_and_failed_and_bounded_on_decode() {
     let output = CommandOutput::encode(&RestoreFileOutput {
         path: "/tmp/example".into(),
