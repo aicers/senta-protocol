@@ -1815,6 +1815,78 @@ fn immediate_ping_notifies_even_when_clock_measurement_fails() {
     );
 }
 
+/// A point in time at `nanos` nanoseconds since the Unix epoch.
+fn epoch_nanos(nanos: i64) -> Timestamp {
+    Timestamp::from_nanosecond(i128::from(nanos)).unwrap()
+}
+
+#[test]
+fn immediate_ping_at_the_last_encodable_stamp_steps_below_every_stamp_sent() {
+    let (_, mut endpoint) = connect(control_server(), control_endpoint());
+    // The wire carries `sent_at` as i64 nanoseconds. Once the latest stamp
+    // is the last of them, a fresh one is found below the earliest stamp
+    // sent, and a wall beyond the range is brought into it.
+    let steps = [
+        (epoch_nanos(i64::MAX - 2), i64::MAX - 2),
+        (epoch_nanos(i64::MAX), i64::MAX),
+        (epoch_nanos(i64::MAX), i64::MAX - 3),
+        (Timestamp::MAX, i64::MAX - 4),
+        (epoch_nanos(i64::MAX - 1), i64::MAX - 5),
+    ];
+    let mut sent = Vec::new();
+    let mut at = ms(100);
+    for (next_wall, stamp) in steps {
+        at += ms(1);
+        let Some(EndpointAction::Send(ping)) = endpoint.ping_now(next_wall, at) else {
+            panic!("no ping at {next_wall}");
+        };
+        let ping = decode::<Ping>(&ping);
+        assert_eq!(ping.sent_at, epoch_nanos(stamp));
+        assert!(endpoint.is_established());
+        sent.push(ping);
+    }
+    let (latest, earlier) = sent.split_last().unwrap();
+    for ping in earlier {
+        assert!(
+            endpoint
+                .receive(pong_for(ping, wall(700)).as_bytes(), wall(0), at + ms(1))
+                .is_empty()
+        );
+    }
+    let actions = endpoint.receive(pong_for(latest, wall(700)).as_bytes(), wall(0), at + ms(2));
+    assert_eq!(
+        actions.first(),
+        Some(&EndpointAction::PongReceived { sent_at: at })
+    );
+}
+
+#[test]
+fn immediate_ping_still_sends_once_both_encodable_extremes_were_sent() {
+    let (_, mut endpoint) = connect(control_server(), control_endpoint());
+    for (next_wall, stamp, at) in [
+        (Timestamp::MIN, i64::MIN, ms(100)),
+        (Timestamp::MAX, i64::MAX, ms(101)),
+    ] {
+        let Some(EndpointAction::Send(ping)) = endpoint.ping_now(next_wall, at) else {
+            panic!("no ping at {next_wall}");
+        };
+        assert_eq!(decode::<Ping>(&ping).sent_at, epoch_nanos(stamp));
+    }
+    // No stamp outside those sent is left, so the ping carries the wall
+    // clock and, as a periodic ping with a repeated stamp, is not paired.
+    let Some(EndpointAction::Send(ping)) = endpoint.ping_now(wall(0), ms(102)) else {
+        panic!("no ping");
+    };
+    let ping = decode::<Ping>(&ping);
+    assert_eq!(ping.sent_at, wall(0));
+    assert_eq!(endpoint.next_deadline(), Some(ms(102) + PING_INTERVAL));
+    assert!(
+        endpoint
+            .receive(pong_for(&ping, wall(700)).as_bytes(), wall(0), ms(103))
+            .is_empty()
+    );
+}
+
 #[test]
 fn immediate_ping_replaces_an_unpaired_periodic_ping_and_earlier_immediate_pings() {
     let (_, mut endpoint) = connect(control_server(), control_endpoint());

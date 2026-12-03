@@ -68,6 +68,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 pub(crate) use self::scan::{Head, Reader, ScanError, check_well_formed, put_head};
+#[cfg(feature = "control")]
+pub(crate) use self::scan::{check_body, skip_value};
 
 /// The kind of failure a [`DecodeError`] reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
