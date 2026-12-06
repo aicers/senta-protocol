@@ -27,6 +27,8 @@ auth = [
 ]
 control = ["dep:hmac", "dep:sha2"]
 telemetry = ["dep:sha2"]
+# Keep the deterministic signer dependency out of auth-only builds.
+# This also enables it when test-util is selected without auth.
 test-util = ["dep:ml-dsa"]
 
 [dependencies]

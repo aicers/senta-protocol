@@ -856,7 +856,6 @@ fn test_keys_are_deterministic() {
     assert_eq!(first.public_key(), again.public_key());
     assert_eq!(first.public_key_bytes(), again.public_key_bytes());
     assert_eq!(first.jwk(), again.jwk());
-    assert_eq!(first.public_key().to_bytes(), first.public_key_bytes());
     assert_ne!(first.public_key(), key(8).public_key());
     // Ed25519 signatures are deterministic too.
     assert_eq!(
@@ -887,6 +886,7 @@ fn jwk_reads_exactly_the_three_members() {
     let jwk: Jwk = strict::from_slice(valid.as_bytes()).unwrap();
     assert_eq!(jwk, signer.jwk());
     assert_eq!(jwk.public_key(), signer.public_key());
+    assert_eq!(jwk.public_key().to_bytes(), Some(signer.public_key_bytes()));
     assert_eq!(serde_json::to_string(&signer.jwk()).unwrap(), valid);
     // Reordered members are the same JWK.
     let reordered = format!(r#"{{"x":"{x}","crv":"Ed25519","kty":"OKP"}}"#);
@@ -1124,7 +1124,9 @@ mod ml_dsa_87 {
             strict::from_slice::<Jwk>(reordered.as_bytes()).unwrap(),
             jwk
         );
-        assert_eq!(serde_json::from_str::<Jwk>(&reordered).unwrap(), jwk);
+        let parsed: Jwk = serde_json::from_str(&reordered).unwrap();
+        assert_eq!(parsed, jwk);
+        assert_eq!(parsed.public_key().to_bytes(), None);
 
         let with = |members: &str| {
             format!(r#"{{"kty":"AKP","alg":"ML-DSA-87","pub":"{public}",{members}}}"#)

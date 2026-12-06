@@ -52,17 +52,13 @@ impl PublicKey {
             .map_err(|_| InvalidPublicKey)
     }
 
-    /// Returns the 32-byte compressed form of an Ed25519 key.
-    ///
-    /// # Panics
-    ///
-    /// Panics for ML-DSA-87 keys. Check [`Self::algorithm`] when the key
-    /// algorithm is unknown.
+    /// Returns the 32-byte compressed form for Ed25519 keys and `None` for
+    /// ML-DSA-87 keys. Use [`Self::as_ml_dsa_87_bytes`] for ML-DSA-87.
     #[must_use]
-    pub fn to_bytes(&self) -> [u8; ED25519_PUBLIC_KEY_LEN] {
+    pub fn to_bytes(&self) -> Option<[u8; ED25519_PUBLIC_KEY_LEN]> {
         match self.0.as_ref() {
-            Key::Ed25519(key) => key.to_bytes(),
-            Key::MlDsa87(_) => panic!("use as_ml_dsa_87_bytes for an ML-DSA-87 key"),
+            Key::Ed25519(key) => Some(key.to_bytes()),
+            Key::MlDsa87(_) => None,
         }
     }
 
