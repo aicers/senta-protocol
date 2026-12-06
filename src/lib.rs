@@ -8,8 +8,8 @@
 //! - `control` turns on the `control` module.
 //! - `telemetry` turns on the `telemetry` module.
 //! - `test-util`, together with `auth`, turns on `auth::jws::test_util`:
-//!   deterministic Ed25519 test keys and a JWS signer, for tests that build
-//!   signed documents. Without `auth` it adds nothing.
+//!   deterministic Ed25519 and ML-DSA-87 keys for tests that build signed
+//!   documents.
 //!
 //! Outside that test signer, which needs both `auth` and `test-util`, the
 //! crate makes no signed documents. The one thing it signs under `auth`

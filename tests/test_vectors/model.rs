@@ -1,6 +1,7 @@
 //! The structure of the vector files, as `tests/vectors/README.md` lays it
 //! out. Every type serializes its fields in the order declared here.
 
+use senta_protocol::auth::jws::Jwk;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::json::J;
@@ -105,17 +106,9 @@ pub enum KeyKindName {
 pub struct KeyEntry {
     pub kid: String,
     pub kind: KeyKindName,
-    /// The 32-byte Ed25519 seed, unpadded base64url. Test only, not secret.
+    /// The 32-byte test seed for the JWK algorithm, unpadded base64url.
     pub seed: String,
-    pub jwk: JwkJson,
-}
-
-/// A public key as a JWK.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct JwkJson {
-    pub kty: String,
-    pub crv: String,
-    pub x: String,
+    pub jwk: Jwk,
 }
 
 // --- CBOR cases -------------------------------------------------------------------
@@ -189,6 +182,9 @@ pub struct JwsInput {
 pub struct TrustedKey {
     pub kid: String,
     pub kind: KeyKindName,
+    /// The key list entry to register under `kid`, when different from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_kid: Option<String>,
 }
 
 /// A case of the `trust_chain` file.

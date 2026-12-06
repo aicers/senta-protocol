@@ -127,7 +127,7 @@ impl KeySource for OneKey {
     fn find_key(&self, kid: &Kid, _: &[KeyKind]) -> KeyLookup {
         if kid.as_str() == self.kid {
             KeyLookup::Found {
-                key: self.key,
+                key: self.key.clone(),
                 kind: kid.kind(),
             }
         } else {

@@ -5,13 +5,14 @@
 //!
 //! - Only the compact serialization: three non-empty segments of unpadded,
 //!   canonical base64url separated by `.`, with nothing else in the input.
-//!   The signature is 64 bytes.
+//!   The signature is 64 bytes for EdDSA or 4627 bytes for ML-DSA-87.
 //! - The header is a JSON object with exactly the string members `alg`,
-//!   `typ` and `kid`, and `alg` is `EdDSA`. Any other member, `crit`
+//!   `typ` and `kid`, and `alg` is `EdDSA` or `ML-DSA-87`. Any other member, `crit`
 //!   included, is rejected, as is a repeated one.
 //! - `typ` must be the [`Typ`] the caller expects, and the kid must follow
 //!   the [`Kid`] grammar and name a [`KeyKind`] that `typ` allows.
-//! - The signature is checked with `ed25519-dalek`'s `verify_strict`.
+//! - Ed25519 uses `ed25519-dalek`'s `verify_strict`. ML-DSA-87 uses
+//!   pure ML-DSA with an empty context through `aws-lc-rs`.
 //!
 //! [`verify`] runs all of it and [`inspect`] runs everything but the key
 //! lookup and the signature. Neither parses the content; content types do,
@@ -29,7 +30,6 @@ mod typ;
 
 use std::fmt;
 
-use ed25519_dalek::Signature;
 use serde::Deserializer as _;
 use serde::de::{self, MapAccess, Visitor};
 use sha2::{Digest, Sha256};
@@ -40,11 +40,40 @@ pub use self::typ::{KeyKind, Typ};
 
 const SEPARATOR: char = '.';
 const ALG_EDDSA: &str = "EdDSA";
-const SIGNATURE_LEN: usize = ed25519_dalek::SIGNATURE_LENGTH;
+const ALG_ML_DSA_87: &str = "ML-DSA-87";
+const ED25519_SIGNATURE_LEN: usize = ed25519_dalek::SIGNATURE_LENGTH;
+const ML_DSA_87_SIGNATURE_LEN: usize = 4627;
 const HEADER_ALG: &str = "alg";
 const HEADER_TYP: &str = "typ";
 const HEADER_KID: &str = "kid";
 const HEADER_MEMBERS: &[&str] = &[HEADER_ALG, HEADER_TYP, HEADER_KID];
+
+/// A supported JWS signature algorithm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Algorithm {
+    /// The `EdDSA` JWS algorithm using Ed25519.
+    EdDsa,
+    /// The `ML-DSA-87` JWS algorithm using pure ML-DSA.
+    MlDsa87,
+}
+
+impl Algorithm {
+    /// Returns the JWS header's `alg` string for this algorithm.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::EdDsa => ALG_EDDSA,
+            Self::MlDsa87 => ALG_ML_DSA_87,
+        }
+    }
+
+    const fn signature_len(self) -> usize {
+        match self {
+            Self::EdDsa => ED25519_SIGNATURE_LEN,
+            Self::MlDsa87 => ML_DSA_87_SIGNATURE_LEN,
+        }
+    }
+}
 
 /// Where [`verify`] looks up the key a kid names.
 ///
@@ -63,11 +92,11 @@ pub trait KeySource {
 }
 
 /// What a [`KeySource`] knows about a kid.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KeyLookup {
     /// A key is registered under exactly this kid.
     Found {
-        /// The public key.
+        /// The public key, including its registered algorithm.
         key: PublicKey,
         /// The kind the key was registered as.
         kind: KeyKind,
@@ -125,11 +154,12 @@ pub struct HeaderError {
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum VerifyError {
     /// The input is not a compact JWS of unpadded, canonical base64url with a
-    /// 64-byte signature.
+    /// signature of 64 or 4627 bytes.
     #[error("malformed JWS: {0}")]
     Format(FormatError),
     /// The header is not a JSON object of exactly `alg`, `typ` and `kid`
-    /// strings with `alg` `EdDSA`.
+    /// strings, or its algorithm is unsupported or disagrees with the
+    /// signature length.
     #[error("invalid JWS header: {0}")]
     Header(HeaderError),
     /// The header's `typ` is not the expected one.
@@ -175,7 +205,8 @@ pub enum VerifyError {
         /// The header's values.
         header: HeaderDiagnostics,
     },
-    /// The signature does not verify under the key.
+    /// The signature does not verify under the key or the key uses another
+    /// algorithm.
     #[error("JWS signature does not verify")]
     Signature {
         /// The header's values.
@@ -314,8 +345,9 @@ impl Unverified {
 /// 5. the kid's key kind against those `expected_typ` allows, without asking
 ///    `key_source`;
 /// 6. the key lookup in `key_source`, and the kind the key was registered as;
-/// 7. the signature over `<header segment>.<payload segment>`, with
-///    `verify_strict`.
+/// 7. the registered key's algorithm against the header, then the signature
+///    over `<header segment>.<payload segment>` using Ed25519
+///    `verify_strict` or pure ML-DSA-87 with an empty context.
 ///
 /// The content is not parsed.
 ///
@@ -331,6 +363,7 @@ pub fn verify<K: KeySource + ?Sized>(
         document,
         signing_input,
         signature,
+        algorithm,
     } = check(jws, expected_typ)?;
 
     let kid_kind = document.kid.kind();
@@ -356,11 +389,7 @@ pub fn verify<K: KeySource + ?Sized>(
         }
     };
 
-    if key
-        .verifying_key()
-        .verify_strict(signing_input.as_bytes(), &signature)
-        .is_err()
-    {
+    if key.algorithm() != algorithm || !key.verify(signing_input.as_bytes(), &signature) {
         return Err(VerifyError::Signature {
             header: document.header,
         });
@@ -393,7 +422,8 @@ pub fn inspect(jws: &str, expected_typ: Typ) -> Result<Unverified, VerifyError> 
 struct Checked<'a> {
     document: Document,
     signing_input: &'a str,
-    signature: Signature,
+    signature: Vec<u8>,
+    algorithm: Algorithm,
 }
 
 fn format_error(reason: &'static str) -> VerifyError {
@@ -427,12 +457,23 @@ fn check(jws: &str, expected_typ: Typ) -> Result<Checked<'_>, VerifyError> {
     let signature_bytes = b64::decode(signature_segment).ok_or_else(|| {
         format_error("the signature segment is not unpadded, canonical base64url")
     })?;
-    let signature_bytes: [u8; SIGNATURE_LEN] = signature_bytes
-        .try_into()
-        .map_err(|_| format_error("the signature is not 64 bytes"))?;
+    if !matches!(
+        signature_bytes.len(),
+        ED25519_SIGNATURE_LEN | ML_DSA_87_SIGNATURE_LEN
+    ) {
+        return Err(format_error("the signature is neither 64 nor 4627 bytes"));
+    }
 
     // 2. Header.
     let header = parse_header(&header_bytes).map_err(VerifyError::Header)?;
+    if signature_bytes.len() != header.algorithm.signature_len() {
+        return Err(VerifyError::Header(HeaderError {
+            reason: format!(
+                "the signature length does not match {}",
+                header.algorithm.as_str()
+            ),
+        }));
+    }
     let diagnostics = HeaderDiagnostics {
         typ: header.typ,
         kid: header.kid,
@@ -477,12 +518,14 @@ fn check(jws: &str, expected_typ: Typ) -> Result<Checked<'_>, VerifyError> {
             header: diagnostics,
         },
         signing_input,
-        signature: Signature::from_bytes(&signature_bytes),
+        signature: signature_bytes,
+        algorithm: header.algorithm,
     })
 }
 
 /// The three header members, all present.
 struct Header {
+    algorithm: Algorithm,
     typ: String,
     kid: String,
 }
@@ -495,12 +538,17 @@ fn parse_header(bytes: &[u8]) -> Result<Header, HeaderError> {
         .map_err(|error| HeaderError {
             reason: error.to_string(),
         })?;
-    if header.alg != ALG_EDDSA {
-        return Err(HeaderError {
-            reason: format!("alg is not `{ALG_EDDSA}`"),
-        });
-    }
+    let algorithm = match header.alg.as_str() {
+        ALG_EDDSA => Algorithm::EdDsa,
+        ALG_ML_DSA_87 => Algorithm::MlDsa87,
+        _ => {
+            return Err(HeaderError {
+                reason: format!("alg must be `{ALG_EDDSA}` or `{ALG_ML_DSA_87}`"),
+            });
+        }
+    };
     Ok(Header {
+        algorithm,
         typ: header.typ,
         kid: header.kid,
     })

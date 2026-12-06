@@ -11,6 +11,7 @@ repository = "https://github.com/aicers/senta-protocol"
 [features]
 default = []
 auth = [
+  "dep:aws-lc-rs",
   "dep:base64",
   "dep:ed25519-dalek",
   "dep:rcgen",
@@ -26,9 +27,11 @@ auth = [
 ]
 control = ["dep:hmac", "dep:sha2"]
 telemetry = ["dep:sha2"]
-test-util = []
+test-util = ["dep:ml-dsa"]
 
 [dependencies]
+# Parses ML-DSA-87 public keys and verifies pure ML-DSA-87 JWS signatures.
+aws-lc-rs = { version = "1.19", optional = true }
 base64 = { version = "0.23", optional = true, default-features = false, features = ["std"] }
 ciborium = "0.2"
 # Verifies JWS signatures, signs the endpoint's self-signed certificate
@@ -39,6 +42,8 @@ ed25519-dalek = { version = "3", optional = true, features = ["alloc", "pkcs8"] 
 hmac = { version = "0.13", optional = true }
 # The timestamp every module of this crate takes.
 jiff = { version = "1", default-features = false, features = ["std"] }
+# AWS-LC signs with randomness. Fixtures need FIPS 204 deterministic signing.
+ml-dsa = { version = "0.1.2", optional = true, default-features = false, features = ["alloc", "zeroize"] }
 # Builds the endpoint's self-signed certificate. Its default features
 # pull in `ring`; the signing is done by `ed25519-dalek` instead.
 rcgen = { version = "0.14", optional = true, default-features = false }
