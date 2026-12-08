@@ -4,6 +4,12 @@ This file documents recent notable changes to this project. The format of this
 file is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1](https://github.com/aicers/senta-protocol/compare/0.5.0...0.5.1) - 2026-12-08
+
+### Other
+
+- update shared instruction blocks to 0.7.0 ([#94](https://github.com/aicers/senta-protocol/pull/94))
+
 ## [0.5.0](https://github.com/aicers/senta-protocol/compare/0.4.0...0.5.0) - 2026-12-03
 
 ### Added
