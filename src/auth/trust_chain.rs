@@ -167,8 +167,8 @@ impl KeySource for VendorKeys {
         self.keys
             .iter()
             .find(|(have, _)| have.as_str() == kid.as_str())
-            .map_or(KeyLookup::Unknown, |&(_, key)| KeyLookup::Found {
-                key,
+            .map_or(KeyLookup::Unknown, |(_, key)| KeyLookup::Found {
+                key: key.clone(),
                 kind: KeyKind::Vendor,
             })
     }

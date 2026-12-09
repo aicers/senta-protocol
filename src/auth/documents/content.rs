@@ -223,7 +223,7 @@ impl DeploymentCertContent {
         &self.install_name
     }
 
-    /// Returns `install_signing_key`.
+    /// Returns the Ed25519 or ML-DSA-87 install signing key.
     #[must_use]
     pub fn install_signing_key(&self) -> &Jwk {
         &self.install_signing_key
@@ -294,7 +294,7 @@ pub struct InstallConfigContent {
     pub customer_key_name: CustomerKeyName,
     /// The `senta-keyset` JWS.
     pub keyset: JwsText,
-    /// The recovery key.
+    /// The Ed25519 or ML-DSA-87 recovery key.
     pub recovery_key: Jwk,
     /// The recovery key version, at least 1.
     pub recovery_key_version: PositiveInteger,
@@ -317,7 +317,7 @@ pub struct InstallConfigContent {
 pub struct KeysetEntry {
     /// The key's kid.
     pub kid: CustomerKid,
-    /// The public key.
+    /// The Ed25519 or ML-DSA-87 public key.
     pub key: Jwk,
 }
 
@@ -474,7 +474,7 @@ pub struct RecoveryKeyContent {
     pub install_id: InstallId,
     /// The version of the new recovery key, at least 1.
     pub recovery_key_version: PositiveInteger,
-    /// The new recovery key.
+    /// The new Ed25519 or ML-DSA-87 recovery key.
     pub recovery_key: Jwk,
 }
 

@@ -36,7 +36,7 @@ fn key(seed: u8) -> TestKey {
     TestKey::from_seed(&[seed; 32])
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Entry {
     Key(PublicKey, KeyKind),
     Revoked,
@@ -50,9 +50,12 @@ struct Source {
 }
 
 impl Source {
-    fn with(mut self, kid: &str, key: &TestKey, kind: KeyKind) -> Self {
-        self.entries
-            .insert(kid.to_owned(), Entry::Key(key.public_key(), kind));
+    fn with(self, kid: &str, key: &TestKey, kind: KeyKind) -> Self {
+        self.with_public(kid, key.public_key(), kind)
+    }
+
+    fn with_public(mut self, kid: &str, key: PublicKey, kind: KeyKind) -> Self {
+        self.entries.insert(kid.to_owned(), Entry::Key(key, kind));
         self
     }
 
@@ -68,7 +71,7 @@ impl KeySource for Source {
         assert!(allowed.contains(&kid.kind()));
         match self.entries.get(kid.as_str()) {
             Some(Entry::Key(key, kind)) => KeyLookup::Found {
-                key: *key,
+                key: key.clone(),
                 kind: *kind,
             },
             Some(Entry::Revoked) => KeyLookup::Revoked,
@@ -158,7 +161,18 @@ fn a_header_with_another_alg_is_a_header_error() {
     let kid = customer_kid();
     let source = Source::default().with(&kid, &signer, KeyKind::Customer);
     for alg in [
-        "none", "HS256", "ES256", "RS256", "eddsa", "EDDSA", "Ed25519", "EdDSA ", "",
+        "none",
+        "HS256",
+        "ES256",
+        "RS256",
+        "eddsa",
+        "EDDSA",
+        "Ed25519",
+        "EdDSA ",
+        "",
+        "ML-DSA-44",
+        "ML-DSA-65",
+        "ml-dsa-87",
     ] {
         let header = format!(r#"{{"alg":"{alg}","typ":"senta-policy","kid":"{kid}"}}"#);
         let jws = signer.sign_raw(header.as_bytes(), PAYLOAD);
@@ -413,6 +427,39 @@ fn format_rules_are_format_errors() {
         assert!(matches!(error, VerifyError::Format(_)), "{case:?}: {error}");
         assert_eq!(error.header(), None);
         assert_eq!(inspect(case, Typ::Policy).unwrap_err(), error);
+    }
+    assert_eq!(source.calls.get(), 0);
+}
+
+#[test]
+fn signature_length_is_checked_before_and_after_parsing_the_header() {
+    let kid = customer_kid();
+    let source = Source::default();
+    for algorithm in [Algorithm::EdDsa, Algorithm::MlDsa87] {
+        let header = b64::encode(
+            format!(
+                r#"{{"alg":"{}","typ":"senta-policy","kid":"{kid}"}}"#,
+                algorithm.as_str()
+            )
+            .as_bytes(),
+        );
+        let payload = b64::encode(PAYLOAD);
+        for len in [1, 63, 65, 4626, 4628] {
+            let jws = join(&header, &payload, &b64::encode(&vec![0; len]));
+            assert!(matches!(
+                verify(&jws, Typ::Policy, &source),
+                Err(VerifyError::Format(_))
+            ));
+        }
+        let other_len = match algorithm {
+            Algorithm::EdDsa => ML_DSA_87_SIGNATURE_LEN,
+            Algorithm::MlDsa87 => ED25519_SIGNATURE_LEN,
+        };
+        let jws = join(&header, &payload, &b64::encode(&vec![0; other_len]));
+        let error = verify(&jws, Typ::Policy, &source).unwrap_err();
+        assert!(matches!(error, VerifyError::Header(_)));
+        assert_eq!(error.header(), None);
+        assert_eq!(inspect(&jws, Typ::Policy).unwrap_err(), error);
     }
     assert_eq!(source.calls.get(), 0);
 }
@@ -809,7 +856,6 @@ fn test_keys_are_deterministic() {
     assert_eq!(first.public_key(), again.public_key());
     assert_eq!(first.public_key_bytes(), again.public_key_bytes());
     assert_eq!(first.jwk(), again.jwk());
-    assert_eq!(first.public_key().to_bytes(), first.public_key_bytes());
     assert_ne!(first.public_key(), key(8).public_key());
     // Ed25519 signatures are deterministic too.
     assert_eq!(
@@ -840,6 +886,7 @@ fn jwk_reads_exactly_the_three_members() {
     let jwk: Jwk = strict::from_slice(valid.as_bytes()).unwrap();
     assert_eq!(jwk, signer.jwk());
     assert_eq!(jwk.public_key(), signer.public_key());
+    assert_eq!(jwk.public_key().to_bytes(), Some(signer.public_key_bytes()));
     assert_eq!(serde_json::to_string(&signer.jwk()).unwrap(), valid);
     // Reordered members are the same JWK.
     let reordered = format!(r#"{{"x":"{x}","crv":"Ed25519","kty":"OKP"}}"#);
@@ -903,6 +950,27 @@ fn jwk_rejects_bytes_that_are_not_a_curve_point() {
         r#"{{"kty":"OKP","crv":"Ed25519","x":"{}"}}"#,
         b64::encode(&not_a_point)
     );
+    assert!(strict::from_slice::<Jwk>(json.as_bytes()).is_err());
+}
+
+#[test]
+fn akp_jwk_rejects_a_same_length_key_refused_by_aws_lc() {
+    use aws_lc_rs::encoding::AsDer;
+    use aws_lc_rs::signature::{KeyPair, ML_DSA_44_SIGNING, PqdsaKeyPair};
+
+    // AWS-LC recognizes the DER prefix as an ML-DSA-44 key and rejects
+    // the parameter set even when the input has the ML-DSA-87 raw length.
+    let other = PqdsaKeyPair::from_seed(&ML_DSA_44_SIGNING, &[0; 32]).unwrap();
+    let der = other.public_key().as_der().unwrap();
+    let mut bytes = [0; jwk::ML_DSA_87_PUBLIC_KEY_LEN];
+    bytes
+        .get_mut(..der.as_ref().len())
+        .unwrap()
+        .copy_from_slice(der.as_ref());
+    assert!(PublicKey::from_ml_dsa_87_bytes(&bytes).is_err());
+    let public = b64::encode(&bytes);
+    let json = format!(r#"{{"kty":"AKP","alg":"ML-DSA-87","pub":"{public}"}}"#);
+    assert!(serde_json::from_str::<Jwk>(&json).is_err());
     assert!(strict::from_slice::<Jwk>(json.as_bytes()).is_err());
 }
 
@@ -993,4 +1061,98 @@ fn a_key_source_can_be_a_trait_object() {
     let (jws, source) = policy();
     let source: &dyn KeySource = &source;
     assert!(verify(&jws, Typ::Policy, source).is_ok());
+}
+
+#[cfg(feature = "test-util")]
+mod ml_dsa_87 {
+    use super::test_util::MlDsa87TestKey;
+    use super::*;
+
+    #[test]
+    fn verification_uses_the_algorithm_registered_under_the_kid() {
+        let signer = MlDsa87TestKey::from_seed(&[1; 32]);
+        let ed25519 = key(1);
+        let kid = customer_kid();
+        let ml_source = Source::default().with_public(&kid, signer.public_key(), KeyKind::Customer);
+        let ed_source = Source::default().with(&kid, &ed25519, KeyKind::Customer);
+        let jws = signer.sign(Typ::Policy, &kid, PAYLOAD);
+        let verified: Verified = verify(&jws, Typ::Policy, &ml_source).unwrap();
+        assert_eq!(verified.payload(), PAYLOAD);
+        assert!(matches!(
+            verify(&jws, Typ::Policy, &ed_source),
+            Err(VerifyError::Signature { .. })
+        ));
+        let ed_jws = ed25519.sign(Typ::Policy, &kid, PAYLOAD);
+        assert!(matches!(
+            verify(&ed_jws, Typ::Policy, &ml_source),
+            Err(VerifyError::Signature { .. })
+        ));
+        let parts = segments(&jws);
+        let tampered = join(parts[0], &b64::encode(b"another message"), parts[2]);
+        assert!(inspect(&tampered, Typ::Policy).is_ok());
+        assert!(matches!(
+            verify(&tampered, Typ::Policy, &ml_source),
+            Err(VerifyError::Signature { .. })
+        ));
+    }
+
+    #[test]
+    fn signing_is_deterministic_and_debug_redacts_the_key() {
+        let first = MlDsa87TestKey::from_seed(&[7; 32]);
+        let second = MlDsa87TestKey::from_seed(&[7; 32]);
+        let sign = |key: &MlDsa87TestKey| key.sign(Typ::Policy, &customer_kid(), PAYLOAD);
+        assert_eq!(first.public_key(), second.public_key());
+        let signed = sign(&first);
+        assert_eq!(sign(&first), signed);
+        assert_eq!(sign(&second), signed);
+        assert_eq!(format!("{first:?}"), "MlDsa87TestKey { .. }");
+    }
+
+    #[test]
+    fn akp_jwk_requires_exactly_its_three_members() {
+        let signer = MlDsa87TestKey::from_seed(&[2; 32]);
+        let jwk = signer.jwk();
+        let key = jwk.public_key();
+        assert_eq!(key.algorithm(), Algorithm::MlDsa87);
+        let bytes = key.as_ml_dsa_87_bytes().unwrap();
+        assert_eq!(PublicKey::from_ml_dsa_87_bytes(bytes).unwrap(), key);
+        let public = b64::encode(bytes);
+        let valid = format!(r#"{{"kty":"AKP","alg":"ML-DSA-87","pub":"{public}"}}"#);
+        assert_eq!(serde_json::to_string(&jwk).unwrap(), valid);
+        let reordered = format!(r#"{{"pub":"{public}","alg":"ML-DSA-87","kty":"AKP"}}"#);
+        assert_eq!(
+            strict::from_slice::<Jwk>(reordered.as_bytes()).unwrap(),
+            jwk
+        );
+        let parsed: Jwk = serde_json::from_str(&reordered).unwrap();
+        assert_eq!(parsed, jwk);
+        assert_eq!(parsed.public_key().to_bytes(), None);
+
+        let with = |members: &str| {
+            format!(r#"{{"kty":"AKP","alg":"ML-DSA-87","pub":"{public}",{members}}}"#)
+        };
+        let rejected = [
+            with(r#""priv":"private""#),
+            with(r#""kid":"kid""#),
+            with(r#""use":"sig""#),
+            with(r#""d":"private""#),
+            with(r#""crv":"Ed25519""#),
+            with(r#""x":"extra""#),
+            with(r#""alg":"ML-DSA-87""#),
+            with(&format!(r#""pub":"{public}""#)),
+            with(r#""kty":"AKP""#),
+            valid.replace("AKP", "OKP"),
+            valid.replace("ML-DSA-87", "ML-DSA-65"),
+            valid.replace("ML-DSA-87", "EdDSA"),
+            valid.replace(&public, &b64::encode(&[0; 2591])),
+            valid.replace(&public, &b64::encode(&[0; 2593])),
+            valid.replace(&public, &format!("{public}=")),
+            r#"{"kty":"AKP","alg":"ML-DSA-87","pub":2592}"#.to_owned(),
+            r#"{"kty":"AKP","alg":"ML-DSA-87"}"#.to_owned(),
+        ];
+        for json in rejected {
+            assert!(serde_json::from_str::<Jwk>(&json).is_err());
+            assert!(strict::from_slice::<Jwk>(json.as_bytes()).is_err());
+        }
+    }
 }

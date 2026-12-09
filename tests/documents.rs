@@ -113,7 +113,7 @@ impl KeySource for Source {
     fn find_key(&self, kid: &Kid, _allowed: &[KeyKind]) -> KeyLookup {
         self.0
             .get(kid.as_str())
-            .copied()
+            .cloned()
             .unwrap_or(KeyLookup::Unknown)
     }
 }

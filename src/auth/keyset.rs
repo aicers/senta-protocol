@@ -490,7 +490,7 @@ impl TrustState {
     fn recovery_key_source(&self) -> RecoveryKeySource {
         RecoveryKeySource {
             kid: recovery_kid(&self.install_id, self.recovery_key_version()),
-            key: self.recovery_key,
+            key: self.recovery_key.clone(),
         }
     }
 }

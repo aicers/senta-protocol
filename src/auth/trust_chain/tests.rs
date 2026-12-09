@@ -843,9 +843,9 @@ fn a_store_that_holds_a_state_is_left_alone() {
 fn a_vendor_key_list_takes_only_distinct_vendor_kids() {
     let key = vk(RELEASE_KID).jwk();
     let keys = VendorKeys::new([
-        ("vendor-release-1", key),
-        ("vendor-release-01", key),
-        ("vendor-test-1", key),
+        ("vendor-release-1", key.clone()),
+        ("vendor-release-01", key.clone()),
+        ("vendor-test-1", key.clone()),
     ])
     .unwrap();
     assert_eq!(keys.len(), 3);
@@ -862,7 +862,7 @@ fn a_vendor_key_list_takes_only_distinct_vendor_kids() {
         "vendor-release-",
         "",
     ] {
-        let error = VendorKeys::new([(RELEASE_KID, key), (bad, key)]).unwrap_err();
+        let error = VendorKeys::new([(RELEASE_KID, key.clone()), (bad, key.clone())]).unwrap_err();
         assert!(
             matches!(&error, VendorKeysError::Kid { kid, .. } if kid == bad),
             "{bad}: {error:?}"
@@ -873,7 +873,7 @@ fn a_vendor_key_list_takes_only_distinct_vendor_kids() {
         (rkid(1), KeyKind::Recovery),
         (ckid(NAME_A, 1), KeyKind::Customer),
     ] {
-        let error = VendorKeys::new([(bad.as_str(), key)]).unwrap_err();
+        let error = VendorKeys::new([(bad.as_str(), key.clone())]).unwrap_err();
         assert_eq!(
             error,
             VendorKeysError::NotVendorKid {
@@ -883,7 +883,7 @@ fn a_vendor_key_list_takes_only_distinct_vendor_kids() {
         );
     }
     let error = VendorKeys::new([
-        (TEST_KID, key),
+        (TEST_KID, key.clone()),
         (RELEASE_KID, key),
         (TEST_KID, vk(TEST_KID).jwk()),
     ])

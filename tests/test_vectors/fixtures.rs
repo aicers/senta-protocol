@@ -6,12 +6,12 @@ use std::collections::BTreeMap;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::{SignedDuration, Timestamp};
-use senta_protocol::auth::jws::Typ;
-use senta_protocol::auth::jws::test_util::TestKey;
+use senta_protocol::auth::jws::test_util::{MlDsa87TestKey, TestKey};
+use senta_protocol::auth::jws::{Jwk, Typ};
 use sha2::{Digest as _, Sha256};
 
 use crate::json::J;
-use crate::model::{JwkJson, KeyEntry, KeyKindName};
+use crate::model::{KeyEntry, KeyKindName};
 
 // --- identifiers -------------------------------------------------------------
 
@@ -166,24 +166,32 @@ pub fn kind_of(kid: &str) -> KeyKindName {
 /// The keys one vector file uses, collected as documents are signed.
 #[derive(Default)]
 pub struct KeyRing {
-    kids: BTreeMap<String, KeyKindName>,
+    keys: BTreeMap<String, Jwk>,
 }
 
 impl KeyRing {
-    /// Returns the key under `kid`, adding it to the file's key list.
+    /// Returns the Ed25519 key under `kid`, adding it to the file's key list.
     pub fn key(&mut self, kid: &str) -> TestKey {
-        self.kids.insert(kid.to_owned(), kind_of(kid));
-        TestKey::from_seed(&seed_of(kid))
+        let key = TestKey::from_seed(&seed_of(kid));
+        self.keys.insert(kid.to_owned(), key.jwk());
+        key
     }
 
-    /// Returns the public key under `kid` as a JWK.
+    /// Returns the ML-DSA-87 key under `kid`, adding it to the file's key list.
+    pub fn ml_dsa_87_key(&mut self, kid: &str) -> MlDsa87TestKey {
+        let key = MlDsa87TestKey::from_seed(&seed_of(kid));
+        self.keys.insert(kid.to_owned(), key.jwk());
+        key
+    }
+
+    /// Returns the public key under `kid` as a JWK, defaulting to Ed25519.
     pub fn jwk(&mut self, kid: &str) -> J {
-        let key = self.key(kid);
-        J::obj([
-            ("kty", J::str("OKP")),
-            ("crv", J::str("Ed25519")),
-            ("x", J::str(b64(&key.public_key_bytes()))),
-        ])
+        let jwk = self
+            .keys
+            .get(kid)
+            .cloned()
+            .unwrap_or_else(|| self.key(kid).jwk());
+        J::Raw(serde_json::to_string(&jwk).expect("a JWK serializes to JSON"))
     }
 
     /// Signs `payload` as a compact JWS with the header
@@ -199,21 +207,13 @@ impl KeyRing {
 
     /// Returns the file's key list, in kid order.
     pub fn entries(&self) -> Vec<KeyEntry> {
-        self.kids
+        self.keys
             .iter()
-            .map(|(kid, &kind)| {
-                let seed = seed_of(kid);
-                let key = TestKey::from_seed(&seed);
-                KeyEntry {
-                    kid: kid.clone(),
-                    kind,
-                    seed: b64(&seed),
-                    jwk: JwkJson {
-                        kty: "OKP".to_owned(),
-                        crv: "Ed25519".to_owned(),
-                        x: b64(&key.public_key_bytes()),
-                    },
-                }
+            .map(|(kid, jwk)| KeyEntry {
+                kid: kid.clone(),
+                kind: kind_of(kid),
+                seed: b64(&seed_of(kid)),
+                jwk: jwk.clone(),
             })
             .collect()
     }
