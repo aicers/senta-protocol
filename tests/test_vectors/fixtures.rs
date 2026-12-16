@@ -792,7 +792,25 @@ pub fn response_actions() -> Vec<(&'static str, &'static str, J)> {
             "cancel_evidence",
             J::obj([("evidence_id", J::str(EVIDENCE))]),
         ),
+        ("run_script", "run_script", run_script_args()),
     ]
+}
+
+/// A signed script with two parameters in byte order.
+pub fn run_script_args() -> J {
+    let body = "printf '%s\\n' \"$MESSAGE\"";
+    J::obj([
+        ("script_id", J::str(EVIDENCE)),
+        ("revision", J::Int(1)),
+        ("interpreter", J::str("sh")),
+        ("body", J::str(body)),
+        ("body_sha256", J::str(b64(&sha256(body.as_bytes())))),
+        (
+            "params",
+            J::obj([("MESSAGE", J::str("hello")), ("TARGET", J::str("world"))]),
+        ),
+        ("timeout_secs", J::Int(60)),
+    ])
 }
 
 /// The parts of an evidence statement.

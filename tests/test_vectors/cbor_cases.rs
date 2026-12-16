@@ -22,8 +22,8 @@ use senta_protocol::control::{
     IsolateOutput, IsolationState, KeyStorage, KeysetPosition, KillProcessOutput, KilledProcess,
     ListProcessesOutput, MachineId, OutputHash, OutputTimestamp, PinnedIngress, Problem,
     ProcessRow, QuarantineFileOutput, QuarantineId, ReleaseIsolationOutput, ResponseStatus,
-    RestoreFileOutput, SkippedProcess, StatusReport, SysmonState, SysmonStatus, TransportStatus,
-    UploadEvidenceOutput, UploadedPart, machine_id_hash,
+    RestoreFileOutput, RunScriptOutput, ScriptStream, SkippedProcess, StatusReport, SysmonState,
+    SysmonStatus, TransportStatus, UploadEvidenceOutput, UploadedPart, machine_id_hash,
 };
 use senta_protocol::host::{CollectionMode, OsFamily, OsInfo};
 use senta_protocol::results::{CommandResultKind, DocumentResult};
@@ -1032,6 +1032,30 @@ pub fn command_results() -> Vec<CommandResultCase> {
     };
     cases.push(failed);
     cases.extend(evidence_results());
+    let output = RunScriptOutput {
+        exit_code: Some(0),
+        stdout: ScriptStream::new("안녕하세요 🌍\n".into()).unwrap(),
+        stderr: ScriptStream::new(String::new()).unwrap(),
+        stdout_truncated: false,
+        stderr_truncated: false,
+        started_at: at,
+        finished_at: at,
+        duration_ms: 10,
+    };
+    cases.push(result("run_script", &output));
+    let mut timeout = result(
+        "run_script_timeout",
+        &RunScriptOutput {
+            exit_code: None,
+            stdout: ScriptStream::new("started\n".into()).unwrap(),
+            duration_ms: 60_000,
+            ..output
+        },
+    );
+    timeout.value.result = CommandResultKind::Failed {
+        reason: "timeout".into(),
+    };
+    cases.push(timeout);
     cases
 }
 

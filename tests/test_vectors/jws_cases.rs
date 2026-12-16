@@ -888,6 +888,7 @@ fn command_variants(content: &J) -> Vec<FieldVariant> {
             content.with("kind", J::str(kind)).with("args", args),
         ));
     }
+    cases.extend(run_script_variants(&content));
     let kill = content.with("kind", J::str("kill_process"));
     let target = J::obj([
         ("process_key", J::str("AQIDBA")),
@@ -978,6 +979,105 @@ fn command_variants(content: &J) -> Vec<FieldVariant> {
                 "args",
                 args.with("allow", J::arr([J::obj([("cidr", J::str(cidr))])])),
             ),
+        ));
+    }
+    cases
+}
+
+/// Script command bounds, including duplicate parameter names on the wire.
+fn run_script_variants(content: &J) -> Vec<FieldVariant> {
+    let content = content.with("kind", J::str("run_script"));
+    let args = fixtures::run_script_args();
+    let body = |text: &str| {
+        args.with("body", J::str(text)).with(
+            "body_sha256",
+            J::str(b64(&fixtures::sha256(text.as_bytes()))),
+        )
+    };
+    let params = |count: u8| J::obj((0..count).map(|n| (format!("P{n:02}"), J::str("v"))));
+    let param = |name: &str, value: &str| args.with("params", J::obj([(name, J::str(value))]));
+    let mut cases = Vec::new();
+    for (name, args) in [
+        ("run_script_valid_empty_body", body("")),
+        ("run_script_valid_body_65536", body(&"a".repeat(65_536))),
+        ("run_script_valid_no_params", args.with("params", params(0))),
+        (
+            "run_script_valid_16_params",
+            args.with("params", params(16)),
+        ),
+        ("run_script_valid_name_1", param("A", "v")),
+        ("run_script_valid_name_32", param(&"A".repeat(32), "v")),
+        ("run_script_valid_value_empty", param("A", "")),
+        (
+            "run_script_valid_value_1024",
+            param("A", &("한".repeat(341) + "a")),
+        ),
+        (
+            "run_script_valid_timeout_60",
+            args.with("timeout_secs", J::Int(60)),
+        ),
+        (
+            "run_script_valid_timeout_3600",
+            args.with("timeout_secs", J::Int(3_600)),
+        ),
+        (
+            "run_script_valid_powershell",
+            args.with("interpreter", J::str("powershell")),
+        ),
+    ] {
+        cases.push(valid_variant(
+            name,
+            "Valid script command arguments at their boundaries.",
+            content.with("args", args),
+        ));
+    }
+    for (name, args) in [
+        ("run_script_body_65537", body(&"a".repeat(65_537))),
+        ("run_script_body_bom", body("\u{feff}echo hello")),
+        (
+            "run_script_body_sha256_mismatch",
+            args.with("body_sha256", J::str(b64(&[0; 32]))),
+        ),
+        ("run_script_17_params", args.with("params", params(17))),
+        ("run_script_name_33", param(&"A".repeat(33), "v")),
+        ("run_script_name_lowercase", param("lowercase", "v")),
+        ("run_script_name_leading_digit", param("1A", "v")),
+        ("run_script_name_hyphen", param("A-B", "v")),
+        ("run_script_name_empty", param("", "v")),
+        (
+            "run_script_value_1025",
+            param("A", &("한".repeat(341) + "ab")),
+        ),
+        ("run_script_value_nul", param("A", "a\0b")),
+        (
+            "run_script_duplicate_param",
+            args.with(
+                "params",
+                J::obj([("A", J::str("one")), ("A", J::str("two"))]),
+            ),
+        ),
+        (
+            "run_script_timeout_59",
+            args.with("timeout_secs", J::Int(59)),
+        ),
+        (
+            "run_script_timeout_3601",
+            args.with("timeout_secs", J::Int(3_601)),
+        ),
+        (
+            "run_script_unknown_interpreter",
+            args.with("interpreter", J::str("bash")),
+        ),
+        ("run_script_revision_0", args.with("revision", J::Int(0))),
+        (
+            "run_script_script_id_uppercase",
+            args.with("script_id", J::str(fixtures::EVIDENCE.to_ascii_uppercase())),
+        ),
+    ] {
+        cases.push(invalid_variant(
+            name,
+            "Invalid script command arguments are a schema error.",
+            content.with("args", args),
         ));
     }
     cases

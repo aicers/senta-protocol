@@ -62,9 +62,10 @@ pub use self::content::{
     EvidenceKind, EvidenceMemory, EvidenceStore, ExistingSysmon, Hash32, HostStatePolicy,
     HostStateTable, InstallConfigContent, IsolateArgs, KeysetContent, KeysetEntry, KillProcessArgs,
     ListProcessesArgs, PolicyCollectionMode, PolicyContent, ProcessTarget, QuarantineFileArgs,
-    RecoveryKeyContent, ReleaseIsolationArgs, RestoreFileArgs, SelfProtectionPolicy, StatusUi,
-    SysmonConfig, SysmonConfigs, TelemetryEntry, TriageProfile, UpdateContent, UpdatePackage,
-    UpdateRelease, UpdateTarget, UploadEvidenceArgs, UploadPart, WindowsSysmonPackage,
+    RecoveryKeyContent, ReleaseIsolationArgs, RestoreFileArgs, RunScriptArgs, ScriptInterpreter,
+    SelfProtectionPolicy, StatusUi, SysmonConfig, SysmonConfigs, TelemetryEntry, TriageProfile,
+    UpdateContent, UpdatePackage, UpdateRelease, UpdateTarget, UploadEvidenceArgs, UploadPart,
+    WindowsSysmonPackage,
 };
 pub use self::forms::{
     AbsoluteUrl, Address, AddressHost, CertificatePem, CustomerKeyName, CustomerKid, DnsName,
@@ -88,6 +89,10 @@ pub use crate::evidence::{
 };
 pub use crate::response::{AllowEntry, AllowProtocol, Cidr};
 use crate::results::DocumentResult;
+pub use crate::script::{
+    MAX_SCRIPT_BODY_BYTES, MAX_SCRIPT_PARAM_NAME_LEN, MAX_SCRIPT_PARAM_VALUE_BYTES,
+    MAX_SCRIPT_PARAMS, MAX_SCRIPT_STREAM_BYTES, MAX_SCRIPT_TIMEOUT_SECS, MIN_SCRIPT_TIMEOUT_SECS,
+};
 
 /// A signed document whose signature verified, with its content parsed.
 ///

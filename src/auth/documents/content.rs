@@ -14,6 +14,7 @@ use std::num::NonZeroU64;
 use jiff::Timestamp;
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use sha2::{Digest as _, Sha256};
 
 use super::forms::{
     AbsoluteUrl, Address, CertificatePem, CustomerKeyName, CustomerKid, DnsName, EvidenceStoreHost,
@@ -24,6 +25,10 @@ use crate::auth::jws::{Jwk, KeyKind, Kid};
 use crate::evidence::{
     EvidenceFormat, MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,
     MAX_EVIDENCE_SIZE, MAX_UPLOAD_PARTS, is_upload_part_size, part_size,
+};
+use crate::script::{
+    MAX_SCRIPT_BODY_BYTES, MAX_SCRIPT_PARAM_NAME_LEN, MAX_SCRIPT_PARAM_VALUE_BYTES,
+    MAX_SCRIPT_PARAMS, MAX_SCRIPT_TIMEOUT_SECS, MIN_SCRIPT_TIMEOUT_SECS,
 };
 
 /// Implements `as_str`, `Display`, `Serialize` and `Deserialize` for a
@@ -1509,6 +1514,9 @@ impl From<UpdateContent> for RawUpdate {
 // --- senta-command ----------------------------------------------------------
 
 /// The kind of a command, as written in `kind`.
+///
+/// Every kind but `diagnose`, including `run_script`, has a fifteen-minute
+/// maximum signed lifetime.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CommandKind {
     /// `isolate`.
@@ -1535,6 +1543,8 @@ pub enum CommandKind {
     UploadEvidence,
     /// `cancel_evidence`.
     CancelEvidence,
+    /// `run_script`.
+    RunScript,
 }
 
 string_enum!(CommandKind, "a command kind", {
@@ -1550,6 +1560,7 @@ string_enum!(CommandKind, "a command kind", {
     CollectMemory => "collect_memory",
     UploadEvidence => "upload_evidence",
     CancelEvidence => "cancel_evidence",
+    RunScript => "run_script",
 });
 
 /// The `args` of a `diagnose` command: the empty object `{}`.
@@ -1793,6 +1804,46 @@ pub struct CancelEvidenceArgs {
     pub evidence_id: LowerUuid,
 }
 
+/// The interpreter of a signed script command.
+///
+/// Closed: a value other than these is a schema error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ScriptInterpreter {
+    /// `powershell`.
+    PowerShell,
+    /// `sh`.
+    Sh,
+}
+
+string_enum!(ScriptInterpreter, "`powershell` or `sh`", {
+    PowerShell => "powershell",
+    Sh => "sh",
+});
+
+/// The arguments for executing a customer-signed script.
+///
+/// [`CommandContent::new`] checks the body, its SHA-256, parameter bounds
+/// and timeout. Parameters are passed as environment variables by the
+/// endpoint. Interpreter/OS pairing and library-specific parameter rules
+/// are the caller's responsibility.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunScriptArgs {
+    /// The script library identifier.
+    pub script_id: LowerUuid,
+    /// The script library revision, at least 1.
+    pub revision: PositiveInteger,
+    /// The interpreter to run.
+    pub interpreter: ScriptInterpreter,
+    /// The UTF-8 body, at most 64 KiB, without a leading U+FEFF.
+    pub body: String,
+    /// The SHA-256 of the body's UTF-8 bytes.
+    pub body_sha256: Hash32,
+    /// Up to 16 environment parameters with uppercase ASCII names.
+    pub params: BTreeMap<String, String>,
+    /// The execution timeout, from 60 through 3,600 seconds.
+    pub timeout_secs: u32,
+}
+
 /// What a command does: its `kind` with the `args` of that kind.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CommandAction {
@@ -1820,6 +1871,8 @@ pub enum CommandAction {
     UploadEvidence(UploadEvidenceArgs),
     /// `kind` `cancel_evidence`.
     CancelEvidence(CancelEvidenceArgs),
+    /// `kind` `run_script`.
+    RunScript(RunScriptArgs),
 }
 
 impl CommandAction {
@@ -1839,10 +1892,11 @@ impl CommandAction {
             Self::CollectMemory(_) => CommandKind::CollectMemory,
             Self::UploadEvidence(_) => CommandKind::UploadEvidence,
             Self::CancelEvidence(_) => CommandKind::CancelEvidence,
+            Self::RunScript(_) => CommandKind::RunScript,
         }
     }
 
-    /// Checks the bounds of the evidence commands' `args`.
+    /// Checks the evidence and script commands' argument rules.
     fn check_args(&self) -> Result<(), ContentError> {
         let valid = match self {
             Self::CollectFile(args) => (1..=MAX_COLLECT_FILE_BYTES).contains(&args.max_bytes),
@@ -1858,6 +1912,28 @@ impl CommandAction {
                         last = part.number;
                         increasing
                     })
+            }
+            Self::RunScript(args) => {
+                args.body.len() <= MAX_SCRIPT_BODY_BYTES
+                    && !args.body.starts_with('\u{feff}')
+                    && aws_lc_rs::constant_time::verify_slices_are_equal(
+                        &Sha256::digest(args.body.as_bytes()),
+                        args.body_sha256.get(),
+                    )
+                    .is_ok()
+                    && args.params.len() <= MAX_SCRIPT_PARAMS
+                    && args.params.iter().all(|(name, value)| {
+                        !name.is_empty()
+                            && name.len() <= MAX_SCRIPT_PARAM_NAME_LEN
+                            && name.bytes().next().is_some_and(|b| b.is_ascii_uppercase())
+                            && name
+                                .bytes()
+                                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+                            && value.len() <= MAX_SCRIPT_PARAM_VALUE_BYTES
+                            && !value.contains('\0')
+                    })
+                    && (MIN_SCRIPT_TIMEOUT_SECS..=MAX_SCRIPT_TIMEOUT_SECS)
+                        .contains(&args.timeout_secs)
             }
             Self::Isolate(_)
             | Self::ReleaseIsolation(_)
@@ -1879,8 +1955,9 @@ impl CommandAction {
 /// The content of a `senta-command` document, signed by a customer key.
 ///
 /// `expires_at` is not before `issued_at`; response kinds, every kind but
-/// `diagnose`, live at most fifteen minutes. The `args` of the evidence
-/// kinds keep to their bounds.
+/// `diagnose`, live at most fifteen minutes. Evidence arguments keep to
+/// their bounds; `run_script` checks its body hash, leading BOM, parameter
+/// names and values, and execution timeout.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawCommand", into = "RawCommand")]
 pub struct CommandContent {
@@ -1906,7 +1983,11 @@ impl CommandContent {
     /// bounds: a `max_bytes` of 0 or above its kind's limit, an
     /// `upload_evidence` with no parts or more than 200, a part number of 0,
     /// above 200 or not above the one before, or a `part_size` the part size
-    /// rule cannot give.
+    /// rule cannot give. Also returns it for `run_script` with a body above
+    /// 65,536 UTF-8 bytes, a leading U+FEFF, a mismatched SHA-256, more than
+    /// 16 parameters, a name outside `^[A-Z][A-Z0-9_]{0,31}$`, a value above
+    /// 1,024 UTF-8 bytes or containing NUL, or a timeout outside 60–3,600
+    /// seconds.
     pub fn new(
         command_id: LowerUuid,
         endpoint_id: LowerUuid,
@@ -2029,6 +2110,20 @@ struct RawCommandArgs {
     part_size: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     parts: Option<Vec<UploadPart>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    script_id: Option<LowerUuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    revision: Option<PositiveInteger>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    interpreter: Option<ScriptInterpreter>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    body: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    body_sha256: Option<Hash32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    params: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    timeout_secs: Option<u32>,
 }
 
 impl RawCommandArgs {
@@ -2080,6 +2175,15 @@ impl RawCommandArgs {
                 evidence_id: self.evidence_id.take().ok_or(ContentError::CommandArgs)?,
                 part_size: self.part_size.take().ok_or(ContentError::CommandArgs)?,
                 parts: self.parts.take().ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::RunScript => CommandAction::RunScript(RunScriptArgs {
+                script_id: self.script_id.take().ok_or(ContentError::CommandArgs)?,
+                revision: self.revision.take().ok_or(ContentError::CommandArgs)?,
+                interpreter: self.interpreter.take().ok_or(ContentError::CommandArgs)?,
+                body: self.body.take().ok_or(ContentError::CommandArgs)?,
+                body_sha256: self.body_sha256.take().ok_or(ContentError::CommandArgs)?,
+                params: self.params.take().ok_or(ContentError::CommandArgs)?,
+                timeout_secs: self.timeout_secs.take().ok_or(ContentError::CommandArgs)?,
             }),
             CommandKind::CancelEvidence => CommandAction::CancelEvidence(CancelEvidenceArgs {
                 evidence_id: self.evidence_id.take().ok_or(ContentError::CommandArgs)?,
@@ -2140,6 +2244,16 @@ impl From<CommandAction> for RawCommandArgs {
                 evidence_id: Some(args.evidence_id),
                 part_size: Some(args.part_size),
                 parts: Some(args.parts),
+                ..Self::default()
+            },
+            CommandAction::RunScript(args) => Self {
+                script_id: Some(args.script_id),
+                revision: Some(args.revision),
+                interpreter: Some(args.interpreter),
+                body: Some(args.body),
+                body_sha256: Some(args.body_sha256),
+                params: Some(args.params),
+                timeout_secs: Some(args.timeout_secs),
                 ..Self::default()
             },
             CommandAction::CancelEvidence(args) => Self {

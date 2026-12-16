@@ -43,7 +43,7 @@ Each file holds one category, named by the file name without `.json`:
 | `leak.json` | a leaked customer key, before and after recovery |
 | `document_versions.json` | document version state machine |
 | `enroll_result.json` | enrollment result checks |
-| `commands.json` | command targets, response kinds, lifetimes and retention |
+| `commands.json` | command targets, scripts, lifetimes and retention |
 | `hardware_hash.json` | hardware identifier hash |
 | `control_cbor.json` | CBOR of enrollment, status and command results |
 | `active_list.json` | CBOR of the active list's updates |
@@ -404,8 +404,10 @@ same bytes. The order is:
 - the `args` of a `senta-command`: `allow`, `release_token_sha256`,
   `include_command_line`, `target`, `tree`, `evidence_id`, `path`,
   `sha256`, `quarantine_id`, `profile`, `max_bytes`, `part_size`,
-  `parts`, each written only when the kind has it; an entry of `parts`
-  writes `number`, `url`.
+  `parts`, `script_id`, `revision`, `interpreter`, `body`, `body_sha256`,
+  `params`, `timeout_secs`, each written only when the kind has it;
+  an entry of `parts` writes `number`, `url`. Script parameter names are
+  written in byte order; a reader accepts any order.
 - `senta-addresses`: `recovery_epoch`, `version`, `control_entries`,
   `telemetry_entries`, `trust_roots`, `distribution_points`,
   `evidence_store` (left out when absent); `evidence_store` writes
@@ -628,6 +630,14 @@ value in the form of a compact JWS; nothing verifies it.
   before the failure: part 3, and none.
 - `command_result:cancel_evidence`: a `done` cancellation whose
   `state_before` is `uploading`.
+- `command_result:run_script`: a `done` script with exit code 0, Korean
+  and emoji in stdout, empty stderr and both truncation flags false.
+  `command_result:run_script_timeout`: a `failed` script with reason
+  `timeout`, no `exit_code` key and the output collected before timeout.
+  Script output keys are `exit_code` (omitted when absent), `stdout`,
+  `stderr`, `stdout_truncated`, `stderr_truncated`, `started_at`,
+  `finished_at`, `duration_ms`, in that order. Each stream is at most
+  458,752 UTF-8 bytes.
 
 The `isolate` output's `store_unpinned`, which tells whether the evidence
 store could not be pinned through isolation, is required.
@@ -695,15 +705,24 @@ state, then steps taken in order, each with its own expected result.
 
 The command cases also include every response kind, the evidence kinds
 `collect_file`, `collect_triage`, `collect_memory`, `upload_evidence` and
-`cancel_evidence` among them, both `kill_process` target forms and mixed
+`cancel_evidence` among them, as well as `run_script`, both `kill_process`
+target forms and mixed
 isolation allow entries. Each valid response command
-lives exactly fifteen minutes. `response_lifetime_exceeded` lives fifteen
-minutes and one second: verification rejects it as a schema error, without
+lives exactly fifteen minutes. `response_lifetime_exceeded` and
+`run_script_lifetime_exceeded` live fifteen minutes and one second:
+verification rejects them as schema errors, without
 raising the sequence floor. `diagnose_24_hours` retains the existing
 24-hour lifetime. In `jws.json`, the response command cases check member
 order and reject mixed/empty targets, empty process keys, unknown arguments,
 ports without protocols, unknown protocols, invalid CIDRs, short release
 hashes, null arguments and arguments belonging to another kind.
+The `run_script_…` cases accept empty and 65,536-byte bodies, zero and
+16 parameters, 1- and 32-byte names, empty and 1,024-byte values, timeouts
+60 and 3,600, and PowerShell as well as sh. They reject the adjacent
+out-of-range values, leading BOMs, mismatched body hashes, invalid names,
+NUL values, duplicate parameter names, unknown interpreters, revision 0
+and uppercase script UUIDs. The 1,024- and 1,025-byte values include Korean
+to distinguish UTF-8 byte length from character count.
 
 CIDR prefix lengths must not have leading zeroes, except `0` itself.
 The `senta-command:invalid_cidr_prefix_…` cases reject zero-padded IPv4 and
