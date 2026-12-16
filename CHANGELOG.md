@@ -4,6 +4,19 @@ This file documents recent notable changes to this project. The format of this
 file is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0](https://github.com/aicers/senta-protocol/compare/0.5.0...0.6.0) - 2026-12-16
+
+### Added
+
+- [**breaking**] add evidence collection commands and the senta-evidence statement ([#106](https://github.com/aicers/senta-protocol/pull/106))
+- *(auth)* [**breaking**] mark jws::Algorithm as non-exhaustive ([#105](https://github.com/aicers/senta-protocol/pull/105))
+- *(auth)* [**breaking**] accept ML-DSA-87 endpoint certificates ([#103](https://github.com/aicers/senta-protocol/pull/103))
+- *(auth)* [**breaking**] accept ML-DSA-87 in compact JWS and JWKs ([#93](https://github.com/aicers/senta-protocol/pull/93))
+
+### Other
+
+- update shared instruction blocks to 0.7.0 ([#94](https://github.com/aicers/senta-protocol/pull/94))
+
 ## [0.5.0](https://github.com/aicers/senta-protocol/compare/0.4.0...0.5.0) - 2026-12-03
 
 ### Added
