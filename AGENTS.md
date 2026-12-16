@@ -698,13 +698,18 @@ Where the crate handles key material or secrets:
   parse that feeds an identity lives there. These decisions were made
   when it was introduced:
   - `EndpointClientVerifier` deliberately verifies no certificate
-    chain. An endpoint's certificate is self-signed and chains to
-    nothing; the verifier checks only that the end-entity certificate
-    parses and that its key is Ed25519. The identity is the SHA-256 of
-    the SubjectPublicKeyInfo, possession of the private key is proved
-    by the CertificateVerify that `verify_tls13_signature` checks with
-    Ed25519 alone, and what the endpoint may do is decided after the
-    handshake by the active list.
+    chain, and not the certificate's own signature. An endpoint's
+    certificate is self-signed and chains to nothing; the verifier
+    checks only that the end-entity certificate parses and that its
+    SubjectPublicKeyInfo is, byte for byte, an Ed25519 key (OID
+    1.3.101.112, no parameters, 32 bytes) or an ML-DSA-87 key (OID
+    2.16.840.1.101.3.4.3.19, no parameters, 2592 bytes). The identity
+    is the SHA-256 of the SubjectPublicKeyInfo, whichever the
+    algorithm. Possession of the private key is proved by the
+    CertificateVerify that `verify_tls13_signature` checks with
+    Ed25519 or ML-DSA-87 alone, each scheme with its own algorithm
+    taken from the caller's provider, and what the endpoint may do is
+    decided after the handshake by the active list.
   - The ingress server configuration turns session resumption off (no
     session storage, no tickets, no 0-RTT). A resumed connection
     carries no CertificateVerify, so it would prove nothing about the

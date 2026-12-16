@@ -6,6 +6,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use aws_lc_rs::signature::{
+    KeyPair as _, ML_DSA_87, ML_DSA_87_SIGNING, PqdsaKeyPair, UnparsedPublicKey,
+};
 use ed25519_dalek::{Signer, SigningKey, Verifier};
 use jiff::Timestamp;
 use rcgen::{
@@ -16,20 +19,22 @@ use rustls::client::ResolvesClientCert;
 use rustls::crypto::{CryptoProvider, WebPkiSupportedAlgorithms};
 use rustls::internal::msgs::codec::Codec;
 use rustls::pki_types::{
-    CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime, alg_id,
+    AlgorithmIdentifier, CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName,
+    SignatureVerificationAlgorithm, UnixTime, alg_id,
 };
 use rustls::server::danger::ClientCertVerifier;
 use rustls::sign::CertifiedKey;
 use rustls::{
-    ClientConfig, ClientConnection, DigitallySignedStruct, HandshakeKind, RootCertStore,
-    ServerConfig, ServerConnection, SignatureScheme,
+    ClientConfig, ClientConnection, DigitallySignedStruct, HandshakeKind, PeerMisbehaved,
+    RootCertStore, ServerConfig, ServerConnection, SignatureScheme,
 };
 use senta_protocol::auth::tls::{
     CONTROL_ALPN, CertificateGenerationError, ClientConfigError, ClientVerifierError,
-    EndpointClientVerifier, ExpectedNameError, PeerIdentityError, ServerConfigError,
-    TELEMETRY_ALPN, alpn_matches, endpoint_certificate, endpoint_client_config,
-    endpoint_private_key, expected_server_name, ingress_server_config, peer_spki_hash,
-    spki_hash_from_certificate, spki_hash_from_ed25519_public_key,
+    EndpointClientVerifier, ExpectedNameError, MlDsa87PrivateKeyError, PeerIdentityError,
+    ServerConfigError, TELEMETRY_ALPN, alpn_matches, endpoint_certificate, endpoint_client_config,
+    endpoint_ml_dsa_87_certificate, endpoint_ml_dsa_87_private_key, endpoint_private_key,
+    expected_server_name, ingress_server_config, peer_spki_hash, spki_hash_from_certificate,
+    spki_hash_from_ed25519_public_key, spki_hash_from_ml_dsa_87_public_key,
 };
 use sha2::Digest as _;
 use x509_parser::prelude::{FromDer, X509Certificate, X509Version};
@@ -50,6 +55,37 @@ const SPKI_SHA256: [u8; 32] =
     hex32("06e3fd8fda29bb60ab59557de61edb0aecdb231134be30e75b455f8e1b792fa9");
 
 const OTHER_SEED: [u8; 32] = [7; 32];
+
+/// The length of `endpoint_certificate(&SEED, now())`, measured on `main`
+/// at 11479ad, before ML-DSA-87 certificates were added.
+const CERTIFICATE_LEN: usize = 242;
+
+/// The SHA-256 of `endpoint_certificate(&SEED, now())`, measured with
+/// [`CERTIFICATE_LEN`].
+const CERTIFICATE_SHA256: [u8; 32] =
+    hex32("423bbb53db8b853bbdd464252e0fb7f804dd4adbaba6ae81e66c36fcc996b2d1");
+
+/// The OID of ML-DSA-87, 2.16.840.1.101.3.4.3.19, as a DER TLV.
+const ML_DSA_87_OID: &[u8] = &[
+    0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13,
+];
+/// The OID of ML-DSA-65, 2.16.840.1.101.3.4.3.18.
+const ML_DSA_65_OID: &[u8] = &[
+    0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x12,
+];
+/// The OID of ML-DSA-44, 2.16.840.1.101.3.4.3.17.
+const ML_DSA_44_OID: &[u8] = &[
+    0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x11,
+];
+/// The ML-DSA-87 OID as x509-parser prints it.
+const ML_DSA_87_OID_STRING: &str = "2.16.840.1.101.3.4.3.19";
+
+/// The DER of an ML-DSA-87 SubjectPublicKeyInfo up to the key (RFC 9881).
+const ML_DSA_87_SPKI_PREFIX: &str = "30820a32300b060960864801650304031303820a2100";
+
+const ML_DSA_87_PUBLIC_KEY_LEN: usize = 2592;
+const ML_DSA_87_SPKI_LEN: usize = 2614;
+const ML_DSA_44_PUBLIC_KEY_LEN: usize = 1312;
 
 const SERVER_NAME: &str = "ingress.example";
 
@@ -162,6 +198,43 @@ fn endpoint_identity(seed: &[u8; 32]) -> (CertificateDer<'static>, PrivateKeyDer
     )
 }
 
+/// The endpoint's own ML-DSA-87 certificate and key, made by the crate.
+fn ml_dsa_87_identity(seed: &[u8; 32]) -> (CertificateDer<'static>, PrivateKeyDer<'static>) {
+    (
+        endpoint_ml_dsa_87_certificate(seed, now()).unwrap(),
+        endpoint_ml_dsa_87_private_key(seed).unwrap().into(),
+    )
+}
+
+/// The ML-DSA-87 key pair FIPS 204 derives from `seed`, made independently
+/// of the crate.
+fn ml_dsa_87_key_pair(seed: &[u8; 32]) -> PqdsaKeyPair {
+    PqdsaKeyPair::from_seed(&ML_DSA_87_SIGNING, seed).unwrap()
+}
+
+fn ml_dsa_87_public_key(seed: &[u8; 32]) -> [u8; ML_DSA_87_PUBLIC_KEY_LEN] {
+    ml_dsa_87_key_pair(seed)
+        .public_key()
+        .as_ref()
+        .try_into()
+        .unwrap()
+}
+
+fn ml_dsa_87_sign(seed: &[u8; 32], message: &[u8]) -> Vec<u8> {
+    let mut signature = vec![0; ML_DSA_87_SIGNING.signature_len()];
+    let len = ml_dsa_87_key_pair(seed)
+        .sign(message, &mut signature)
+        .unwrap();
+    signature.truncate(len);
+    signature
+}
+
+fn verifies_ml_dsa_87(public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
+    UnparsedPublicKey::new(&ML_DSA_87, public_key)
+        .verify(message, signature)
+        .is_ok()
+}
+
 /// An ingress whose server certificate is issued directly by a root.
 struct Ingress {
     root: Ca,
@@ -202,6 +275,15 @@ impl Ingress {
 
     fn endpoint_config(&self, seed: &[u8; 32], alpn: &[u8]) -> ClientConfig {
         let (cert, key) = endpoint_identity(seed);
+        self.endpoint_config_with(cert, key, alpn)
+    }
+
+    fn endpoint_config_with(
+        &self,
+        cert: CertificateDer<'static>,
+        key: PrivateKeyDer<'static>,
+        alpn: &[u8],
+    ) -> ClientConfig {
         endpoint_client_config(provider(), &[self.root.pem.as_str()], cert, key, alpn).unwrap()
     }
 }
@@ -236,16 +318,22 @@ struct Presents {
 }
 
 impl Presents {
-    /// Presents `cert` signed with the key of `seeds[i]` on the `i`th
-    /// connection.
+    /// Presents `cert` signed with the Ed25519 key of `seeds[i]` on the
+    /// `i`th connection.
     fn new(cert: &CertificateDer<'static>, seeds: &[[u8; 32]]) -> Arc<Self> {
         let keys = seeds
             .iter()
-            .map(|seed| {
-                let key = provider()
-                    .key_provider
-                    .load_private_key(endpoint_private_key(seed).unwrap().into())
-                    .unwrap();
+            .map(|seed| endpoint_private_key(seed).unwrap().into())
+            .collect();
+        Self::with_keys(cert, keys)
+    }
+
+    /// Presents `cert` signed with `keys[i]` on the `i`th connection.
+    fn with_keys(cert: &CertificateDer<'static>, keys: Vec<PrivateKeyDer<'static>>) -> Arc<Self> {
+        let keys = keys
+            .into_iter()
+            .map(|key| {
+                let key = provider().key_provider.load_private_key(key).unwrap();
                 Arc::new(CertifiedKey::new(vec![cert.clone()], key))
             })
             .collect();
@@ -453,6 +541,14 @@ fn certificate_is_deterministic() {
     assert_ne!(a.as_ref(), other_key.as_ref());
     let other_time = endpoint_certificate(&SEED, ts("2026-11-23T05:06:08Z")).unwrap();
     assert_ne!(a.as_ref(), other_time.as_ref());
+}
+
+#[test]
+fn certificate_matches_the_fixed_vector() {
+    let der = endpoint_certificate(&SEED, now()).unwrap();
+    assert_eq!(der.len(), CERTIFICATE_LEN);
+    let digest: [u8; 32] = sha2::Sha256::digest(der.as_ref()).into();
+    assert_eq!(digest, CERTIFICATE_SHA256);
 }
 
 #[test]
@@ -692,6 +788,239 @@ fn private_key_is_the_seeds_pkcs8_and_redacted() {
 }
 
 // ---------------------------------------------------------------------------
+// The self-signed ML-DSA-87 certificate
+// ---------------------------------------------------------------------------
+
+/// The tbsCertificate, signatureAlgorithm and signatureValue TLVs of the
+/// certificate `der`.
+fn certificate_parts(der: &[u8]) -> (&[u8], &[u8], &[u8]) {
+    let (_, contents, _, rest) = tlv(der);
+    assert!(rest.is_empty());
+    let (_, _, tbs, rest) = tlv(contents);
+    let (_, _, algorithm, rest) = tlv(rest);
+    let (_, _, signature, rest) = tlv(rest);
+    assert!(rest.is_empty());
+    (tbs, algorithm, signature)
+}
+
+#[test]
+fn ml_dsa_87_certificate_parses_as_x509_v3() {
+    let der = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let (rest, cert) = X509Certificate::from_der(&der).unwrap();
+    assert!(rest.is_empty());
+    assert_eq!(cert.version(), X509Version::V3);
+    assert!(cert.extensions().is_empty());
+    assert_eq!(cert.subject().to_string(), "CN=senta endpoint");
+    assert_eq!(cert.issuer().to_string(), "CN=senta endpoint");
+    webpki::EndEntityCert::try_from(&der).unwrap();
+}
+
+#[test]
+fn ml_dsa_87_certificate_tbs_is_deterministic() {
+    let a = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let b = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let (a_tbs, a_algorithm, _) = certificate_parts(&a);
+    let (b_tbs, b_algorithm, _) = certificate_parts(&b);
+    assert_eq!(a_tbs, b_tbs);
+    assert_eq!(a_algorithm, b_algorithm);
+    // The signatureValue is hedged, so only its validity is fixed.
+    let other_key = endpoint_ml_dsa_87_certificate(&OTHER_SEED, now()).unwrap();
+    assert_ne!(a_tbs, certificate_parts(&other_key).0);
+    let other_time = endpoint_ml_dsa_87_certificate(&SEED, ts("2026-11-23T05:06:08Z")).unwrap();
+    assert_ne!(a_tbs, certificate_parts(&other_time).0);
+}
+
+#[test]
+fn ml_dsa_87_certificate_spki_is_the_seeds_public_key() {
+    let public_key = ml_dsa_87_public_key(&SEED);
+    let der = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let (_, cert) = X509Certificate::from_der(&der).unwrap();
+    assert_eq!(
+        cert.public_key().algorithm.algorithm.to_id_string(),
+        ML_DSA_87_OID_STRING
+    );
+    assert!(cert.public_key().algorithm.parameters.is_none());
+    assert_eq!(cert.public_key().subject_public_key.data, &public_key[..]);
+    let raw = cert.public_key().raw;
+    assert_eq!(raw.len(), ML_DSA_87_SPKI_LEN);
+    assert_eq!(
+        raw,
+        [hex(ML_DSA_87_SPKI_PREFIX), public_key.to_vec()].concat()
+    );
+    assert_eq!(raw, spki(ML_DSA_87_OID, &public_key));
+}
+
+#[test]
+fn ml_dsa_87_certificate_signature_verifies_with_its_own_key() {
+    let der = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let (_, cert) = X509Certificate::from_der(&der).unwrap();
+    assert_eq!(
+        cert.signature_algorithm.algorithm.to_id_string(),
+        ML_DSA_87_OID_STRING
+    );
+    assert!(cert.signature_algorithm.parameters.is_none());
+    assert_eq!(
+        cert.tbs_certificate.signature.algorithm.to_id_string(),
+        ML_DSA_87_OID_STRING
+    );
+    assert!(cert.tbs_certificate.signature.parameters.is_none());
+    let public_key = cert.public_key().subject_public_key.data.as_ref();
+    assert_eq!(public_key, ml_dsa_87_public_key(&SEED).as_slice());
+    let signature = cert.signature_value.data.as_ref();
+    assert_eq!(signature.len(), ML_DSA_87_SIGNING.signature_len());
+    assert!(verifies_ml_dsa_87(
+        public_key,
+        cert.tbs_certificate.as_ref(),
+        signature
+    ));
+    // Not over anything else, nor with another key.
+    assert!(!verifies_ml_dsa_87(public_key, b"other", signature));
+    assert!(!verifies_ml_dsa_87(
+        &ml_dsa_87_public_key(&OTHER_SEED),
+        cert.tbs_certificate.as_ref(),
+        signature
+    ));
+    assert_eq!(cert.issuer(), cert.subject());
+}
+
+#[test]
+fn ml_dsa_87_certificate_validity_is_the_ed25519_certificates() {
+    for now in [
+        "2026-11-23T05:06:07.999999999Z",
+        "2026-11-23T05:06:07.000000001Z",
+        "1969-12-31T23:59:59.5Z",
+        "1950-01-01T00:00:00Z",
+        "2049-12-31T23:59:59Z",
+        "2050-01-01T00:00:00Z",
+        "1996-02-29T12:00:00Z",
+        "2000-02-29T00:00:00Z",
+        "2400-02-29T23:59:59Z",
+        "9899-01-01T00:00:00Z",
+        "9899-12-31T23:59:59.999Z",
+        "1949-12-31T23:59:59Z",
+        "1949-12-31T23:59:59.999Z",
+        "1900-06-01T00:00:00Z",
+        "9900-01-01T00:00:00Z",
+        "9999-12-30T00:00:00Z",
+    ] {
+        let ed25519 = endpoint_certificate(&SEED, ts(now));
+        let ml_dsa_87 = endpoint_ml_dsa_87_certificate(&SEED, ts(now));
+        match (ed25519, ml_dsa_87) {
+            (Ok(ed25519), Ok(ml_dsa_87)) => {
+                assert_eq!(validity(&ed25519), validity(&ml_dsa_87), "{now}");
+                assert_eq!(validity_tags(&ed25519), validity_tags(&ml_dsa_87), "{now}");
+            }
+            (Err(ed25519), Err(ml_dsa_87)) => {
+                assert!(
+                    matches!(
+                        ed25519,
+                        CertificateGenerationError::NotBeforeTooEarly { .. }
+                            | CertificateGenerationError::NotAfterTooLate { .. }
+                    ),
+                    "{now}: {ed25519:?}"
+                );
+                assert_eq!(format!("{ed25519:?}"), format!("{ml_dsa_87:?}"), "{now}");
+            }
+            (ed25519, ml_dsa_87) => panic!("{now}: {ed25519:?} but {ml_dsa_87:?}"),
+        }
+    }
+    for now in [Timestamp::MIN, Timestamp::MAX] {
+        assert_eq!(
+            format!("{:?}", endpoint_certificate(&SEED, now).unwrap_err()),
+            format!(
+                "{:?}",
+                endpoint_ml_dsa_87_certificate(&SEED, now).unwrap_err()
+            ),
+        );
+    }
+    assert!(matches!(
+        endpoint_ml_dsa_87_certificate(&SEED, Timestamp::MIN),
+        Err(CertificateGenerationError::NotBeforeTooEarly { .. })
+    ));
+    assert!(matches!(
+        endpoint_ml_dsa_87_certificate(&SEED, Timestamp::MAX),
+        Err(CertificateGenerationError::NotAfterTooLate { .. })
+    ));
+}
+
+#[test]
+fn certificates_do_not_contain_the_seed() {
+    for seed in [SEED, OTHER_SEED] {
+        for der in [
+            endpoint_certificate(&seed, now()).unwrap(),
+            endpoint_ml_dsa_87_certificate(&seed, now()).unwrap(),
+        ] {
+            assert!(!der.windows(seed.len()).any(|w| w == seed));
+        }
+    }
+}
+
+#[test]
+fn ml_dsa_87_private_key_is_the_seeds_pkcs8_and_redacted() {
+    let key = endpoint_ml_dsa_87_private_key(&SEED).unwrap();
+    // The PKCS#8 v1 seed form: the seed, and nothing longer.
+    let der = key.secret_pkcs8_der();
+    assert_eq!(der.len(), 54);
+    assert!(der.windows(SEED.len()).any(|w| w == SEED));
+    assert_eq!(
+        der,
+        ml_dsa_87_key_pair(&SEED).to_pkcs8v1().unwrap().as_ref()
+    );
+
+    let debug = format!("{key:?}");
+    assert!(!debug.contains("9d61"), "{debug}");
+    assert!(!debug.contains("157"), "{debug}");
+
+    // rustls loads it as an ML-DSA-87 signer, which signs for the
+    // certificate's key. A PQ signer's `algorithm()` is `Unknown(0)`, so the
+    // scheme it chooses is what tells.
+    let signer = provider()
+        .key_provider
+        .load_private_key(key.clone_key().into())
+        .unwrap();
+    assert!(signer.choose_scheme(&[SignatureScheme::ED25519]).is_none());
+    let signer = signer.choose_scheme(&[SignatureScheme::ML_DSA_87]).unwrap();
+    assert_eq!(signer.scheme(), SignatureScheme::ML_DSA_87);
+    let message = b"senta";
+    let signature = signer.sign(message).unwrap();
+    assert!(verifies_ml_dsa_87(
+        &ml_dsa_87_public_key(&SEED),
+        message,
+        &signature
+    ));
+    let cert = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let (_, cert) = X509Certificate::from_der(&cert).unwrap();
+    assert!(verifies_ml_dsa_87(
+        cert.public_key().subject_public_key.data.as_ref(),
+        message,
+        &signature
+    ));
+}
+
+#[test]
+fn ml_dsa_87_private_key_error_carries_nothing() {
+    let error = MlDsa87PrivateKeyError;
+    assert_eq!(format!("{error:?}"), "MlDsa87PrivateKeyError");
+    assert_eq!(
+        error.to_string(),
+        "encoding the ML-DSA-87 private key as PKCS#8"
+    );
+    assert!(std::error::Error::source(&error).is_none());
+}
+
+#[test]
+fn certificate_generation_errors_read_as_documented() {
+    assert_eq!(
+        CertificateGenerationError::KeyDerivation.to_string(),
+        "deriving the ML-DSA-87 key from the seed"
+    );
+    assert_eq!(
+        ClientVerifierError::NoMlDsa87.to_string(),
+        "the crypto provider has no ML-DSA-87 signature verification"
+    );
+}
+
+// ---------------------------------------------------------------------------
 // SPKI hashes
 // ---------------------------------------------------------------------------
 
@@ -703,6 +1032,24 @@ fn spki_hashes_agree_with_an_independent_tool() {
     assert_eq!(
         SigningKey::from_bytes(&SEED).verifying_key().to_bytes(),
         PUBLIC_KEY
+    );
+}
+
+#[test]
+fn ml_dsa_87_spki_hashes_agree() {
+    let public_key = ml_dsa_87_public_key(&SEED);
+    let expected: [u8; 32] =
+        sha2::Sha256::digest([hex(ML_DSA_87_SPKI_PREFIX), public_key.to_vec()].concat()).into();
+    assert_eq!(spki_hash_from_ml_dsa_87_public_key(&public_key), expected);
+    let der = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    assert_eq!(spki_hash_from_certificate(&der).unwrap(), expected);
+    // The identity depends on the seed alone, not on the hedged signature
+    // or the time.
+    let later = endpoint_ml_dsa_87_certificate(&SEED, ts("2030-01-01T00:00:00Z")).unwrap();
+    assert_eq!(spki_hash_from_certificate(&later).unwrap(), expected);
+    assert_ne!(
+        spki_hash_from_ml_dsa_87_public_key(&ml_dsa_87_public_key(&OTHER_SEED)),
+        expected
     );
 }
 
@@ -748,6 +1095,57 @@ fn handshake_succeeds_and_yields_the_clients_spki_hash() {
         peer_spki_hash(&server).unwrap(),
         spki_hash_from_ed25519_public_key(&PUBLIC_KEY)
     );
+}
+
+#[test]
+fn ml_dsa_87_handshake_succeeds_and_yields_the_clients_spki_hash() {
+    let ingress = ingress();
+    let (cert, key) = ml_dsa_87_identity(&SEED);
+    for alpn in [CONTROL_ALPN, TELEMETRY_ALPN] {
+        let server = try_connect(
+            ingress.endpoint_config_with(cert.clone(), key.clone_key(), alpn),
+            ingress.server_config(alpn),
+        )
+        .unwrap();
+        assert_eq!(server.handshake_kind(), Some(HandshakeKind::Full));
+        assert!(alpn_matches(server.alpn_protocol(), alpn));
+        let hash = peer_spki_hash(&server).unwrap();
+        assert_eq!(hash, spki_hash_from_certificate(&cert).unwrap());
+        assert_eq!(
+            hash,
+            spki_hash_from_ml_dsa_87_public_key(&ml_dsa_87_public_key(&SEED))
+        );
+    }
+}
+
+#[test]
+fn ml_dsa_87_client_signing_with_a_key_not_its_certificates_is_rejected() {
+    let ingress = ingress();
+    let theirs = endpoint_ml_dsa_87_certificate(&OTHER_SEED, now()).unwrap();
+    for key in [
+        // Another ML-DSA-87 key.
+        endpoint_ml_dsa_87_private_key(&SEED).unwrap().into(),
+        // An Ed25519 key, whose signature names Ed25519 over an ML-DSA-87
+        // certificate.
+        endpoint_private_key(&OTHER_SEED).unwrap().into(),
+    ] {
+        let client = ingress
+            .client_builder()
+            .with_client_cert_resolver(Presents::with_keys(&theirs, vec![key]));
+        let error = try_connect(client, ingress.server_config(CONTROL_ALPN)).unwrap_err();
+        assert!(error.starts_with("server:"), "{error}");
+    }
+
+    // An Ed25519 certificate signed for with the ML-DSA-87 key of its seed.
+    let ed25519 = endpoint_certificate(&SEED, now()).unwrap();
+    let client = ingress
+        .client_builder()
+        .with_client_cert_resolver(Presents::with_keys(
+            &ed25519,
+            vec![endpoint_ml_dsa_87_private_key(&SEED).unwrap().into()],
+        ));
+    let error = try_connect(client, ingress.server_config(CONTROL_ALPN)).unwrap_err();
+    assert!(error.starts_with("server:"), "{error}");
 }
 
 #[test]
@@ -832,6 +1230,12 @@ fn ecdsa_p256_client_certificate_is_rejected() {
     rejects_client_key(&key);
 }
 
+#[test]
+fn ml_dsa_65_client_certificate_is_rejected() {
+    let key = KeyPair::generate_for(&rcgen::PKCS_ML_DSA_65).unwrap();
+    rejects_client_key(&key);
+}
+
 fn rejects_client_key(key: &KeyPair) {
     let cert = CertificateParams::new(Vec::<String>::new())
         .unwrap()
@@ -839,11 +1243,20 @@ fn rejects_client_key(key: &KeyPair) {
         .unwrap();
     let cert = cert.der().clone();
 
+    // The verifier itself rejects it, and on its key, not on its encoding.
+    // The handshake failing below proves less: the client's signer may find
+    // none of the offered schemes to sign with.
     let verifier = EndpointClientVerifier::new(&provider()).unwrap();
+    webpki::EndEntityCert::try_from(&cert).unwrap();
+    let error = verifier
+        .verify_client_cert(&cert, &[], UnixTime::now())
+        .unwrap_err();
     assert!(
-        verifier
-            .verify_client_cert(&cert, &[], UnixTime::now())
-            .is_err()
+        matches!(
+            error,
+            rustls::Error::InvalidCertificate(rustls::CertificateError::Other(_))
+        ),
+        "{error}"
     );
 
     let ingress = ingress();
@@ -987,6 +1400,77 @@ fn verifier_accepts_exactly_the_ed25519_spki() {
 }
 
 #[test]
+fn verifier_accepts_exactly_the_ml_dsa_87_spki() {
+    const NULL: &[u8] = &[0x05, 0x00];
+
+    let verifier = EndpointClientVerifier::new(&provider()).unwrap();
+    let own = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let public_key = ml_dsa_87_public_key(&SEED);
+
+    let ml_dsa_87 = spki(ML_DSA_87_OID, &public_key);
+    assert_eq!(ml_dsa_87.len(), ML_DSA_87_SPKI_LEN);
+    let rebuilt = with_spki(&own, &ml_dsa_87);
+    assert_eq!(rebuilt.as_ref(), own.as_ref());
+    assert!(
+        verifier
+            .verify_client_cert(&own, &[], UnixTime::now())
+            .is_ok()
+    );
+    // Any 2592 bytes are some ML-DSA-87 key: only the length is checked, and
+    // the CertificateVerify proves the key.
+    let other_bytes = with_spki(
+        &own,
+        &spki(ML_DSA_87_OID, &[0x5a; ML_DSA_87_PUBLIC_KEY_LEN]),
+    );
+    assert!(
+        verifier
+            .verify_client_cert(&other_bytes, &[], UnixTime::now())
+            .is_ok()
+    );
+
+    let ml_dsa_87_with_null = [ML_DSA_87_OID, NULL].concat();
+    for (case, spki) in [
+        ("ML-DSA-65, 2592-byte key", spki(ML_DSA_65_OID, &public_key)),
+        (
+            "ML-DSA-44",
+            spki(ML_DSA_44_OID, &public_key[..ML_DSA_44_PUBLIC_KEY_LEN]),
+        ),
+        ("ML-DSA-44, 2592-byte key", spki(ML_DSA_44_OID, &public_key)),
+        ("NULL parameters", spki(&ml_dsa_87_with_null, &public_key)),
+        (
+            "2591-byte key",
+            spki(ML_DSA_87_OID, &public_key[..ML_DSA_87_PUBLIC_KEY_LEN - 1]),
+        ),
+        (
+            "2593-byte key",
+            spki(ML_DSA_87_OID, &[public_key.as_slice(), &[0]].concat()),
+        ),
+        ("32-byte key", spki(ML_DSA_87_OID, &PUBLIC_KEY)),
+    ] {
+        let cert = with_spki(&own, &spki);
+        // rustls-webpki parses it, so the rejection is the SPKI check's.
+        webpki::EndEntityCert::try_from(&cert).unwrap_or_else(|e| panic!("{case}: {e}"));
+        let error = verifier
+            .verify_client_cert(&cert, &[], UnixTime::now())
+            .unwrap_err();
+        assert!(
+            !matches!(
+                error,
+                rustls::Error::InvalidCertificate(rustls::CertificateError::BadEncoding)
+            ),
+            "{case}: {error}"
+        );
+        // The hash is computed whatever the key.
+        let expected: [u8; 32] = sha2::Sha256::digest(&spki).into();
+        assert_eq!(
+            spki_hash_from_certificate(&cert).unwrap(),
+            expected,
+            "{case}"
+        );
+    }
+}
+
+#[test]
 fn verifier_properties() {
     let verifier = EndpointClientVerifier::new(&provider()).unwrap();
     assert!(verifier.offer_client_auth());
@@ -994,7 +1478,7 @@ fn verifier_properties() {
     assert!(verifier.root_hint_subjects().is_empty());
     assert_eq!(
         verifier.supported_verify_schemes(),
-        vec![SignatureScheme::ED25519]
+        vec![SignatureScheme::ED25519, SignatureScheme::ML_DSA_87]
     );
     assert!(!verifier.requires_raw_public_keys());
 }
@@ -1026,6 +1510,13 @@ fn verify_tls12_signature_is_always_an_error() {
                 .is_err()
         );
     }
+    let cert = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let signature = ml_dsa_87_sign(&SEED, message);
+    assert!(
+        verifier
+            .verify_tls12_signature(message, &cert, &dss(SignatureScheme::ML_DSA_87, &signature))
+            .is_err()
+    );
 }
 
 #[test]
@@ -1065,33 +1556,159 @@ fn verify_tls13_signature_checks_ed25519_against_the_certificate() {
     );
 }
 
-/// The aws-lc-rs provider with the Ed25519 mapping removed, or pointed at
-/// `replacement`'s algorithms.
-fn provider_without_ed25519(replacement: Option<SignatureScheme>) -> CryptoProvider {
+#[test]
+fn verify_tls13_signature_checks_ml_dsa_87_against_the_certificate() {
+    let verifier = EndpointClientVerifier::new(&provider()).unwrap();
+    let cert = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let message = b"message";
+    let good = ml_dsa_87_sign(&SEED, message);
+    let other = ml_dsa_87_sign(&OTHER_SEED, message);
+    let ml_dsa_87 = |signature: &[u8]| dss(SignatureScheme::ML_DSA_87, signature);
+    assert!(
+        verifier
+            .verify_tls13_signature(message, &cert, &ml_dsa_87(&good))
+            .is_ok()
+    );
+    assert!(
+        verifier
+            .verify_tls13_signature(b"other message", &cert, &ml_dsa_87(&good))
+            .is_err()
+    );
+    assert!(
+        verifier
+            .verify_tls13_signature(message, &cert, &ml_dsa_87(&other))
+            .is_err()
+    );
+    // The certificate of the other key verifies the other signature only.
+    let other_cert = endpoint_ml_dsa_87_certificate(&OTHER_SEED, now()).unwrap();
+    assert!(
+        verifier
+            .verify_tls13_signature(message, &other_cert, &ml_dsa_87(&other))
+            .is_ok()
+    );
+    assert!(
+        verifier
+            .verify_tls13_signature(message, &other_cert, &ml_dsa_87(&good))
+            .is_err()
+    );
+}
+
+#[test]
+fn verify_tls13_signature_takes_only_the_certificates_own_scheme() {
+    let verifier = EndpointClientVerifier::new(&provider()).unwrap();
+    let ed25519_cert = endpoint_certificate(&SEED, now()).unwrap();
+    let ml_dsa_87_cert = endpoint_ml_dsa_87_certificate(&SEED, now()).unwrap();
+    let message = b"message";
+    let ed25519 = SigningKey::from_bytes(&SEED).sign(message).to_bytes();
+    let ml_dsa_87 = ml_dsa_87_sign(&SEED, message);
+
+    // An ML-DSA-87 signature claimed for an Ed25519 certificate, and the
+    // other way round, under either scheme.
+    for (cert, scheme, signature) in [
+        (
+            &ed25519_cert,
+            SignatureScheme::ML_DSA_87,
+            ml_dsa_87.as_slice(),
+        ),
+        (
+            &ed25519_cert,
+            SignatureScheme::ML_DSA_87,
+            ed25519.as_slice(),
+        ),
+        (
+            &ed25519_cert,
+            SignatureScheme::ED25519,
+            ml_dsa_87.as_slice(),
+        ),
+        (
+            &ml_dsa_87_cert,
+            SignatureScheme::ED25519,
+            ed25519.as_slice(),
+        ),
+        (
+            &ml_dsa_87_cert,
+            SignatureScheme::ED25519,
+            ml_dsa_87.as_slice(),
+        ),
+        (
+            &ml_dsa_87_cert,
+            SignatureScheme::ML_DSA_87,
+            ed25519.as_slice(),
+        ),
+    ] {
+        assert!(
+            verifier
+                .verify_tls13_signature(message, cert, &dss(scheme, signature))
+                .is_err(),
+            "{scheme:?}"
+        );
+    }
+
+    // Any other scheme is one the verifier never offered.
+    for scheme in [
+        SignatureScheme::ML_DSA_65,
+        SignatureScheme::ML_DSA_44,
+        SignatureScheme::ECDSA_NISTP256_SHA256,
+        SignatureScheme::RSA_PSS_SHA256,
+        SignatureScheme::ED448,
+    ] {
+        for (cert, signature) in [
+            (&ed25519_cert, ed25519.as_slice()),
+            (&ml_dsa_87_cert, ml_dsa_87.as_slice()),
+        ] {
+            let error = verifier
+                .verify_tls13_signature(message, cert, &dss(scheme, signature))
+                .unwrap_err();
+            assert!(
+                matches!(
+                    error,
+                    rustls::Error::PeerMisbehaved(
+                        PeerMisbehaved::SignedHandshakeWithUnadvertisedSigScheme
+                    )
+                ),
+                "{scheme:?}: {error}"
+            );
+        }
+    }
+}
+
+type Algorithms = &'static [&'static dyn SignatureVerificationAlgorithm];
+
+/// The aws-lc-rs provider's algorithms for `scheme`.
+fn algorithms_of(scheme: SignatureScheme) -> Algorithms {
+    rustls::crypto::aws_lc_rs::default_provider()
+        .signature_verification_algorithms
+        .mapping
+        .iter()
+        .find(|(s, _)| *s == scheme)
+        .unwrap()
+        .1
+}
+
+/// The aws-lc-rs provider with the mapping of each of `schemes` removed, or
+/// pointed at `replacement`, and the algorithms taking each one's key, the
+/// paired `AlgorithmIdentifier`, removed from its list of all algorithms.
+fn provider_without(
+    schemes: &[(SignatureScheme, AlgorithmIdentifier)],
+    replacement: Option<Algorithms>,
+) -> CryptoProvider {
     let mut provider = rustls::crypto::aws_lc_rs::default_provider();
     let algorithms = provider.signature_verification_algorithms;
-    let replacement = replacement.map(|scheme| {
-        algorithms
-            .mapping
-            .iter()
-            .find(|(s, _)| *s == scheme)
-            .unwrap()
-            .1
-    });
+    let removed = |scheme: SignatureScheme| schemes.iter().any(|(s, _)| *s == scheme);
     let mapping: Vec<_> = algorithms
         .mapping
         .iter()
-        .filter_map(|&(scheme, algs)| match (scheme, replacement) {
-            (SignatureScheme::ED25519, None) => None,
-            (SignatureScheme::ED25519, Some(replacement)) => Some((scheme, replacement)),
-            _ => Some((scheme, algs)),
+        .filter_map(|&(scheme, algs)| match (removed(scheme), replacement) {
+            (true, None) => None,
+            (true, Some(replacement)) => Some((scheme, replacement)),
+            (false, _) => Some((scheme, algs)),
         })
         .collect();
     let all: Vec<_> = algorithms
         .all
         .iter()
         .copied()
-        .filter(|alg| alg.public_key_alg_id() != alg_id::ED25519)
+        .filter(|alg| !schemes.iter().any(|(_, id)| alg.public_key_alg_id() == *id))
         .collect();
     provider.signature_verification_algorithms = WebPkiSupportedAlgorithms {
         all: Box::leak(all.into_boxed_slice()),
@@ -1100,25 +1717,94 @@ fn provider_without_ed25519(replacement: Option<SignatureScheme>) -> CryptoProvi
     provider
 }
 
+/// The aws-lc-rs provider with the Ed25519 mapping removed, or pointed at
+/// `replacement`.
+fn provider_without_ed25519(replacement: Option<Algorithms>) -> CryptoProvider {
+    provider_without(&[(SignatureScheme::ED25519, alg_id::ED25519)], replacement)
+}
+
+/// The aws-lc-rs provider with the ML-DSA-87 mapping removed, or pointed at
+/// `replacement`.
+fn provider_without_ml_dsa_87(replacement: Option<Algorithms>) -> CryptoProvider {
+    provider_without(
+        &[(SignatureScheme::ML_DSA_87, alg_id::ML_DSA_87)],
+        replacement,
+    )
+}
+
+/// The replacements of one scheme's algorithms that leave the provider
+/// without it: none at all, another scheme's, an empty list, and the
+/// scheme's own algorithms beside another scheme's.
+fn replacements(own: SignatureScheme, other: SignatureScheme) -> [Option<Algorithms>; 4] {
+    let mixed: Vec<_> = [algorithms_of(own), algorithms_of(other)].concat();
+    [
+        None,
+        Some(algorithms_of(other)),
+        Some(&[]),
+        Some(Box::leak(mixed.into_boxed_slice())),
+    ]
+}
+
+fn server_config_with(provider: CryptoProvider) -> Result<ServerConfig, ServerConfigError> {
+    let ingress = ingress();
+    ingress_server_config(
+        Arc::new(provider),
+        ingress.chain.clone(),
+        ingress.key.clone_key(),
+        CONTROL_ALPN,
+    )
+}
+
 #[test]
 fn verifier_without_ed25519_is_an_error() {
-    for replacement in [None, Some(SignatureScheme::ECDSA_NISTP256_SHA256)] {
+    for replacement in replacements(
+        SignatureScheme::ED25519,
+        SignatureScheme::ECDSA_NISTP256_SHA256,
+    ) {
         let provider = provider_without_ed25519(replacement);
         assert!(matches!(
             EndpointClientVerifier::new(&provider),
             Err(ClientVerifierError::NoEd25519)
         ));
-        let ingress = ingress();
         assert!(matches!(
-            ingress_server_config(
-                Arc::new(provider),
-                ingress.chain.clone(),
-                ingress.key.clone_key(),
-                CONTROL_ALPN
-            ),
+            server_config_with(provider),
             Err(ServerConfigError::Verifier(ClientVerifierError::NoEd25519))
         ));
     }
+}
+
+#[test]
+fn verifier_without_ml_dsa_87_is_an_error() {
+    for replacement in replacements(SignatureScheme::ML_DSA_87, SignatureScheme::ML_DSA_65) {
+        let provider = provider_without_ml_dsa_87(replacement);
+        assert!(matches!(
+            EndpointClientVerifier::new(&provider),
+            Err(ClientVerifierError::NoMlDsa87)
+        ));
+        assert!(matches!(
+            server_config_with(provider),
+            Err(ServerConfigError::Verifier(ClientVerifierError::NoMlDsa87))
+        ));
+    }
+}
+
+#[test]
+fn verifier_without_either_reports_ed25519() {
+    let provider = provider_without(
+        &[
+            (SignatureScheme::ED25519, alg_id::ED25519),
+            (SignatureScheme::ML_DSA_87, alg_id::ML_DSA_87),
+        ],
+        None,
+    );
+    assert!(matches!(
+        EndpointClientVerifier::new(&provider),
+        Err(ClientVerifierError::NoEd25519)
+    ));
+    assert!(matches!(
+        server_config_with(provider),
+        Err(ServerConfigError::Verifier(ClientVerifierError::NoEd25519))
+    ));
 }
 
 #[test]

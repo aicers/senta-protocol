@@ -32,7 +32,8 @@ telemetry = ["dep:sha2"]
 test-util = ["dep:ml-dsa"]
 
 [dependencies]
-# Parses ML-DSA-87 public keys and verifies pure ML-DSA-87 JWS signatures.
+# Parses ML-DSA-87 public keys and verifies pure ML-DSA-87 JWS signatures,
+# and derives, signs with and encodes the endpoint's ML-DSA-87 key.
 aws-lc-rs = { version = "1.19", optional = true }
 base64 = { version = "0.23", optional = true, default-features = false, features = ["std"] }
 ciborium = "0.2"
@@ -46,12 +47,15 @@ hmac = { version = "0.13", optional = true }
 jiff = { version = "1", default-features = false, features = ["std"] }
 # AWS-LC signs with randomness. Fixtures need FIPS 204 deterministic signing.
 ml-dsa = { version = "0.1.2", optional = true, default-features = false, features = ["alloc", "zeroize"] }
-# Builds the endpoint's self-signed certificate. Its default features
-# pull in `ring`; the signing is done by `ed25519-dalek` instead.
-rcgen = { version = "0.14", optional = true, default-features = false }
+# Builds the endpoint's self-signed certificates. Its default features
+# pull in `ring`, so they stay off; `aws_lc_rs` gives `PKCS_ML_DSA_87`
+# outside `aws_lc_rs_unstable` from 0.14.10 on. The signing is done by
+# `ed25519-dalek` for Ed25519 and by `aws-lc-rs` for ML-DSA-87.
+rcgen = { version = "0.14.10", optional = true, default-features = false, features = ["aws_lc_rs"] }
 # TLS configuration and certificate verification. No crypto provider
-# feature: the caller passes the provider in.
-rustls = { version = "0.23.41", optional = true, default-features = false, features = ["std"] }
+# feature: the caller passes the provider in. 0.23.44 is the first whose
+# aws-lc-rs provider maps the ML-DSA-87 signature scheme.
+rustls = { version = "0.23.44", optional = true, default-features = false, features = ["std"] }
 # The certificate parser `rustls` itself uses, so the SPKI hashed is the
 # one whose key verified the handshake signature.
 rustls-webpki = { version = "0.103.14", optional = true, default-features = false, features = ["std"] }
@@ -82,9 +86,9 @@ ed25519-dalek = { version = "3", features = ["alloc", "pkcs8"] }
 # Drives the stream state machines' property tests.
 proptest = "1"
 # Certificates for the test CAs, servers and non-Ed25519 clients.
-rcgen = { version = "0.14", features = ["aws_lc_rs", "pem"] }
+rcgen = { version = "0.14.10", features = ["aws_lc_rs", "pem"] }
 # The crypto provider the tests pass in, and TLS 1.2 peers to reject.
-rustls = { version = "0.23.41", features = ["aws_lc_rs", "tls12"] }
+rustls = { version = "0.23.44", features = ["aws_lc_rs", "tls12"] }
 # Parses the committed Sysmon manifest, which the tests check the Sysmon
 # body field table against; the library never reads it.
 roxmltree = "0.21"

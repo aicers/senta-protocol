@@ -15,7 +15,9 @@
 //! Outside that test signer, which needs both `auth` and `test-util`, the
 //! crate makes no signed documents. The one thing it signs under `auth`
 //! alone is an endpoint's own certificate, which
-//! `auth::tls::endpoint_certificate` self-signs with the endpoint's key.
+//! `auth::tls::endpoint_certificate` self-signs with the endpoint's Ed25519
+//! key and `auth::tls::endpoint_ml_dsa_87_certificate` with its ML-DSA-87
+//! key.
 //!
 //! Whatever the features, the `connection` module is always public: the
 //! framing, envelope, CBOR rules, version negotiation, liveness and clock

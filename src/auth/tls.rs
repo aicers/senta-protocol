@@ -1,12 +1,14 @@
 //! TLS helpers for the endpoint ports of REview and the event store.
 //!
-//! An endpoint has no certificate authority. Its identity is an Ed25519 key
-//! it made itself, presented as a self-signed certificate
-//! ([`endpoint_certificate`], [`endpoint_private_key`]), and the
-//! CertificateVerify of each connection proves it holds that key. The
-//! ingress takes the SHA-256 of the certificate's SubjectPublicKeyInfo after
-//! the handshake ([`peer_spki_hash`]) and looks it up in its active list;
-//! that lookup is not done here.
+//! An endpoint has no certificate authority. Its identity is a key it made
+//! itself from a 32-byte seed, presented as a self-signed certificate: an
+//! Ed25519 key ([`endpoint_certificate`], [`endpoint_private_key`]) or an
+//! ML-DSA-87 key ([`endpoint_ml_dsa_87_certificate`],
+//! [`endpoint_ml_dsa_87_private_key`]). The CertificateVerify of each
+//! connection proves it holds that key. The ingress takes the SHA-256 of the
+//! certificate's SubjectPublicKeyInfo after the handshake
+//! ([`peer_spki_hash`]) and looks it up in its active list; that lookup is
+//! not done here.
 //!
 //! The ingress side is built with [`ingress_server_config`], whose client
 //! verifier is [`EndpointClientVerifier`]. The endpoint side is built with
@@ -26,6 +28,7 @@ use std::fmt;
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use aws_lc_rs::signature::{KeyPair as _, ML_DSA_87_SIGNING, PqdsaKeyPair};
 use ed25519_dalek::pkcs8::EncodePrivateKey;
 use ed25519_dalek::{Signer, SigningKey};
 use jiff::Timestamp;
@@ -42,7 +45,7 @@ use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
 use rustls::server::{NoServerSessionStorage, ServerConnection};
 use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, DistinguishedName, HandshakeKind,
-    OtherError, RootCertStore, ServerConfig, SignatureScheme,
+    OtherError, PeerMisbehaved, RootCertStore, ServerConfig, SignatureScheme,
 };
 use sha2::{Digest, Sha256};
 
@@ -66,6 +69,20 @@ const ED25519_PUBLIC_KEY_LEN: usize = 32;
 
 /// The length of an Ed25519 SubjectPublicKeyInfo DER.
 const ED25519_SPKI_LEN: usize = ED25519_SPKI_PREFIX.len() + ED25519_PUBLIC_KEY_LEN;
+
+/// The DER of an ML-DSA-87 SubjectPublicKeyInfo up to the public key:
+/// `SEQUENCE { SEQUENCE { OID 2.16.840.1.101.3.4.3.19 }, BIT STRING (0 unused
+/// bits) }`, with no algorithm parameters (RFC 9881).
+const ML_DSA_87_SPKI_PREFIX: [u8; 22] = [
+    0x30, 0x82, 0x0a, 0x32, 0x30, 0x0b, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03,
+    0x13, 0x03, 0x82, 0x0a, 0x21, 0x00,
+];
+
+/// The length of an ML-DSA-87 public key.
+const ML_DSA_87_PUBLIC_KEY_LEN: usize = 2592;
+
+/// The length of an ML-DSA-87 SubjectPublicKeyInfo DER.
+const ML_DSA_87_SPKI_LEN: usize = ML_DSA_87_SPKI_PREFIX.len() + ML_DSA_87_PUBLIC_KEY_LEN;
 
 /// How many years after `notBefore` the self-signed certificate's `notAfter`
 /// lies.
@@ -123,15 +140,27 @@ pub enum CertificateGenerationError {
         /// The UTC year `notAfter` would fall in.
         year: i16,
     },
-    /// The certificate could not be encoded.
+    /// The certificate could not be encoded or signed.
     #[error("encoding the self-signed certificate")]
     Encoding(#[source] rcgen::Error),
+    /// The ML-DSA-87 key could not be derived from the seed.
+    #[error("deriving the ML-DSA-87 key from the seed")]
+    KeyDerivation,
 }
 
 /// An error encoding the endpoint's private key as PKCS#8.
 #[derive(Debug, thiserror::Error)]
 #[error("encoding the Ed25519 private key as PKCS#8")]
 pub struct PrivateKeyEncodingError(#[source] ed25519_dalek::pkcs8::Error);
+
+/// An error deriving the endpoint's ML-DSA-87 key from its seed or encoding
+/// it as PKCS#8.
+///
+/// It carries nothing from the key, so neither its `Debug` nor its `Display`
+/// can reveal the seed.
+#[derive(Debug, thiserror::Error)]
+#[error("encoding the ML-DSA-87 private key as PKCS#8")]
+pub struct MlDsa87PrivateKeyError;
 
 /// Returns the DER of an X.509 v3 certificate for the Ed25519 key `seed`,
 /// self-signed with that key.
@@ -159,49 +188,43 @@ pub fn endpoint_certificate(
     seed: &[u8; 32],
     now: Timestamp,
 ) -> Result<CertificateDer<'static>, CertificateGenerationError> {
-    let year = TimeZone::UTC.to_datetime(now).year();
-    if year < MIN_VALIDITY_YEAR {
-        return Err(CertificateGenerationError::NotBeforeTooEarly { year });
-    }
-    let after_year = year + VALIDITY_YEARS;
-    if after_year > MAX_VALIDITY_YEAR {
-        return Err(CertificateGenerationError::NotAfterTooLate { year: after_year });
-    }
-
-    // `as_second` truncates toward zero and a time before the epoch carries a
-    // negative fraction, so stepping back one second there rounds down.
-    let second = now.as_second() - i64::from(now.subsec_nanosecond() < 0);
-    // Both conversions are within range by the checks above: `time` covers
-    // years up to 9999, and February 29 is moved to the 28th before the year
-    // changes.
-    let not_before = time::OffsetDateTime::from_unix_timestamp(second)
-        .map_err(|_| CertificateGenerationError::NotBeforeTooEarly { year })?;
-    let not_after = if not_before.month() == time::Month::February
-        && not_before.day() == 29
-        && !time::util::is_leap_year(i32::from(after_year))
-    {
-        not_before.replace_day(28)
-    } else {
-        Ok(not_before)
-    }
-    .and_then(|date_time| date_time.replace_year(i32::from(after_year)))
-    .map_err(|_| CertificateGenerationError::NotAfterTooLate { year: after_year })?;
-
+    let validity = Validity::new(now)?;
     let key = Ed25519Signer::new(seed);
-    let spki = ed25519_spki(&key.public_key);
+    self_signed(&key, &ed25519_spki(&key.public_key), &validity)
+}
 
-    let mut params = rcgen::CertificateParams::default();
-    params.not_before = not_before;
-    params.not_after = not_after;
-    params.serial_number = Some(serial_number(&spki, second));
-    let mut name = rcgen::DistinguishedName::new();
-    name.push(rcgen::DnType::CommonName, ENDPOINT_COMMON_NAME);
-    params.distinguished_name = name;
-
-    let certificate = params
-        .self_signed(&key)
-        .map_err(CertificateGenerationError::Encoding)?;
-    Ok(certificate.der().clone())
+/// Returns the DER of an X.509 v3 certificate for the ML-DSA-87 key `seed`,
+/// self-signed with that key.
+///
+/// The key is the one FIPS 204 derives from the 32-byte seed `seed`. The
+/// certificate is that of [`endpoint_certificate`] with this key: the same
+/// validity rules and errors, the subject and issuer `CN=senta endpoint`, a
+/// serial number derived from the SubjectPublicKeyInfo and `notBefore`, and
+/// no extensions. Its SubjectPublicKeyInfo and both signature algorithms are
+/// ML-DSA-87 (OID 2.16.840.1.101.3.4.3.19, no parameters, RFC 9881).
+///
+/// The signature is hedged: `aws-lc-rs` mixes fresh randomness into every
+/// ML-DSA signature and offers no deterministic one. So the same key and time
+/// give the same tbsCertificate and signatureAlgorithm, but a different
+/// signatureValue on every call. The identity, the SPKI hash, depends on the
+/// seed alone; an endpoint keeps the seed and makes the certificate again.
+///
+/// # Errors
+///
+/// Returns [`CertificateGenerationError::NotBeforeTooEarly`] if `notBefore`
+/// would be before 1950-01-01T00:00:00Z,
+/// [`CertificateGenerationError::NotAfterTooLate`] if `notAfter` would be
+/// after 9999-12-31T23:59:59Z, [`CertificateGenerationError::KeyDerivation`]
+/// if the key could not be derived from `seed`, and
+/// [`CertificateGenerationError::Encoding`] if the certificate could not be
+/// encoded or signed.
+pub fn endpoint_ml_dsa_87_certificate(
+    seed: &[u8; 32],
+    now: Timestamp,
+) -> Result<CertificateDer<'static>, CertificateGenerationError> {
+    let validity = Validity::new(now)?;
+    let key = MlDsa87Signer::new(seed).ok_or(CertificateGenerationError::KeyDerivation)?;
+    self_signed(&key, &ml_dsa_87_spki(&key.public_key), &validity)
 }
 
 /// Returns the Ed25519 key `seed` as the PKCS#8 DER rustls loads a private
@@ -217,6 +240,95 @@ pub fn endpoint_private_key(
         .to_pkcs8_der()
         .map_err(PrivateKeyEncodingError)?;
     Ok(PrivatePkcs8KeyDer::from(document.as_bytes().to_vec()))
+}
+
+/// Returns the ML-DSA-87 key `seed` as the PKCS#8 DER rustls loads a private
+/// key from.
+///
+/// The DER is the PKCS#8 v1 seed form of RFC 9881: the 32-byte seed itself,
+/// as the `[0]` choice of the `privateKey`, which rustls' `aws-lc-rs` key
+/// provider loads as an ML-DSA-87 signer.
+///
+/// # Errors
+///
+/// Returns [`MlDsa87PrivateKeyError`] if the key could not be derived from
+/// `seed` or encoded.
+pub fn endpoint_ml_dsa_87_private_key(
+    seed: &[u8; 32],
+) -> Result<PrivatePkcs8KeyDer<'static>, MlDsa87PrivateKeyError> {
+    let key =
+        PqdsaKeyPair::from_seed(&ML_DSA_87_SIGNING, seed).map_err(|_| MlDsa87PrivateKeyError)?;
+    let document = key.to_pkcs8v1().map_err(|_| MlDsa87PrivateKeyError)?;
+    Ok(PrivatePkcs8KeyDer::from(document.as_ref().to_vec()))
+}
+
+/// The validity period of a self-signed endpoint certificate.
+struct Validity {
+    not_before: time::OffsetDateTime,
+    not_after: time::OffsetDateTime,
+    /// `notBefore` as seconds since the Unix epoch.
+    second: i64,
+}
+
+impl Validity {
+    /// Computes the validity period for `now`, or the error that rules it
+    /// out.
+    fn new(now: Timestamp) -> Result<Self, CertificateGenerationError> {
+        let year = TimeZone::UTC.to_datetime(now).year();
+        if year < MIN_VALIDITY_YEAR {
+            return Err(CertificateGenerationError::NotBeforeTooEarly { year });
+        }
+        let after_year = year + VALIDITY_YEARS;
+        if after_year > MAX_VALIDITY_YEAR {
+            return Err(CertificateGenerationError::NotAfterTooLate { year: after_year });
+        }
+
+        // `as_second` truncates toward zero and a time before the epoch
+        // carries a negative fraction, so stepping back one second there
+        // rounds down.
+        let second = now.as_second() - i64::from(now.subsec_nanosecond() < 0);
+        // Both conversions are within range by the checks above: `time`
+        // covers years up to 9999, and February 29 is moved to the 28th
+        // before the year changes.
+        let not_before = time::OffsetDateTime::from_unix_timestamp(second)
+            .map_err(|_| CertificateGenerationError::NotBeforeTooEarly { year })?;
+        let not_after = if not_before.month() == time::Month::February
+            && not_before.day() == 29
+            && !time::util::is_leap_year(i32::from(after_year))
+        {
+            not_before.replace_day(28)
+        } else {
+            Ok(not_before)
+        }
+        .and_then(|date_time| date_time.replace_year(i32::from(after_year)))
+        .map_err(|_| CertificateGenerationError::NotAfterTooLate { year: after_year })?;
+        Ok(Self {
+            not_before,
+            not_after,
+            second,
+        })
+    }
+}
+
+/// Encodes the self-signed endpoint certificate of `key`, whose
+/// SubjectPublicKeyInfo DER is `spki`, valid for `validity`.
+fn self_signed<K: rcgen::SigningKey>(
+    key: &K,
+    spki: &[u8],
+    validity: &Validity,
+) -> Result<CertificateDer<'static>, CertificateGenerationError> {
+    let mut params = rcgen::CertificateParams::default();
+    params.not_before = validity.not_before;
+    params.not_after = validity.not_after;
+    params.serial_number = Some(serial_number(spki, validity.second));
+    let mut name = rcgen::DistinguishedName::new();
+    name.push(rcgen::DnType::CommonName, ENDPOINT_COMMON_NAME);
+    params.distinguished_name = name;
+
+    let certificate = params
+        .self_signed(key)
+        .map_err(CertificateGenerationError::Encoding)?;
+    Ok(certificate.der().clone())
 }
 
 /// An Ed25519 key that signs the certificate rcgen encodes.
@@ -255,9 +367,52 @@ impl rcgen::SigningKey for Ed25519Signer {
     }
 }
 
+/// An ML-DSA-87 key that signs the certificate rcgen encodes.
+struct MlDsa87Signer {
+    key: PqdsaKeyPair,
+    public_key: [u8; ML_DSA_87_PUBLIC_KEY_LEN],
+}
+
+impl MlDsa87Signer {
+    /// Derives the key from `seed`, or returns `None` if `aws-lc-rs` cannot.
+    fn new(seed: &[u8; 32]) -> Option<Self> {
+        let key = PqdsaKeyPair::from_seed(&ML_DSA_87_SIGNING, seed).ok()?;
+        let public_key = key.public_key().as_ref().try_into().ok()?;
+        Some(Self { key, public_key })
+    }
+}
+
+impl fmt::Debug for MlDsa87Signer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MlDsa87Signer(<redacted>)")
+    }
+}
+
+impl rcgen::PublicKeyData for MlDsa87Signer {
+    fn der_bytes(&self) -> &[u8] {
+        &self.public_key
+    }
+
+    fn algorithm(&self) -> &'static rcgen::SignatureAlgorithm {
+        &rcgen::PKCS_ML_DSA_87
+    }
+}
+
+impl rcgen::SigningKey for MlDsa87Signer {
+    fn sign(&self, msg: &[u8]) -> Result<Vec<u8>, rcgen::Error> {
+        let mut signature = vec![0; ML_DSA_87_SIGNING.signature_len()];
+        let len = self
+            .key
+            .sign(msg, &mut signature)
+            .map_err(|_| rcgen::Error::RemoteKeyError)?;
+        signature.truncate(len);
+        Ok(signature)
+    }
+}
+
 /// Derives a positive, minimally encoded 16-byte serial number from the
-/// certificate's inputs.
-fn serial_number(spki: &[u8; ED25519_SPKI_LEN], not_before: i64) -> rcgen::SerialNumber {
+/// certificate's SubjectPublicKeyInfo DER and `notBefore`.
+fn serial_number(spki: &[u8], not_before: i64) -> rcgen::SerialNumber {
     let digest = Sha256::new()
         .chain_update(spki)
         .chain_update(not_before.to_be_bytes())
@@ -300,10 +455,31 @@ pub fn spki_hash_from_ed25519_public_key(public_key: &[u8; 32]) -> [u8; 32] {
     sha256(&ed25519_spki(public_key))
 }
 
+/// Returns the SHA-256 of the SubjectPublicKeyInfo DER of the ML-DSA-87
+/// public key `public_key` (OID 2.16.840.1.101.3.4.3.19, no parameters, RFC
+/// 9881).
+///
+/// `public_key` is the raw 2592-byte key, as a registered key's
+/// `jws::PublicKey::as_ml_dsa_87_bytes` gives it.
+#[must_use]
+pub fn spki_hash_from_ml_dsa_87_public_key(
+    public_key: &[u8; ML_DSA_87_PUBLIC_KEY_LEN],
+) -> [u8; 32] {
+    sha256(&ml_dsa_87_spki(public_key))
+}
+
 fn ed25519_spki(public_key: &[u8; ED25519_PUBLIC_KEY_LEN]) -> [u8; ED25519_SPKI_LEN] {
     let mut spki = [0_u8; ED25519_SPKI_LEN];
     let (prefix, key) = spki.split_at_mut(ED25519_SPKI_PREFIX.len());
     prefix.copy_from_slice(&ED25519_SPKI_PREFIX);
+    key.copy_from_slice(public_key);
+    spki
+}
+
+fn ml_dsa_87_spki(public_key: &[u8; ML_DSA_87_PUBLIC_KEY_LEN]) -> [u8; ML_DSA_87_SPKI_LEN] {
+    let mut spki = [0_u8; ML_DSA_87_SPKI_LEN];
+    let (prefix, key) = spki.split_at_mut(ML_DSA_87_SPKI_PREFIX.len());
+    prefix.copy_from_slice(&ML_DSA_87_SPKI_PREFIX);
     key.copy_from_slice(public_key);
     spki
 }
@@ -336,8 +512,8 @@ pub enum PeerIdentityError {
 ///
 /// The hash is the endpoint's identity only when `conn` was made from a
 /// configuration [`ingress_server_config`] returned: then the connection's
-/// Ed25519 CertificateVerify was verified against that certificate's key in
-/// a full handshake. On a connection made any other way it is just a hash.
+/// Ed25519 or ML-DSA-87 CertificateVerify was verified against that
+/// certificate's key in a full handshake. On a connection made any other way it is just a hash.
 ///
 /// # Errors
 ///
@@ -370,6 +546,10 @@ pub enum ClientVerifierError {
     /// maps one that is not Ed25519.
     #[error("the crypto provider has no Ed25519 signature verification")]
     NoEd25519,
+    /// The provider maps no algorithm to the ML-DSA-87 signature scheme, or
+    /// maps one that is not ML-DSA-87.
+    #[error("the crypto provider has no ML-DSA-87 signature verification")]
+    NoMlDsa87,
 }
 
 /// The ingress's verifier of endpoint client certificates.
@@ -377,62 +557,91 @@ pub enum ClientVerifierError {
 /// An endpoint's certificate is self-signed and chains to nothing, so no
 /// chain is verified, deliberately. The verifier accepts any end-entity
 /// certificate that parses as X.509 and whose SubjectPublicKeyInfo is exactly
-/// an Ed25519 key (OID 1.3.101.112, no parameters, a 32-byte key). It does
-/// not look at the certificate's signature, issuer, intermediates, validity
-/// period or subject, nor at the active list.
+/// an Ed25519 key (OID 1.3.101.112, no parameters, a 32-byte key) or exactly
+/// an ML-DSA-87 key (OID 2.16.840.1.101.3.4.3.19, no parameters, a 2592-byte
+/// key). It does not look at the certificate's signature, issuer,
+/// intermediates, validity period or subject, nor at the active list.
 ///
 /// What it does verify is the CertificateVerify of the handshake, with
-/// Ed25519 only: that is the proof the client holds the certificate's key.
-/// The identity is the SPKI hash ([`peer_spki_hash`]), and the active list
-/// decides what that identity may do after the handshake.
+/// Ed25519 or ML-DSA-87 only, the one the signature scheme names: that is the
+/// proof the client holds the certificate's key. The identity is the SPKI
+/// hash ([`peer_spki_hash`]), and the active list decides what that identity
+/// may do after the handshake.
 #[derive(Debug)]
 pub struct EndpointClientVerifier {
-    algorithms: WebPkiSupportedAlgorithms,
+    ed25519: WebPkiSupportedAlgorithms,
+    ml_dsa_87: WebPkiSupportedAlgorithms,
 }
 
 impl EndpointClientVerifier {
-    /// Creates a verifier that verifies signatures with the Ed25519
-    /// algorithm of `provider`.
+    /// Creates a verifier that verifies signatures with the Ed25519 and
+    /// ML-DSA-87 algorithms of `provider`.
     ///
     /// # Errors
     ///
     /// Returns [`ClientVerifierError::NoEd25519`] if `provider` maps no
     /// signature verification algorithm to the Ed25519 signature scheme, or
-    /// maps one that is not Ed25519.
+    /// maps one that is not Ed25519, and [`ClientVerifierError::NoMlDsa87`]
+    /// if it likewise lacks ML-DSA-87, as rustls' `ring` provider does.
+    /// Ed25519 is checked first, so a provider lacking both gets
+    /// [`ClientVerifierError::NoEd25519`].
     pub fn new(provider: &CryptoProvider) -> Result<Self, ClientVerifierError> {
         let mapping = provider.signature_verification_algorithms.mapping;
-        let index = mapping
-            .iter()
-            .position(|(scheme, _)| *scheme == SignatureScheme::ED25519)
+        let ed25519 = single_scheme(mapping, SignatureScheme::ED25519, alg_id::ED25519)
             .ok_or(ClientVerifierError::NoEd25519)?;
-        // A subslice of the provider's `'static` mapping: rustls' algorithm
-        // list needs `'static` slices, and this one holds only Ed25519.
-        let ed25519_mapping = mapping
-            .get(index..=index)
-            .ok_or(ClientVerifierError::NoEd25519)?;
-        let &[(_, algorithms)] = ed25519_mapping else {
-            return Err(ClientVerifierError::NoEd25519);
-        };
-        if algorithms.is_empty() || !algorithms.iter().all(|alg| is_ed25519(*alg)) {
-            return Err(ClientVerifierError::NoEd25519);
-        }
-        Ok(Self {
-            algorithms: WebPkiSupportedAlgorithms {
-                all: algorithms,
-                mapping: ed25519_mapping,
-            },
-        })
+        let ml_dsa_87 = single_scheme(mapping, SignatureScheme::ML_DSA_87, alg_id::ML_DSA_87)
+            .ok_or(ClientVerifierError::NoMlDsa87)?;
+        Ok(Self { ed25519, ml_dsa_87 })
     }
 }
 
-fn is_ed25519(alg: &dyn SignatureVerificationAlgorithm) -> bool {
-    alg.public_key_alg_id() == alg_id::ED25519 && alg.signature_alg_id() == alg_id::ED25519
+/// Returns the algorithms `mapping` gives `scheme`, as an algorithm list of
+/// that one scheme, if there are some and every one of them both takes a
+/// key of `alg` and signs with `alg`.
+///
+/// The list is a subslice of the provider's `'static` mapping: rustls'
+/// algorithm list needs `'static` slices, and this one holds only `scheme`.
+fn single_scheme(
+    mapping: &'static [(
+        SignatureScheme,
+        &'static [&'static dyn SignatureVerificationAlgorithm],
+    )],
+    scheme: SignatureScheme,
+    alg: rustls::pki_types::AlgorithmIdentifier,
+) -> Option<WebPkiSupportedAlgorithms> {
+    let index = mapping.iter().position(|(s, _)| *s == scheme)?;
+    let entry = mapping.get(index..=index)?;
+    let &[(_, algorithms)] = entry else {
+        return None;
+    };
+    let matches = |a: &&dyn SignatureVerificationAlgorithm| {
+        a.public_key_alg_id() == alg && a.signature_alg_id() == alg
+    };
+    if algorithms.is_empty() || !algorithms.iter().all(matches) {
+        return None;
+    }
+    Some(WebPkiSupportedAlgorithms {
+        all: algorithms,
+        mapping: entry,
+    })
 }
 
-/// The client certificate's key is not Ed25519.
+/// Returns whether `spki` is exactly an Ed25519 or an ML-DSA-87
+/// SubjectPublicKeyInfo: the prefix of its algorithm, then a key of its
+/// length.
+///
+/// The key's bytes are not looked at beyond their length: any 2592 bytes
+/// encode some ML-DSA-87 key, and the CertificateVerify proves the client
+/// holds it.
+fn is_endpoint_spki(spki: &[u8]) -> bool {
+    (spki.len() == ED25519_SPKI_LEN && spki.starts_with(&ED25519_SPKI_PREFIX))
+        || (spki.len() == ML_DSA_87_SPKI_LEN && spki.starts_with(&ML_DSA_87_SPKI_PREFIX))
+}
+
+/// The client certificate's key is neither Ed25519 nor ML-DSA-87.
 #[derive(Debug, thiserror::Error)]
-#[error("the client certificate's key is not Ed25519")]
-struct NotEd25519;
+#[error("the client certificate's key is neither Ed25519 nor ML-DSA-87")]
+struct NotEndpointKey;
 
 impl ClientCertVerifier for EndpointClientVerifier {
     fn offer_client_auth(&self) -> bool {
@@ -455,11 +664,9 @@ impl ClientCertVerifier for EndpointClientVerifier {
     ) -> Result<ClientCertVerified, rustls::Error> {
         let parsed = webpki::EndEntityCert::try_from(end_entity)
             .map_err(|_| rustls::Error::InvalidCertificate(CertificateError::BadEncoding))?;
-        let spki = parsed.subject_public_key_info();
-        let spki = spki.as_ref();
-        if spki.len() != ED25519_SPKI_LEN || !spki.starts_with(&ED25519_SPKI_PREFIX) {
+        if !is_endpoint_spki(parsed.subject_public_key_info().as_ref()) {
             return Err(rustls::Error::InvalidCertificate(CertificateError::Other(
-                OtherError(Arc::new(NotEd25519)),
+                OtherError(Arc::new(NotEndpointKey)),
             )));
         }
         Ok(ClientCertVerified::assertion())
@@ -482,11 +689,22 @@ impl ClientCertVerifier for EndpointClientVerifier {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.algorithms)
+        // Each scheme is checked with its own algorithm list only, so a key
+        // of one algorithm never verifies a signature claiming the other.
+        let algorithms = match dss.scheme {
+            SignatureScheme::ED25519 => &self.ed25519,
+            SignatureScheme::ML_DSA_87 => &self.ml_dsa_87,
+            _ => {
+                return Err(rustls::Error::PeerMisbehaved(
+                    PeerMisbehaved::SignedHandshakeWithUnadvertisedSigScheme,
+                ));
+            }
+        };
+        rustls::crypto::verify_tls13_signature(message, cert, dss, algorithms)
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        vec![SignatureScheme::ED25519]
+        vec![SignatureScheme::ED25519, SignatureScheme::ML_DSA_87]
     }
 }
 
@@ -514,9 +732,9 @@ pub enum ServerConfigError {
 ///
 /// # Errors
 ///
-/// Returns [`ServerConfigError::Verifier`] if `provider` has no Ed25519
-/// signature verification, and [`ServerConfigError::Rustls`] if rustls
-/// rejects the provider, the chain or the key.
+/// Returns [`ServerConfigError::Verifier`] if `provider` has no Ed25519 or
+/// no ML-DSA-87 signature verification, and [`ServerConfigError::Rustls`] if
+/// rustls rejects the provider, the chain or the key.
 pub fn ingress_server_config(
     provider: Arc<CryptoProvider>,
     cert_chain: Vec<CertificateDer<'static>>,
@@ -800,3 +1018,6 @@ pub fn expected_server_name(expected_name: &str) -> Result<ServerName<'static>, 
         .map_err(|_| ExpectedNameError::InvalidDnsName)?;
     Ok(ServerName::DnsName(name))
 }
+
+#[cfg(test)]
+mod tests;
