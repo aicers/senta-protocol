@@ -49,7 +49,11 @@ const HEADER_KID: &str = "kid";
 const HEADER_MEMBERS: &[&str] = &[HEADER_ALG, HEADER_TYP, HEADER_KID];
 
 /// A supported JWS signature algorithm.
+///
+/// New algorithms may be added in a minor release, so a `match` outside
+/// this crate needs a wildcard arm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Algorithm {
     /// The `EdDSA` JWS algorithm using Ed25519.
     EdDsa,

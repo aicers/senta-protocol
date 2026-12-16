@@ -206,6 +206,10 @@ fn read_keys(entries: &[KeyEntry], report: &mut Report<'_>) -> BTreeMap<String, 
         let derived = match public.algorithm() {
             Algorithm::EdDsa => TestKey::from_seed(&seed).public_key(),
             Algorithm::MlDsa87 => MlDsa87TestKey::from_seed(&seed).public_key(),
+            other => {
+                report.fail(&at, format!("no test key for algorithm {other:?}"));
+                continue;
+            }
         };
         if public != derived {
             report.fail(&at, "the JWK is not the public key of the seed");
@@ -380,6 +384,10 @@ fn run_jws(case: &JwsCase, keys: &BTreeMap<String, Key>, report: &mut Report<'_>
         let signed = match key.public.algorithm() {
             Algorithm::EdDsa => TestKey::from_seed(&key.seed).sign_raw(&header, &payload),
             Algorithm::MlDsa87 => MlDsa87TestKey::from_seed(&key.seed).sign_raw(&header, &payload),
+            other => {
+                report.fail(at, format!("no test key for algorithm {other:?}"));
+                return;
+            }
         };
         if signed != compact {
             report.fail(
