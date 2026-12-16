@@ -213,6 +213,11 @@ fn receive_command(jws: String, expected: J, last_seq: Option<u64>) -> Step {
 }
 
 fn finish_command(id: &str, last_seq: Option<u64>) -> Step {
+    finish_command_at(id, now(), last_seq)
+}
+
+/// Finishes the command `id` as `done` at the endpoint's clock `at`.
+fn finish_command_at(id: &str, at: jiff::Timestamp, last_seq: Option<u64>) -> Step {
     step(
         Action::FinishCommand,
         StepInput {
@@ -220,8 +225,26 @@ fn finish_command(id: &str, last_seq: Option<u64>) -> Step {
             result: Some(tag("done")),
             ..StepInput::default()
         },
-        StepEnv::default(),
+        StepEnv {
+            now: Some(rfc3339(at)),
+            ..StepEnv::default()
+        },
         ok(),
+        seq_state(last_seq),
+    )
+}
+
+/// Prunes at the endpoint's clock `at`, expecting the `command_id`s
+/// `pruned` to be removed, in order.
+fn prune(at: jiff::Timestamp, pruned: &[String], last_seq: Option<u64>) -> Step {
+    step(
+        Action::Prune,
+        StepInput::default(),
+        StepEnv {
+            now: Some(rfc3339(at)),
+            ..StepEnv::default()
+        },
+        J::arr(pruned.iter().map(J::str)),
         seq_state(last_seq),
     )
 }
@@ -1019,6 +1042,75 @@ fn command_cases(ring: &mut KeyRing) -> Vec<SequenceCase> {
             (kind == "diagnose").then_some(number),
         ));
         cases.push(seq.finish(name, "Kind-specific command lifetime validation."));
+    }
+    cases.extend(prune_cases(ring));
+    cases
+}
+
+/// The retention of command records: a running record is never pruned,
+/// and a finished one is pruned once `now` is past an hour after the later
+/// of its `expires_at` and the time it finished.
+fn prune_cases(ring: &mut KeyRing) -> Vec<SequenceCase> {
+    let second = SignedDuration::from_secs(1);
+    let hour = SignedDuration::from_hours(1);
+    let mut cases = Vec::new();
+    for (name, description, finished_after_expiry) in [
+        (
+            "prune_keeps_running_records",
+            "A running record stays past an hour after its expires_at, however long; once finished it is pruned an hour after it finished.",
+            None,
+        ),
+        (
+            "prune_a_late_finish",
+            "A record finished three hours after its expires_at is kept until an hour after it finished, and pruned just after.",
+            Some(SignedDuration::from_hours(3)),
+        ),
+        (
+            "prune_an_early_finish",
+            "A record finished before its expires_at is kept until an hour after expires_at, and pruned just after.",
+            Some(SignedDuration::ZERO),
+        ),
+    ] {
+        let mut seq = Seq::new(ring);
+        seq.enroll();
+        let at = seq.issuer.tick();
+        let number = seq.issuer.number(&format!("command:{ENDPOINT}"), at);
+        let id = command_id(40);
+        let content = fixtures::command(&CommandSpec {
+            command_id: &id,
+            endpoint_id: ENDPOINT,
+            seq: number,
+            issued_at: at,
+            epoch: EPOCH,
+        });
+        let expires_at = at + hour;
+        let signed = seq.sign(Typ::Command, &customer_kid(1), &content);
+        let last = Some(number);
+        seq.push(receive_command(signed, execute(), last));
+        let pruned = [id.clone()];
+        match finished_after_expiry {
+            None => {
+                let finished_at = expires_at + SignedDuration::from_hours(48);
+                seq.push(prune(expires_at + hour + second, &[], last))
+                    .push(prune(finished_at, &[], last))
+                    .push(finish_command_at(&id, finished_at, last))
+                    .push(prune(finished_at + hour, &[], last))
+                    .push(prune(finished_at + hour + second, &pruned, last));
+            }
+            Some(delay) if delay.is_zero() => {
+                seq.push(finish_command_at(&id, now(), last))
+                    .push(prune(expires_at + hour, &[], last))
+                    .push(prune(expires_at + hour + second, &pruned, last));
+            }
+            Some(delay) => {
+                let finished_at = expires_at + delay;
+                seq.push(finish_command_at(&id, finished_at, last))
+                    .push(prune(expires_at + hour + second, &[], last))
+                    .push(prune(finished_at + hour, &[], last))
+                    .push(prune(finished_at + hour + second, &pruned, last));
+            }
+        }
+        cases.push(seq.finish(name, description));
     }
     cases
 }

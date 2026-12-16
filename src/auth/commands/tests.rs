@@ -384,9 +384,14 @@ impl CommandStore for TestStore {
         Ok(())
     }
 
-    fn finish(&mut self, command_id: LowerUuid, result: &CommandResultKind) -> Result<(), Down> {
+    fn finish(
+        &mut self,
+        command_id: LowerUuid,
+        result: &CommandResultKind,
+        finished_at: Timestamp,
+    ) -> Result<(), Down> {
         self.check(Op::Finish)?;
-        self.inner.finish(command_id, result).unwrap();
+        self.inner.finish(command_id, result, finished_at).unwrap();
         Ok(())
     }
 
@@ -395,9 +400,12 @@ impl CommandStore for TestStore {
         command_id: LowerUuid,
         expires_at: Timestamp,
         result: &CommandResultKind,
+        finished_at: Timestamp,
     ) -> Result<(), Down> {
         self.check(Op::Reject)?;
-        self.inner.reject(command_id, expires_at, result).unwrap();
+        self.inner
+            .reject(command_id, expires_at, result, finished_at)
+            .unwrap();
         Ok(())
     }
 
@@ -491,8 +499,27 @@ fn receive(machine: &mut Machine, trust: &TrustState, cmd: &Cmd) -> CommandVerdi
     receive_at(machine, trust, cmd, now())
 }
 
-fn record(expires_at: Timestamp, status: RecordStatus) -> CommandRecord {
-    CommandRecord { expires_at, status }
+/// A running record expiring at `expires_at`.
+fn running(expires_at: Timestamp) -> CommandRecord {
+    CommandRecord {
+        expires_at,
+        finished_at: None,
+        status: RecordStatus::Running,
+    }
+}
+
+/// A record expiring at `expires_at` that finished at `finished_at` with
+/// `result`.
+fn finished(
+    expires_at: Timestamp,
+    finished_at: Timestamp,
+    result: CommandResultKind,
+) -> CommandRecord {
+    CommandRecord {
+        expires_at,
+        finished_at: Some(finished_at),
+        status: RecordStatus::Finished(result),
+    }
 }
 
 // --- acceptance and results --------------------------------------------------
@@ -511,25 +538,19 @@ fn diagnose_runs_and_its_result_is_recorded() {
     assert_eq!(verdict.command_id(), Some(cmd.id()));
     assert_eq!(ctl.take(), [Op::Accept]);
     assert_eq!(m.last_seq(), Some(7));
-    assert_eq!(
-        m.record(cmd.id()),
-        Some(&record(cmd.expires_at, RecordStatus::Running))
-    );
+    assert_eq!(m.record(cmd.id()), Some(&running(cmd.expires_at)));
 
-    m.finish(cmd.id(), CommandResultKind::Done).unwrap();
+    m.finish(cmd.id(), CommandResultKind::Done, now()).unwrap();
     assert_eq!(ctl.take(), [Op::Finish]);
     assert_eq!(
         m.record(cmd.id()),
-        Some(&record(
-            cmd.expires_at,
-            RecordStatus::Finished(CommandResultKind::Done)
-        ))
+        Some(&finished(cmd.expires_at, now(), CommandResultKind::Done))
     );
     assert_eq!(m.state(), &stored(&m));
 
     let other = Cmd::new(2, 8);
     execute(&mut m, &trust, &other);
-    m.finish(other.id(), failed("disk full")).unwrap();
+    m.finish(other.id(), failed("disk full"), now()).unwrap();
     assert_eq!(
         m.record(other.id()).unwrap().status,
         RecordStatus::Finished(failed("disk full"))
@@ -560,8 +581,8 @@ fn a_recorded_command_returns_its_stored_result_whatever_it_is() {
     let expired = Cmd::new(3, 50).window(t0() - hours(5), t0() - hours(4));
     execute(&mut m, &trust, &done);
     execute(&mut m, &trust, &fail);
-    m.finish(done.id(), CommandResultKind::Done).unwrap();
-    m.finish(fail.id(), failed("boom")).unwrap();
+    m.finish(done.id(), CommandResultKind::Done, now()).unwrap();
+    m.finish(fail.id(), failed("boom"), now()).unwrap();
     assert_eq!(
         receive(&mut m, &trust, &expired),
         report(&expired, rejected(DocumentResult::Expired))
@@ -638,9 +659,10 @@ fn each_step_ends_the_judgement_and_writes_only_its_batch() {
     assert_eq!(m.last_seq(), Some(10));
     assert_eq!(
         m.record(stale.id()),
-        Some(&record(
+        Some(&finished(
             stale.expires_at,
-            RecordStatus::Finished(rejected(DocumentResult::Stale))
+            now(),
+            rejected(DocumentResult::Stale)
         ))
     );
 
@@ -923,7 +945,7 @@ fn a_restored_state_machine_does_not_run_a_command_again() {
     );
 
     // After the result.
-    m.finish(cmd.id(), failed("no space")).unwrap();
+    m.finish(cmd.id(), failed("no space"), now()).unwrap();
     let mut m = restart(m);
     assert_eq!(
         receive(&mut m, &trust, &cmd),
@@ -957,10 +979,7 @@ fn a_restored_state_after_reconciliation_has_the_new_epoch_and_no_floor() {
     let mut m = restart(m);
     assert_eq!(m.epoch(), 2);
     assert_eq!(m.last_seq(), None);
-    assert_eq!(
-        m.record(cmd.id()),
-        Some(&record(cmd.expires_at, RecordStatus::Running))
-    );
+    assert_eq!(m.record(cmd.id()), Some(&running(cmd.expires_at)));
 
     // The same command again: of the old epoch, so not run, and nothing
     // written. A command of the new epoch under the old floor runs.
@@ -1088,10 +1107,7 @@ fn a_failed_acceptance_after_reconciliation_keeps_the_reconciliation() {
     for state in [stored(&m), m.state().clone()] {
         assert_eq!(state.epoch, 2);
         assert_eq!(state.last_seq, None);
-        assert_eq!(
-            state.records.get(&old.id()),
-            Some(&record(old.expires_at, RecordStatus::Running))
-        );
+        assert_eq!(state.records.get(&old.id()), Some(&running(old.expires_at)));
         assert_eq!(state.records.get(&cmd.id()), None);
     }
     ctl.recover();
@@ -1107,6 +1123,10 @@ fn failed_writes_of_the_other_batches_change_nothing() {
     let (mut m, ctl) = machine(&trust);
     let cmd = Cmd::new(1, 10);
     execute(&mut m, &trust, &cmd);
+    // A finished record for the pruning to remove.
+    let done = Cmd::new(4, 11);
+    execute(&mut m, &trust, &done);
+    m.finish(done.id(), CommandResultKind::Done, now()).unwrap();
     ctl.take();
     let before = stored(&m);
     ctl.fail(&[Op::Reject, Op::Finish, Op::Prune, Op::ResetEpoch]);
@@ -1116,7 +1136,7 @@ fn failed_writes_of_the_other_batches_change_nothing() {
         Err(CommandError::Store(Down))
     ));
     assert!(matches!(
-        m.finish(cmd.id(), CommandResultKind::Done),
+        m.finish(cmd.id(), CommandResultKind::Done, now()),
         Err(CommandError::Store(Down))
     ));
     assert!(matches!(
@@ -1148,13 +1168,13 @@ fn finishing_needs_a_running_command_and_a_completion() {
     let stale = Cmd::new(3, 1);
     execute(&mut m, &trust, &running);
     execute(&mut m, &trust, &done);
-    m.finish(done.id(), CommandResultKind::Done).unwrap();
+    m.finish(done.id(), CommandResultKind::Done, now()).unwrap();
     receive(&mut m, &trust, &stale);
     ctl.take();
     let before = stored(&m);
 
     for command_id in [cid(99), done.id(), stale.id()] {
-        let error = m.finish(command_id, failed("late")).unwrap_err();
+        let error = m.finish(command_id, failed("late"), now()).unwrap_err();
         assert!(
             matches!(error, CommandError::NotRunning { command_id: seen } if seen == command_id)
         );
@@ -1165,7 +1185,7 @@ fn finishing_needs_a_running_command_and_a_completion() {
         CommandResultKind::Other("paused".to_owned()),
     ] {
         assert!(matches!(
-            m.finish(running.id(), result),
+            m.finish(running.id(), result, now()),
             Err(CommandError::NotACompletion)
         ));
     }
@@ -1183,30 +1203,231 @@ fn finishing_needs_a_running_command_and_a_completion() {
 fn pruning_removes_only_records_past_retention() {
     let trust = installed();
     let (mut m, ctl) = machine(&trust);
-    // Expiring at t0 + 1h, t0 + 2h and t0 + 3h; the first stays running.
+    // Expiring at t0 + 1h, t0 + 2h and t0 + 3h; the first stays running,
+    // the other two finish at `now()`, before they expire.
     let first = Cmd::new(1, 1);
     let second = Cmd::new(2, 2).window(t0(), t0() + hours(2));
     let third = Cmd::new(3, 3).window(t0(), t0() + hours(3));
     for cmd in [&first, &second, &third] {
         execute(&mut m, &trust, cmd);
     }
-    m.finish(second.id(), CommandResultKind::Done).unwrap();
+    m.finish(second.id(), CommandResultKind::Done, now())
+        .unwrap();
+    m.finish(third.id(), failed("boom"), now()).unwrap();
     ctl.take();
 
     // Nothing past retention: nothing written.
     assert!(m.prune(first.expires_at + hours(1)).unwrap().is_empty());
     assert!(ctl.take().is_empty());
 
-    // At exactly t0 + 3h the second is on its edge and stays.
+    // At exactly t0 + 3h the second is on its edge and stays; the first,
+    // running, stays whatever the time.
     let at = second.expires_at + hours(1);
-    assert_eq!(m.prune(at).unwrap(), [first.id()]);
-    assert_eq!(ctl.take(), [Op::Prune]);
-    assert_eq!(m.record(first.id()), None);
-    assert!(m.record(second.id()).is_some());
+    assert!(m.prune(at).unwrap().is_empty());
+    assert!(ctl.take().is_empty());
     assert_eq!(m.prune(at + NS).unwrap(), [second.id()]);
+    assert_eq!(ctl.take(), [Op::Prune]);
+    assert_eq!(m.record(second.id()), None);
+    assert!(m.record(first.id()).is_some());
     assert!(m.record(third.id()).is_some());
+    assert_eq!(
+        m.prune(third.expires_at + hours(1) + NS).unwrap(),
+        [third.id()]
+    );
+    assert_eq!(m.record(first.id()), Some(&running(first.expires_at)));
     assert_eq!(m.state(), &stored(&m));
     assert_eq!(m.last_seq(), Some(3));
+}
+
+#[test]
+fn prune_keeps_running_records() {
+    let trust = installed();
+    let (mut m, ctl) = machine(&trust);
+    let cmd = Cmd::new(1, 1);
+    execute(&mut m, &trust, &cmd);
+    ctl.take();
+
+    // Long past `expires_at + 1 hour`, the running record stays.
+    for at in [
+        cmd.expires_at + hours(1) + NS,
+        cmd.expires_at + hours(24),
+        cmd.expires_at + hours(24 * 365),
+    ] {
+        assert!(m.prune(at).unwrap().is_empty());
+        assert_eq!(m.record(cmd.id()), Some(&running(cmd.expires_at)));
+    }
+    assert!(ctl.take().is_empty());
+    let mut m = restart(m);
+    assert_eq!(
+        receive(&mut m, &trust, &cmd),
+        report(&cmd, CommandResultKind::AlreadyDone)
+    );
+
+    // The finish after that succeeds, and the record is then kept an hour
+    // after it.
+    let finished_at = cmd.expires_at + hours(30);
+    m.finish(cmd.id(), failed("interrupted"), finished_at)
+        .unwrap();
+    assert_eq!(ctl.take(), [Op::Finish]);
+    assert_eq!(
+        m.record(cmd.id()),
+        Some(&finished(
+            cmd.expires_at,
+            finished_at,
+            failed("interrupted")
+        ))
+    );
+    assert!(m.prune(finished_at + hours(1)).unwrap().is_empty());
+    assert_eq!(m.prune(finished_at + hours(1) + NS).unwrap(), [cmd.id()]);
+    assert_eq!(m.state(), &stored(&m));
+}
+
+#[test]
+fn a_late_finish_is_kept_until_an_hour_after_it() {
+    let trust = installed();
+    let (mut m, ctl) = machine(&trust);
+    let cmd = Cmd::new(1, 1);
+    execute(&mut m, &trust, &cmd);
+    // Finished two hours after `expires_at + 1 hour`.
+    let finished_at = cmd.expires_at + hours(3);
+    m.finish(cmd.id(), CommandResultKind::Done, finished_at)
+        .unwrap();
+    ctl.take();
+
+    for at in [
+        cmd.expires_at + hours(1) + NS,
+        finished_at,
+        finished_at + hours(1),
+    ] {
+        assert!(m.prune(at).unwrap().is_empty(), "pruned at {at}");
+        assert!(m.record(cmd.id()).is_some());
+    }
+    assert!(ctl.take().is_empty());
+    assert_eq!(m.prune(finished_at + hours(1) + NS).unwrap(), [cmd.id()]);
+    assert_eq!(ctl.take(), [Op::Prune]);
+    assert_eq!(m.record(cmd.id()), None);
+}
+
+#[test]
+fn an_early_finish_is_kept_until_an_hour_after_expiry() {
+    let trust = installed();
+    let (mut m, ctl) = machine(&trust);
+    let done = Cmd::new(1, 10);
+    execute(&mut m, &trust, &done);
+    m.finish(done.id(), CommandResultKind::Done, now()).unwrap();
+    // Rejected at `now()`: below the floor, and past its window.
+    let stale = Cmd::new(2, 5);
+    assert_eq!(
+        receive(&mut m, &trust, &stale),
+        report(&stale, rejected(DocumentResult::Stale))
+    );
+    let expired = Cmd::new(3, 20).window(t0() - hours(4), t0() - hours(3));
+    assert_eq!(
+        receive(&mut m, &trust, &expired),
+        report(&expired, rejected(DocumentResult::Expired))
+    );
+    assert_eq!(
+        m.record(expired.id()),
+        Some(&finished(
+            expired.expires_at,
+            now(),
+            rejected(DocumentResult::Expired)
+        ))
+    );
+    ctl.take();
+
+    // The expired one was rejected after its `expires_at`, so it is kept an
+    // hour after the rejection.
+    let rejected_edge = now() + hours(1);
+    assert!(m.prune(rejected_edge).unwrap().is_empty());
+    assert_eq!(m.prune(rejected_edge + NS).unwrap(), [expired.id()]);
+    // The other two finished before `expires_at`: kept an hour after it.
+    let edge = done.expires_at + hours(1);
+    assert!(m.prune(edge).unwrap().is_empty());
+    let mut pruned = m.prune(edge + NS).unwrap();
+    pruned.sort_unstable();
+    let mut expected = vec![done.id(), stale.id()];
+    expected.sort_unstable();
+    assert_eq!(pruned, expected);
+    assert!(m.state().records.is_empty());
+    assert_eq!(m.state(), &stored(&m));
+}
+
+/// A store that gives back the state it was made with, as a caller's store
+/// may: here, a finished record with no `finished_at`.
+struct GivenState(StoredCommandState);
+
+impl CommandStore for GivenState {
+    type Error = std::convert::Infallible;
+
+    fn load(&self) -> Result<Option<StoredCommandState>, Self::Error> {
+        Ok(Some(self.0.clone()))
+    }
+
+    fn create(&mut self, endpoint_id: LowerUuid, epoch: u64) -> Result<(), Self::Error> {
+        self.0 = StoredCommandState::new(endpoint_id, epoch);
+        Ok(())
+    }
+
+    fn accept(
+        &mut self,
+        seq: u64,
+        command_id: LowerUuid,
+        expires_at: Timestamp,
+    ) -> Result<(), Self::Error> {
+        self.0.accept(seq, command_id, expires_at);
+        Ok(())
+    }
+
+    fn finish(
+        &mut self,
+        command_id: LowerUuid,
+        result: &CommandResultKind,
+        finished_at: Timestamp,
+    ) -> Result<(), Self::Error> {
+        self.0.finish(command_id, result, finished_at);
+        Ok(())
+    }
+
+    fn reject(
+        &mut self,
+        command_id: LowerUuid,
+        expires_at: Timestamp,
+        result: &CommandResultKind,
+        finished_at: Timestamp,
+    ) -> Result<(), Self::Error> {
+        self.0.reject(command_id, expires_at, result, finished_at);
+        Ok(())
+    }
+
+    fn reset_epoch(&mut self, epoch: u64) -> Result<(), Self::Error> {
+        self.0.reset_epoch(epoch);
+        Ok(())
+    }
+
+    fn prune(&mut self, command_ids: &[LowerUuid]) -> Result<(), Self::Error> {
+        self.0.prune(command_ids);
+        Ok(())
+    }
+}
+
+#[test]
+fn a_finished_record_without_finished_at_is_kept_by_its_expiry() {
+    let command_id = cid(1);
+    let expires_at = t0() + hours(1);
+    let mut state = StoredCommandState::new(id(ENDPOINT), 1);
+    state.records.insert(
+        command_id,
+        CommandRecord {
+            expires_at,
+            finished_at: None,
+            status: RecordStatus::Finished(CommandResultKind::Done),
+        },
+    );
+    let mut m = CommandStateMachine::restore(GivenState(state)).unwrap();
+    assert!(m.prune(expires_at + hours(1)).unwrap().is_empty());
+    assert_eq!(m.prune(expires_at + hours(1) + NS).unwrap(), [command_id]);
+    assert!(m.state().records.is_empty());
 }
 
 #[test]
@@ -1216,7 +1437,7 @@ fn a_pruned_command_received_again_is_not_run() {
     // Accepted and done.
     let done = Cmd::new(1, 100);
     execute(&mut m, &trust, &done);
-    m.finish(done.id(), CommandResultKind::Done).unwrap();
+    m.finish(done.id(), CommandResultKind::Done, now()).unwrap();
     // 120 expired, then 121 accepted: 120 sits under the floor.
     let at = t0() + minutes(30);
     let expired_low = Cmd::new(2, 120).window(t0() - hours(5), t0() - hours(4));
@@ -1245,7 +1466,9 @@ fn a_pruned_command_received_again_is_not_run() {
     assert_eq!(pruned, expected);
     assert_eq!(m.last_seq(), Some(121));
 
-    for at in [pruned_at, pruned_at + hours(1)] {
+    // Each rejection written in the loop is finished at `at`, so it is
+    // pruned an hour after that, and the next round receives it pruned.
+    for at in [pruned_at, pruned_at + hours(2)] {
         assert_eq!(
             receive_at(&mut m, &trust, &done, at),
             report(&done, rejected(DocumentResult::Stale))
@@ -1258,7 +1481,9 @@ fn a_pruned_command_received_again_is_not_run() {
             receive_at(&mut m, &trust, &expired_high, at),
             report(&expired_high, rejected(DocumentResult::Expired))
         );
-        m.prune(at + hours(1)).unwrap();
+        let mut pruned = m.prune(at + hours(1) + NS).unwrap();
+        pruned.sort_unstable();
+        assert_eq!(pruned, expected);
     }
     assert_eq!(m.last_seq(), Some(121));
 }

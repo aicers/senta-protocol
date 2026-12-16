@@ -99,6 +99,8 @@ pub enum KeyKindName {
     InstallSigning,
     Customer,
     Recovery,
+    /// An endpoint's own agent key, `agent-<endpoint id>:1`.
+    Agent,
 }
 
 /// One entry of a file's key list.
@@ -173,6 +175,11 @@ pub struct JwsInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payload_json: Option<String>,
     pub expected_typ: String,
+    /// The SHA-256 of the endpoint's SubjectPublicKeyInfo a
+    /// `senta-evidence` statement is verified against, unpadded base64url;
+    /// present exactly for that `typ`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_spki_sha256: Option<String>,
     pub trusted_keys: Vec<TrustedKey>,
     pub revoked_kids: Vec<String>,
 }
@@ -269,6 +276,7 @@ pub enum Action {
     ReceiveDocumentsMessage,
     ReceiveCommand,
     FinishCommand,
+    Prune,
 }
 
 /// The input of a step; which fields an action takes is in the README.

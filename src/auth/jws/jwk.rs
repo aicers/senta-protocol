@@ -111,8 +111,7 @@ impl PublicKey {
         }
     }
 
-    #[cfg(any(test, feature = "test-util"))]
-    pub(super) fn from_verifying_key(key: VerifyingKey) -> Self {
+    pub(crate) fn from_verifying_key(key: VerifyingKey) -> Self {
         Self(Arc::new(Key::Ed25519(key)))
     }
 }

@@ -13,11 +13,14 @@
 //!   dependency. The signer helpers require `auth`.
 //!
 //! Outside that test signer, which needs both `auth` and `test-util`, the
-//! crate makes no signed documents. The one thing it signs under `auth`
-//! alone is an endpoint's own certificate, which
-//! `auth::tls::endpoint_certificate` self-signs with the endpoint's Ed25519
-//! key and `auth::tls::endpoint_ml_dsa_87_certificate` with its ML-DSA-87
-//! key.
+//! crate signs two things under `auth` alone, both with the endpoint's own
+//! identity key. One is the endpoint's certificate, which
+//! `auth::tls::endpoint_certificate` self-signs with its Ed25519 key and
+//! `auth::tls::endpoint_ml_dsa_87_certificate` with its ML-DSA-87 key. The
+//! other is the one signed document the crate makes, the `senta-evidence`
+//! statement, which `auth::evidence::sign_evidence` signs with the same
+//! key. Every other signed document is made by whoever holds its signing
+//! key, outside this crate.
 //!
 //! Whatever the features, the `connection` module is always public: the
 //! framing, envelope, CBOR rules, version negotiation, liveness and clock
@@ -45,6 +48,8 @@ pub mod auth;
 pub mod connection;
 #[cfg(feature = "control")]
 pub mod control;
+#[cfg(any(feature = "auth", feature = "control"))]
+mod evidence;
 pub mod host;
 #[cfg(any(feature = "auth", feature = "control"))]
 mod response;

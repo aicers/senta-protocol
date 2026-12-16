@@ -37,13 +37,13 @@ Each file holds one category, named by the file name without `.json`:
 
 | File | Category |
 | --- | --- |
-| `jws.json` | JWS verification of the eleven `typ`s |
+| `jws.json` | JWS verification of the twelve `typ`s |
 | `trust_chain.json` | install configuration trust chain |
 | `keyset.json` | key set rotation, recovery and catch-up |
 | `leak.json` | a leaked customer key, before and after recovery |
 | `document_versions.json` | document version state machine |
 | `enroll_result.json` | enrollment result checks |
-| `commands.json` | command targets, response kinds and lifetime limits |
+| `commands.json` | command targets, response kinds, lifetimes and retention |
 | `hardware_hash.json` | hardware identifier hash |
 | `control_cbor.json` | CBOR of enrollment, status and command results |
 | `active_list.json` | CBOR of the active list's updates |
@@ -108,9 +108,11 @@ Every file is one JSON object with these members, in this order:
 Each entry of `keys` has:
 
 - `kid`: the key's kid, as JWS headers carry it.
-- `kind`: the kind of key: `vendor`, `install_signing`, `customer` or
-  `recovery`. `vendor-other-1` is listed as a `vendor` key: it is meant
-  as one, though its kid follows neither vendor prefix.
+- `kind`: the kind of key: `vendor`, `install_signing`, `customer`,
+  `recovery` or `agent`. `vendor-other-1` is listed as a `vendor` key: it
+  is meant as one, though its kid follows neither vendor prefix. An
+  `agent` key is an endpoint's own identity key, `agent-<endpoint id>:1`,
+  which signs its `senta-evidence` statements.
 - `seed` is the 32-byte key-generation seed for the algorithm in `jwk`.
 - `jwk` is the public key in one of these forms, shown in serialization
   order below.
@@ -193,6 +195,12 @@ Each case verifies one JWS as a document of one `typ`.
   nested JSON, so a repeated key or a number such as 2^53 stays as it
   was signed.
 - `input.expected_typ`: the `typ` the document is verified as.
+- `input.expected_spki_sha256` (`senta-evidence` only): the SHA-256 of
+  the endpoint's SubjectPublicKeyInfo DER the statement is verified
+  against, as unpadded base64url. It is present exactly in the
+  `senta-evidence` cases, whose `trusted_keys` and `revoked_kids` are
+  empty: a statement is never verified with a key source. See
+  [`senta-evidence`](#senta-evidence).
 - `input.trusted_keys`: the keys the verifier's key source holds, each a
   `kid` of the key list and the `kind` it is registered as. The key
   source finds a key only under exactly its kid. When a trusted entry
@@ -202,6 +210,8 @@ Each case verifies one JWS as a document of one `typ`.
 - `input.revoked_kids`: kids the key source reports as revoked. Any kid
   in neither list is unknown.
 - `expected`: `{"verified": …}`, or the `DocumentResult` of the failure.
+  A `senta-evidence` case may also expect `"endpoint_id_mismatch"` or
+  `"spki_mismatch"`.
 
 The `payload_sha256` of a valid case is the SHA-256 of the payload
 segment base64url-decoded: the exact bytes signed, never the JSON of
@@ -234,7 +244,7 @@ of one JSON object.
 
 ### Cases
 
-Each of the eleven `typ`s has these cases, named `<typ>:<case>`:
+Each of the twelve `typ`s has these cases, named `<typ>:<case>`:
 
 | Case | Expected |
 | --- | --- |
@@ -253,14 +263,20 @@ Each of the eleven `typ`s has these cases, named `<typ>:<case>`:
 
 `signature_bit_flipped` flips the lowest bit of the first signature
 byte of the `valid` case. `wrong_key_class` is signed by a key of a
-kind the `typ` does not allow.
+kind the `typ` does not allow; for `senta-evidence`, a customer key.
+`typ_mismatch` gives the header the `typ` after the case's own in this
+order, the first again after the last: `senta-deployment-cert`,
+`senta-install-config`, `senta-keyset`, `senta-recovery-key`,
+`senta-enroll`, `senta-enroll-result`, `senta-policy`, `senta-assign`,
+`senta-addresses`, `senta-update`, `senta-command`, `senta-evidence`.
 
 `integer_2_pow_53` sets an integer field to 2^53, one above the largest
 integer a content accepts. The field is `recovery_key_version` for
 `senta-install-config` and `senta-recovery-key`, `keyset_version` for
 `senta-keyset`, `recovery_epoch` for `senta-enroll-result`, `version`
 for `senta-policy`, `senta-assign`, `senta-addresses` and
-`senta-update`, and `seq` for `senta-command`. `senta-deployment-cert`
+`senta-update`, `seq` for `senta-command`, and `size` for
+`senta-evidence`. `senta-deployment-cert`
 and `senta-enroll` have no such case: their contents have no integer
 field, and a number added to them would be an unknown field instead.
 
@@ -268,6 +284,92 @@ The ML-DSA-87 cases accept an assignment and a keyset containing both
 key algorithms. They also reject `ML-DSA-44`, a 64-byte signature under
 an `ML-DSA-87` header, an AKP JWK with `priv`, and an ML-DSA-87 JWS
 whose kid is registered with an Ed25519 key.
+
+### `senta-evidence`
+
+An evidence statement is signed by the endpoint's own identity key, the
+key of its TLS certificate, under the kid `agent-<endpoint id>:1`, with
+the `alg` of that key: `EdDSA` for an Ed25519 identity, `ML-DSA-87` for
+an ML-DSA-87 one. The content's `endpoint_key` is that key as a JWK, OKP
+or AKP. A verifier checks it in this order, and the first check to fail
+gives the result:
+
+1. The JWS checks before the key lookup: the format, the header, the
+   `typ` `senta-evidence`, the kid grammar and the key kind. An agent
+   kid's version is always `1`; any other version is a kid grammar
+   failure. A failure gives its `DocumentResult`.
+2. The content's strict parse, every rule of its schema below included:
+   `schema_error`.
+3. The kid's endpoint id against the content's `endpoint_id`:
+   `endpoint_id_mismatch`.
+4. The SHA-256 of the SubjectPublicKeyInfo DER of `endpoint_key`,
+   compared in constant time with `expected_spki_sha256`:
+   `spki_mismatch`. The DER is the whole `SubjectPublicKeyInfo`, tag and
+   length included: RFC 8410's for Ed25519 (OID 1.3.101.112, no
+   parameters, the 32-byte key), RFC 9881's for ML-DSA-87 (OID
+   2.16.840.1.101.3.4.3.19, no parameters, the 2592-byte key). It is the
+   hash of the endpoint certificate's SubjectPublicKeyInfo.
+5. The signature, with `endpoint_key` alone: a header `alg` other than
+   the key's algorithm, or a signature that does not verify, is
+   `bad_signature`.
+
+The content is read in step 2 only to choose the key; what is accepted
+is the content once the signature has verified.
+
+The content's members, in the order the crate serializes them:
+`evidence_id`, `command_id`, `endpoint_id` (lowercase hyphenated UUIDs),
+`endpoint_key`, `kind` (`collect_file`, `collect_triage` or
+`collect_memory`), `started_at`, `finished_at` (RFC 3339 UTC times),
+`format` (`zip_aes`, `zip` or `lime_avml`), `size`, `part_size`
+(integers from 1), `sha256`, `parts_sha256_digest` (32 bytes, unpadded
+base64url), `manifest_sha256` (32 bytes or `null`), `memory` (an object
+of `mem_total`, `kernel` and `avml_version`, or `null`) and
+`senta_version` (SemVer). Every member is required: `manifest_sha256`
+and `memory` are written as `null`, never left out.
+`parts_sha256_digest` is the SHA-256 of the parts' SHA-256 hashes joined
+in part order as raw bytes. The rules across the members:
+
+- `kind` and `format` pair as `collect_file` and `zip_aes`,
+  `collect_triage` and `zip`, `collect_memory` and `lime_avml`.
+- `manifest_sha256` is a hash for `zip_aes` and `zip`, and `null` for
+  `lime_avml`; `memory` is an object for `lime_avml`, and `null`
+  otherwise.
+- `size` is at most 68786585600 (200 × 328 MiB).
+- `part_size` is the part size rule's for `size`:
+  `max(64 MiB, ⌈size / 200⌉ rounded up to a whole MiB)`, where a MiB is
+  2^20 bytes.
+- `finished_at` is not before `started_at`.
+
+Besides the cases every `typ` has, `senta-evidence` has these. The
+`valid` case is a `collect_triage` statement of an Ed25519 identity,
+verified against that identity's SPKI hash; every case is verified
+against it unless it says otherwise.
+
+- `valid_collect_memory`, `valid_collect_file`: `verified`; a
+  `lime_avml` statement of the largest size, and a `zip_aes` one of one
+  byte.
+- `valid_ml_dsa_87`: an ML-DSA-87 identity's statement, with an AKP
+  `endpoint_key`, against its SPKI hash: `verified`.
+- `eddsa_header_with_akp_key`: an `EdDSA` header over the ML-DSA-87
+  identity's AKP `endpoint_key`, against that identity's SPKI hash:
+  `bad_signature`.
+- `ed25519_statement_for_ml_dsa_87_identity`: the `valid` statement
+  against the ML-DSA-87 identity's SPKI hash: `spki_mismatch`.
+- `other_spki`: the `valid` statement against another hash:
+  `spki_mismatch`.
+- `endpoint_id_mismatch`: a kid naming another endpoint than
+  `endpoint_id`: `endpoint_id_mismatch`.
+- `kid_version_2`: the kid `agent-<endpoint id>:2`: `schema_error`.
+- `other_key_signature`: the `valid` header and payload, signed by
+  another Ed25519 key, `signed_by` `agent-<another endpoint id>:1`, than
+  the `endpoint_key`: `bad_signature`.
+- `sha256_altered`: the `valid` signature over a payload whose `sha256`
+  was changed: `bad_signature`.
+- `kind_format_mismatch`, `manifest_sha256_null_for_zip`,
+  `manifest_sha256_for_lime_avml`, `memory_null_for_lime_avml`,
+  `memory_for_zip`, `manifest_sha256_missing`, `memory_missing`,
+  `size_0`, `size_above_max`, `part_size_not_the_rule`,
+  `finished_before_started`: each breaks one rule: `schema_error`.
 
 ### The fields of `senta-policy` and `senta-update`
 
@@ -277,7 +379,8 @@ and one for `linux`, `existing_sysmon` `keep`, and a
 has `packages` for three platforms: `windows-x86_64-msi`,
 `linux-x86_64-deb` and `linux-x86_64-rpm`.
 
-The payload of every case of these two `typ`s that verifies writes its
+The payload of every case of these two `typ`s, and of `senta-command`,
+`senta-addresses` and `senta-evidence`, that verifies writes its
 members in the order the crate serializes the content, so a signer in
 another language that writes the same content in that order signs the
 same bytes. The order is:
@@ -298,6 +401,15 @@ same bytes. The order is:
   `endpoint_id`, `target_version`, `packages` (left out when
   `target_version` is `null`), `rollback`, `issued_at`, `expires_at`.
 - an entry of `packages`: `platform`, `sha256`, `size`, `sources`.
+- the `args` of a `senta-command`: `allow`, `release_token_sha256`,
+  `include_command_line`, `target`, `tree`, `evidence_id`, `path`,
+  `sha256`, `quarantine_id`, `profile`, `max_bytes`, `part_size`,
+  `parts`, each written only when the kind has it; an entry of `parts`
+  writes `number`, `url`.
+- `senta-addresses`: `recovery_epoch`, `version`, `control_entries`,
+  `telemetry_entries`, `trust_roots`, `distribution_points`,
+  `evidence_store` (left out when absent); `evidence_store` writes
+  `host`, `entries`.
 
 Besides the cases above, these two `typ`s have the cases below, each a
 change of the `valid` content signed by the same key. Every case named
@@ -356,6 +468,15 @@ change of the `valid` content signed by the same key. Every case named
   replaced.
 - `sources_present`: also has a top-level `sources`, a field `packages`
   replaced.
+
+`senta-addresses`:
+
+- `evidence_store`: adds an `evidence_store` whose `host` is
+  `store.example:9443` and whose `entries` include one on port 443:
+  `verified`. The `host` is a lowercase DNS name with its port always
+  written, never 443; the `entries` are addresses, at least one.
+- `evidence_store_port_443`: the `host` is `store.example:443`:
+  `schema_error`.
 
 ## `control_cbor.json` and `active_list.json`
 
@@ -493,6 +614,23 @@ value in the form of a compact JWS; nothing verifies it.
   with the corresponding output type, including process-key bytes.
 - `command_result:failed_with_output`: a `failed` result carrying
   `kill_process` output, with an unknown skipped-process reason retained.
+- `command_result:collect_triage` and `collect_memory`: a `done`
+  collection's evidence output, with its `senta-evidence` statement
+  signed by the agent key of `jws.json`'s `valid` statement. The
+  output's sizes and hashes are those the statement signs, and
+  `parts_sha256_digest` is the SHA-256 of `parts_sha256` joined.
+  `skipped_count` is present for the triage, `memory` for the memory
+  image. A failed collection carries no output.
+- `command_result:upload_evidence`: a `done` upload of a command that
+  carried parts 3, 5 and 6, with an ETag for each.
+  `upload_evidence_failed` and `upload_evidence_failed_before_any_part`:
+  `failed` uploads of the same command, carrying the parts uploaded
+  before the failure: part 3, and none.
+- `command_result:cancel_evidence`: a `done` cancellation whose
+  `state_before` is `uploading`.
+
+The `isolate` output's `store_unpinned`, which tells whether the evidence
+store could not be pinned through isolation, is required.
 
 `active_list.json`:
 
@@ -555,8 +693,10 @@ state, then steps taken in order, each with its own expected result.
   - `expected`: the step's result;
   - `state` (optional): the state expected after the step (below).
 
-The command cases also include every response kind, both `kill_process`
-target forms and mixed isolation allow entries. Each valid response command
+The command cases also include every response kind, the evidence kinds
+`collect_file`, `collect_triage`, `collect_memory`, `upload_evidence` and
+`cancel_evidence` among them, both `kill_process` target forms and mixed
+isolation allow entries. Each valid response command
 lives exactly fifteen minutes. `response_lifetime_exceeded` lives fifteen
 minutes and one second: verification rejects it as a schema error, without
 raising the sequence floor. `diagnose_24_hours` retains the existing
@@ -626,8 +766,19 @@ and addresses with host bits set, preserving the original text.
 - `receive_command`: `input.jws`, one `senta-command`, with `env.now`.
   `expected`: `"execute"`, or the `CommandResultKind` to report.
 - `finish_command`: `input.command_id` and `input.result`, the
-  `CommandResultKind` an accepted command finished with. `expected`:
-  `"ok"`.
+  `CommandResultKind` an accepted command finished with, and `env.now`,
+  the time it finished at. `expected`: `"ok"`.
+- `prune`: no input, with `env.now`. Removes every finished record — a
+  result or a rejection — for which `env.now` is more than one hour after
+  the later of its command's `expires_at` and the time it finished (the
+  `env.now` of its `finish_command`, or of the `receive_command` that
+  rejected it). A record exactly one hour after is kept, and a running
+  record is never removed. `expected`: the removed `command_id`s, in
+  ascending order.
+
+The `prune_…` command cases check that retention:
+`prune_keeps_running_records`, `prune_a_late_finish` and
+`prune_an_early_finish`.
 
 ### Expected state
 

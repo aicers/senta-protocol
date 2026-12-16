@@ -2341,3 +2341,317 @@ fn response_status_and_addresses_round_trip_with_forward_compatible_isolation() 
     assert_eq!(old.response, None);
     assert!(old.addresses.is_empty());
 }
+
+// --- evidence outputs ----------------------------------------------------
+
+fn evidence_id() -> EvidenceId {
+    EvidenceId::new(id(0xe1))
+}
+
+/// Encodes `value` as a command output and decodes it back.
+fn output_round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) -> Value {
+    let output = CommandOutput::encode(value).unwrap();
+    assert_eq!(&output.decode::<T>().unwrap(), value);
+    let wire = cbor::to_vec(&output).unwrap();
+    assert_eq!(
+        &cbor::from_slice::<CommandOutput>(&wire)
+            .unwrap()
+            .decode::<T>()
+            .unwrap(),
+        value
+    );
+    ciborium::from_reader(output.as_bytes()).unwrap()
+}
+
+/// The largest evidence output: 200 parts, a memory image with `memory`
+/// and `skipped_count` both filled, and `statement` as given.
+fn largest_evidence_output(statement: String) -> EvidenceOutput {
+    EvidenceOutput {
+        evidence_id: evidence_id(),
+        format: EvidenceFormat::LimeAvml,
+        size: u64::MAX,
+        part_size: u64::MAX,
+        sha256: OutputHash::new([0xff; 32]),
+        parts_sha256: vec![OutputHash::new([0xab; 32]); usize::from(MAX_UPLOAD_PARTS)],
+        statement,
+        skipped_count: Some(u64::MAX),
+        memory: Some(EvidenceMemoryOutput {
+            mem_total: u64::MAX,
+            // Linux caps a release at 64 bytes; four times that.
+            kernel: "k".repeat(256),
+            avml_version: "v".repeat(256),
+        }),
+    }
+}
+
+#[test]
+fn evidence_outputs_round_trip() {
+    let triage = EvidenceOutput {
+        evidence_id: evidence_id(),
+        format: EvidenceFormat::Zip,
+        size: 200 * 64 * 1024 * 1024 + 1,
+        part_size: 65 * 1024 * 1024,
+        sha256: OutputHash::new([1; 32]),
+        parts_sha256: vec![OutputHash::new([2; 32]), OutputHash::new([3; 32])],
+        statement: "header.payload.signature".into(),
+        skipped_count: Some(4),
+        memory: None,
+    };
+    let value = output_round_trip(&triage);
+    assert_eq!(
+        keys(&value),
+        [
+            "evidence_id",
+            "format",
+            "size",
+            "part_size",
+            "sha256",
+            "parts_sha256",
+            "statement",
+            "skipped_count",
+        ]
+    );
+    let mut text_value = value.clone();
+    assert_eq!(
+        at(&mut text_value, &["evidence_id"]),
+        &text("00000000-0000-0000-0000-0000000000e1")
+    );
+    assert_eq!(at(&mut text_value, &["format"]), &text("zip"));
+    let memory = largest_evidence_output("a.b.c".into());
+    let value = output_round_trip(&memory);
+    assert!(has_key(&value, "memory") && has_key(&value, "skipped_count"));
+    let file = EvidenceOutput {
+        format: EvidenceFormat::ZipAes,
+        skipped_count: None,
+        memory: None,
+        ..triage.clone()
+    };
+    let value = output_round_trip(&file);
+    assert!(!has_key(&value, "memory") && !has_key(&value, "skipped_count"));
+
+    let upload = UploadEvidenceOutput {
+        evidence_id: evidence_id(),
+        parts: vec![UploadedPart {
+            number: 1,
+            etag: "\"9b2cf535f27731c974343645a3985328\"".into(),
+        }],
+    };
+    output_round_trip(&upload);
+    for state in [
+        (EvidenceStateBefore::None, "none"),
+        (EvidenceStateBefore::Queued, "queued"),
+        (EvidenceStateBefore::Running, "running"),
+        (EvidenceStateBefore::Staged, "staged"),
+        (EvidenceStateBefore::Uploading, "uploading"),
+    ] {
+        let value = output_round_trip(&CancelEvidenceOutput {
+            state_before: state.0,
+        });
+        assert_eq!(value, map(vec![("state_before", text(state.1))]));
+    }
+    let isolate = IsolateOutput {
+        pinned: vec![],
+        allow: vec![],
+        store_unpinned: true,
+    };
+    let value = output_round_trip(&isolate);
+    assert_eq!(
+        value,
+        map(vec![
+            ("pinned", Value::Array(vec![])),
+            ("allow", Value::Array(vec![])),
+            ("store_unpinned", Value::Bool(true)),
+        ])
+    );
+
+    // `store_unpinned` is required; an unknown `state_before`, `format` or
+    // a non-lowercase evidence id is refused.
+    let decode_output = |value: &Value| CommandOutput::encode(value).unwrap();
+    let mut without = value;
+    remove_key(&mut without, "store_unpinned");
+    assert!(decode_output(&without).decode::<IsolateOutput>().is_err());
+    for bad in [
+        text("done"),
+        text("Queued"),
+        text(""),
+        Value::Integer(0.into()),
+    ] {
+        let output = decode_output(&map(vec![("state_before", bad.clone())]));
+        assert!(output.decode::<CancelEvidenceOutput>().is_err(), "{bad:?}");
+    }
+    let mut triage_value = value_of(&triage);
+    set_key(&mut triage_value, "format", text("tar"));
+    assert!(
+        decode_output(&triage_value)
+            .decode::<EvidenceOutput>()
+            .is_err()
+    );
+    let mut triage_value = value_of(&triage);
+    set_key(
+        &mut triage_value,
+        "evidence_id",
+        text("00000000-0000-0000-0000-0000000000E1"),
+    );
+    assert!(
+        decode_output(&triage_value)
+            .decode::<EvidenceOutput>()
+            .is_err()
+    );
+    let mut triage_value = value_of(&triage);
+    set_key(&mut triage_value, "evidence_id", uuid_value(id(0xe1)));
+    assert!(
+        decode_output(&triage_value)
+            .decode::<EvidenceOutput>()
+            .is_err()
+    );
+    for required in ["evidence_id", "format", "statement", "parts_sha256"] {
+        let mut triage_value = value_of(&triage);
+        remove_key(&mut triage_value, required);
+        assert!(
+            decode_output(&triage_value)
+                .decode::<EvidenceOutput>()
+                .is_err(),
+            "{required}"
+        );
+    }
+}
+
+/// A statement as large as an ML-DSA-87 one can be: a 4627-byte signature
+/// and an AKP key of 2592 bytes in the payload, with room to spare.
+fn ml_dsa_87_sized_statement() -> String {
+    let header = "h".repeat(128);
+    let payload = "p".repeat((2592 + 2048) * 4 / 3 + 4);
+    let signature = "s".repeat(4627_usize.div_ceil(3) * 4);
+    format!("{header}.{payload}.{signature}")
+}
+
+#[test]
+fn a_200_part_evidence_output_fits_the_output_limit() {
+    #[cfg(feature = "auth")]
+    let statements = [ml_dsa_87_sized_statement(), signed_ml_dsa_87_statement()];
+    #[cfg(not(feature = "auth"))]
+    let statements = [ml_dsa_87_sized_statement()];
+    for statement in statements {
+        let output = CommandOutput::encode(&largest_evidence_output(statement)).unwrap();
+        assert!(output.as_bytes().len() <= OUTPUT_LIMIT);
+        let message = CommandResult {
+            command_id: id(21),
+            result: CommandResultKind::Done,
+            bundle: None,
+            output: Some(output),
+        };
+        let wire = cbor::to_vec(&message).unwrap();
+        assert_eq!(cbor::from_slice::<CommandResult>(&wire).unwrap(), message);
+    }
+}
+
+/// A real ML-DSA-87 `senta-evidence` statement of a 200-part memory image,
+/// which must be no larger than [`ml_dsa_87_sized_statement`].
+#[cfg(feature = "auth")]
+fn signed_ml_dsa_87_statement() -> String {
+    use crate::auth::documents::{
+        EvidenceContent, EvidenceFields, EvidenceKind, EvidenceMemory, NonEmptyString,
+        PositiveInteger, SemVer,
+    };
+    use crate::auth::evidence::{EndpointKey, sign_evidence};
+    use crate::auth::jws::strict::{LowerUuid, UtcTimestamp};
+
+    let key = EndpointKey::ml_dsa_87(&[7; 32]).unwrap();
+    let uuid = LowerUuid::from(id(0xe1));
+    let at = UtcTimestamp::from(at_second(1_800_000_000));
+    let content = EvidenceContent::new(EvidenceFields {
+        evidence_id: uuid,
+        command_id: uuid,
+        endpoint_id: uuid,
+        endpoint_key: key.public_key().into(),
+        kind: EvidenceKind::CollectMemory,
+        started_at: at,
+        finished_at: at,
+        format: EvidenceFormat::LimeAvml,
+        size: PositiveInteger::new(MAX_EVIDENCE_SIZE).unwrap(),
+        part_size: PositiveInteger::new(MAX_PART_SIZE).unwrap(),
+        sha256: [0xff; 32].into(),
+        parts_sha256_digest: [0xff; 32].into(),
+        manifest_sha256: None,
+        memory: Some(EvidenceMemory {
+            mem_total: PositiveInteger::new(MAX_EVIDENCE_SIZE).unwrap(),
+            kernel: NonEmptyString::new("k".repeat(64)).unwrap(),
+            avml_version: NonEmptyString::new("0.14.0").unwrap(),
+        }),
+        senta_version: SemVer::parse("0.6.0").unwrap(),
+    })
+    .unwrap();
+    let statement = sign_evidence(&key, &content).unwrap();
+    assert!(statement.len() <= ml_dsa_87_sized_statement().len());
+    statement
+}
+
+#[test]
+fn upload_evidence_output_covers_only_the_commands_parts() {
+    // A command carrying parts 3, 5 and 6 only.
+    let part = |number| UploadedPart {
+        number,
+        etag: format!("\"etag-{number}\""),
+    };
+    let cases = [
+        (CommandResultKind::Done, vec![part(3), part(5), part(6)]),
+        (
+            CommandResultKind::Failed {
+                reason: "store_rejected: 403".into(),
+            },
+            vec![part(3)],
+        ),
+        (
+            CommandResultKind::Failed {
+                reason: "url_expired".into(),
+            },
+            vec![],
+        ),
+    ];
+    for (result, parts) in cases {
+        let output = UploadEvidenceOutput {
+            evidence_id: evidence_id(),
+            parts,
+        };
+        let message = CommandResult {
+            command_id: id(22),
+            result,
+            bundle: None,
+            output: Some(CommandOutput::encode(&output).unwrap()),
+        };
+        let wire = cbor::to_vec(&message).unwrap();
+        let decoded = cbor::from_slice::<CommandResult>(&wire).unwrap();
+        assert_eq!(decoded, message);
+        assert_eq!(
+            decoded
+                .output
+                .unwrap()
+                .decode::<UploadEvidenceOutput>()
+                .unwrap(),
+            output
+        );
+    }
+}
+
+#[test]
+fn failed_collection_and_cancel_results_carry_no_output() {
+    for reason in [
+        "insufficient_space",
+        "memory_unavailable: avml: no memory source found",
+        "cancelled",
+        "interrupted",
+    ] {
+        let message = CommandResult {
+            command_id: id(23),
+            result: CommandResultKind::Failed {
+                reason: reason.into(),
+            },
+            bundle: None,
+            output: None,
+        };
+        let wire = cbor::to_vec(&message).unwrap();
+        assert_eq!(cbor::from_slice::<CommandResult>(&wire).unwrap(), message);
+        let value: Value = cbor::from_slice(&wire).unwrap();
+        assert!(!has_key(&value, "output"), "{reason}");
+    }
+}

@@ -18,7 +18,7 @@
 //! lookup and the signature. Neither parses the content; content types do,
 //! through [`strict::from_slice`].
 
-mod b64;
+pub(crate) mod b64;
 mod jwk;
 mod kid;
 pub mod strict;

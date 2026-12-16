@@ -7,9 +7,9 @@ use jiff::Timestamp;
 use senta_protocol::auth::active_list::ListUpdate;
 use senta_protocol::auth::commands::{CommandStateMachine, CommandVerdict, MemoryCommandStore};
 use senta_protocol::auth::documents::{
-    DocumentError, SemVer, VerifiedDocument, verify_addresses, verify_assign, verify_command,
-    verify_deployment_cert, verify_enroll, verify_enroll_result, verify_install_config,
-    verify_keyset, verify_policy, verify_recovery_key, verify_update,
+    DocumentError, EvidenceError, SemVer, VerifiedDocument, verify_addresses, verify_assign,
+    verify_command, verify_deployment_cert, verify_enroll, verify_enroll_result, verify_evidence,
+    verify_install_config, verify_keyset, verify_policy, verify_recovery_key, verify_update,
 };
 use senta_protocol::auth::jws::strict::LowerUuid;
 use senta_protocol::auth::jws::test_util::{MlDsa87TestKey, TestKey};
@@ -230,6 +230,7 @@ fn key_kind(kind: KeyKindName) -> KeyKind {
         KeyKindName::InstallSigning => KeyKind::InstallSigning,
         KeyKindName::Customer => KeyKind::Customer,
         KeyKindName::Recovery => KeyKind::Recovery,
+        KeyKindName::Agent => KeyKind::Agent,
     }
 }
 
@@ -266,19 +267,40 @@ fn verify_typ<K: KeySource>(typ: Typ, jws: &str, keys: &K) -> Result<[u8; 32], D
         Typ::Addresses => hash_of(verify_addresses(jws, keys)),
         Typ::Update => hash_of(verify_update(jws, keys)),
         Typ::Command => hash_of(verify_command(jws, keys)),
+        Typ::Evidence => unreachable!("a statement is verified against an SPKI hash"),
     }
 }
 
-/// Verifies `jws` as a `senta-policy` or `senta-update` and returns its
+/// Verifies a `senta-evidence` statement against `spki` and gives its
+/// result in the vector notation.
+fn verify_evidence_case(jws: &str, spki: &[u8; 32]) -> J {
+    match verify_evidence(jws, spki) {
+        Ok(document) => jws_verified(&b64(document.payload_hash())),
+        Err(EvidenceError::Document(error)) => J::of(&error.result()),
+        Err(EvidenceError::EndpointIdMismatch { .. }) => J::str("endpoint_id_mismatch"),
+        Err(EvidenceError::SpkiMismatch { .. }) => J::str("spki_mismatch"),
+    }
+}
+
+/// Verifies `jws` as a `senta-policy`, `senta-update`, `senta-command`,
+/// `senta-addresses` or `senta-evidence` (against `spki`) and returns its
 /// content serialized again, which writes the members in the order the
 /// crate fixes; `None` for another `typ`, or a document that fails.
-fn reserialized<K: KeySource>(typ: Typ, jws: &str, keys: &K) -> Option<Vec<u8>> {
+fn reserialized<K: KeySource>(
+    typ: Typ,
+    jws: &str,
+    keys: &K,
+    spki: Option<&[u8; 32]>,
+) -> Option<Vec<u8>> {
     fn to_json<C: serde::Serialize>(document: VerifiedDocument<C>) -> Option<Vec<u8>> {
         serde_json::to_vec(document.content()).ok()
     }
     match typ {
         Typ::Policy => verify_policy(jws, keys).ok().and_then(to_json),
         Typ::Update => verify_update(jws, keys).ok().and_then(to_json),
+        Typ::Command => verify_command(jws, keys).ok().and_then(to_json),
+        Typ::Addresses => verify_addresses(jws, keys).ok().and_then(to_json),
+        Typ::Evidence => verify_evidence(jws, spki?).ok().and_then(to_json),
         _ => None,
     }
 }
@@ -339,9 +361,36 @@ fn run_jws(case: &JwsCase, keys: &BTreeMap<String, Key>, report: &mut Report<'_>
     }
 
     let keys_of_case = CaseKeys(lookups);
-    let actual = match verify_typ(typ, &input.jws, &keys_of_case) {
-        Ok(hash) => jws_verified(&b64(&hash)),
-        Err(error) => J::of(&error.result()),
+    let spki = match (typ, &input.expected_spki_sha256) {
+        (Typ::Evidence, Some(spki)) => {
+            let Some(spki) = b64_decode(spki).and_then(|spki| <[u8; 32]>::try_from(spki).ok())
+            else {
+                report.fail(at, "expected_spki_sha256 is not 32 bytes of base64url");
+                return;
+            };
+            Some(spki)
+        }
+        (Typ::Evidence, None) => {
+            report.fail(at, "a senta-evidence case has no expected_spki_sha256");
+            return;
+        }
+        (_, Some(_)) => {
+            report.fail(at, "only a senta-evidence case has an expected_spki_sha256");
+            return;
+        }
+        (_, None) => None,
+    };
+    let actual = match &spki {
+        Some(spki) => {
+            if !input.trusted_keys.is_empty() || !input.revoked_kids.is_empty() {
+                report.fail(at, "a senta-evidence case has no trusted or revoked keys");
+            }
+            verify_evidence_case(&input.jws, spki)
+        }
+        None => match verify_typ(typ, &input.jws, &keys_of_case) {
+            Ok(hash) => jws_verified(&b64(&hash)),
+            Err(error) => J::of(&error.result()),
+        },
     };
     report.check_result(at, &case.expected, &actual);
 
@@ -357,7 +406,7 @@ fn run_jws(case: &JwsCase, keys: &BTreeMap<String, Key>, report: &mut Report<'_>
     if input.header_json != readable(&header) || input.payload_json != readable(&payload) {
         report.fail(at, "header_json or payload_json is not the decoded segment");
     }
-    if let Some(content) = reserialized(typ, &input.jws, &keys_of_case)
+    if let Some(content) = reserialized(typ, &input.jws, &keys_of_case, spki.as_ref())
         && content != payload
     {
         report.fail(
@@ -698,10 +747,21 @@ impl Endpoint {
                 let result: CommandResultKind =
                     serde_json::from_value(required(input.result.as_ref(), "result")?.to_value())
                         .map_err(|error| format!("result: {error}"))?;
-                Ok(match self.commands()?.finish(id, result) {
+                let now = time(required(step.env.now.as_deref(), "now")?)?;
+                Ok(match self.commands()?.finish(id, result, now) {
                     Ok(()) => ok(),
                     Err(error) => J::str(format!("finish failed: {error:?}")),
                 })
+            }
+            Action::Prune => {
+                let now = time(required(step.env.now.as_deref(), "now")?)?;
+                let pruned = self
+                    .commands()?
+                    .prune(now)
+                    .map_err(|error| format!("prune: {error:?}"))?;
+                Ok(J::arr(pruned.into_iter().map(|command_id| {
+                    J::str(command_id.get().hyphenated().to_string())
+                })))
             }
         }
     }

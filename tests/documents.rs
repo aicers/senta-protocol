@@ -1,5 +1,5 @@
 //! Tests of `senta_protocol::auth::documents`: the content types of the
-//! eleven `typ`s, their verification and pre-verification reading, and the
+//! twelve `typ`s, their verification and pre-verification reading, and the
 //! validity window.
 #![cfg(all(feature = "auth", feature = "test-util"))]
 
@@ -11,28 +11,36 @@ use jiff::{SignedDuration, Timestamp};
 use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair};
 use senta_protocol::auth::documents::{
     AbsoluteUrl, Address, AddressHost, AddressesContent, AssignContent, AuditSettings, CLOCK_SKEW,
-    CertificatePem, CommandAction, CommandContent, CommandKind, ContentError, ControlEntry,
-    CustomerKeyName, CustomerKid, DeploymentCertContent, DiagnoseArgs, DnsName, DocumentError,
-    EnrollContent, EnrollResultContent, ExistingSysmon, InstallConfigContent, InstallId, Integer,
-    JwsText, KeysetContent, KeysetEntry, KindNumber, MAX_COMMAND_LIFETIME, MAX_UPDATE_LIFETIME,
+    CancelEvidenceArgs, CertificatePem, CollectFileArgs, CollectMemoryArgs, CollectTriageArgs,
+    CommandAction, CommandContent, CommandKind, ContentError, ControlEntry, CustomerKeyName,
+    CustomerKid, DeploymentCertContent, DiagnoseArgs, DnsName, DocumentError, EnrollContent,
+    EnrollResultContent, EvidenceContent, EvidenceError, EvidenceFields, EvidenceFormat,
+    EvidenceKind, EvidenceMemory, EvidenceStore, EvidenceStoreHost, ExistingSysmon, HttpsUrl,
+    InstallConfigContent, InstallId, Integer, JwsText, KeysetContent, KeysetEntry, KindNumber,
+    MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,
+    MAX_COMMAND_LIFETIME, MAX_EVIDENCE_SIZE, MAX_RESPONSE_COMMAND_LIFETIME, MAX_UPDATE_LIFETIME,
     NonEmptyString, PolicyCollectionMode, PolicyContent, PositiveInteger, RecoveryKeyContent,
-    SemVer, StatusUi, SysmonConfig, SysmonConfigs, TelemetryEntry, UpdateContent, UpdatePackage,
-    UpdateRelease, UpdateTarget, WindowsSysmonPackage, check_validity_window,
-    inspect_install_config, inspect_keyset, inspect_recovery_key, verify_addresses, verify_assign,
-    verify_command, verify_deployment_cert, verify_enroll, verify_enroll_result,
+    SemVer, StatusUi, SysmonConfig, SysmonConfigs, TelemetryEntry, TriageProfile, UpdateContent,
+    UpdatePackage, UpdateRelease, UpdateTarget, UploadEvidenceArgs, UploadPart,
+    WindowsSysmonPackage, check_validity_window, inspect_install_config, inspect_keyset,
+    inspect_recovery_key, part_size, verify_addresses, verify_assign, verify_command,
+    verify_deployment_cert, verify_enroll, verify_enroll_result, verify_evidence,
     verify_install_config, verify_keyset, verify_policy, verify_recovery_key,
     verify_self_signed_keyset, verify_update,
 };
+use senta_protocol::auth::evidence::{EndpointKey, SignEvidenceError, sign_evidence};
 use senta_protocol::auth::jws::strict::{
     self, Base64UrlArray, Base64UrlBytes, LowerUuid, UtcTimestamp,
 };
-use senta_protocol::auth::jws::test_util::TestKey;
+use senta_protocol::auth::jws::test_util::{MlDsa87TestKey, TestKey};
 use senta_protocol::auth::jws::{
     HeaderDiagnostics, KeyKind, KeyLookup, KeySource, Kid, Typ, VerifyError,
 };
 use senta_protocol::auth::tls::{
     CONTROL_ALPN, ClientConfigError, endpoint_certificate, endpoint_client_config,
-    endpoint_private_key, expected_server_name,
+    endpoint_ml_dsa_87_certificate, endpoint_private_key, expected_server_name,
+    spki_hash_from_certificate, spki_hash_from_ed25519_public_key,
+    spki_hash_from_ml_dsa_87_public_key,
 };
 use senta_protocol::results::DocumentResult;
 use serde::Serialize;
@@ -52,6 +60,12 @@ const ATTEMPT: &str = "6ba7b811-9dad-11d1-80b4-00c04fd430c8";
 const ENTRY_A: &str = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
 const ENTRY_B: &str = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12";
 const COMMAND: &str = "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13";
+const EVIDENCE: &str = "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a14";
+
+/// One mebibyte.
+const MIB: u64 = 1 << 20;
+/// One gibibyte.
+const GIB: u64 = 1 << 30;
 
 const VENDOR_KID: &str = "vendor-release-1";
 const INSTALL_KID: &str = "install-acme:1";
@@ -60,6 +74,8 @@ const INSTALL_ID: &str = "acme";
 
 const T0: &str = "2026-01-01T00:00:00Z";
 const T0_PLUS_HOUR: &str = "2026-01-01T01:00:00Z";
+const T0_PLUS_FIFTEEN_MINUTES: &str = "2026-01-01T00:15:00Z";
+const T0_PLUS_FIFTEEN_MINUTES_AND_A_SECOND: &str = "2026-01-01T00:15:01Z";
 const T0_PLUS_DAY: &str = "2026-01-02T00:00:00Z";
 const BEFORE_T0: &str = "2025-12-31T23:59:59.999Z";
 
@@ -85,6 +101,29 @@ fn recovery_key() -> TestKey {
 
 fn stranger_key() -> TestKey {
     TestKey::from_seed(&[99; 32])
+}
+
+/// The Ed25519 agent key of `OTHER_ENDPOINT`, which signs its evidence
+/// statements.
+fn agent_key() -> TestKey {
+    TestKey::from_seed(&[14; 32])
+}
+
+fn agent_kid() -> String {
+    format!("agent-{OTHER_ENDPOINT}:1")
+}
+
+/// The SPKI hash of [`agent_key`], the one its statements verify against.
+fn agent_spki() -> [u8; 32] {
+    spki_hash_from_ed25519_public_key(&agent_key().public_key_bytes())
+}
+
+/// The document error of an evidence failure that is one.
+fn evidence_document_error(error: EvidenceError) -> DocumentError {
+    match error {
+        EvidenceError::Document(error) => error,
+        other => panic!("not a document error: {other:?}"),
+    }
 }
 
 /// A key source over a fixed table.
@@ -133,6 +172,7 @@ fn signer(typ: Typ) -> (TestKey, String) {
         Typ::DeploymentCert => (vendor_key(), VENDOR_KID.to_owned()),
         Typ::InstallConfig => (install_key(), INSTALL_KID.to_owned()),
         Typ::RecoveryKey => (recovery_key(), RECOVERY_KID.to_owned()),
+        Typ::Evidence => (agent_key(), agent_kid()),
         _ => (customer_key(), customer_kid(1)),
     }
 }
@@ -155,7 +195,7 @@ fn break_signature(jws: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Dispatch over the eleven typs
+// Dispatch over the twelve typs
 // ---------------------------------------------------------------------------
 
 /// What a successful verification gives, with the content as JSON.
@@ -191,6 +231,11 @@ fn verify_typ(typ: Typ, jws: &str, source: &Source) -> Result<Outcome, DocumentE
         Typ::Addresses => outcome!(verify_addresses(jws, source)),
         Typ::Update => outcome!(verify_update(jws, source)),
         Typ::Command => outcome!(verify_command(jws, source)),
+        // A statement verifies against the agent key's SPKI hash, with no
+        // key source.
+        Typ::Evidence => {
+            outcome!(verify_evidence(jws, &agent_spki()).map_err(evidence_document_error))
+        }
     }
 }
 
@@ -388,7 +433,44 @@ fn valid(typ: Typ) -> Value {
             "kind": "diagnose",
             "args": {},
         }),
+        Typ::Evidence => json!({
+            "evidence_id": EVIDENCE,
+            "command_id": COMMAND,
+            "endpoint_id": OTHER_ENDPOINT,
+            "endpoint_key": jwk_value(&agent_key()),
+            "kind": "collect_triage",
+            "started_at": T0,
+            "finished_at": T0_PLUS_HOUR,
+            "format": "zip",
+            "size": 200 * 64 * MIB + 1,
+            "part_size": 65 * MIB,
+            "sha256": b64(&[21; 32]),
+            "parts_sha256_digest": b64(&[22; 32]),
+            "manifest_sha256": b64(&[23; 32]),
+            "memory": null,
+            "senta_version": "0.6.0",
+        }),
     }
+}
+
+/// A valid `senta-evidence` of a memory image.
+fn valid_memory_evidence() -> Value {
+    edited(Typ::Evidence, |v| {
+        let object = object(v);
+        object.insert("kind".to_owned(), json!("collect_memory"));
+        object.insert("format".to_owned(), json!("lime_avml"));
+        object.insert("size".to_owned(), json!(MAX_EVIDENCE_SIZE));
+        object.insert("part_size".to_owned(), json!(328 * MIB));
+        object.insert("manifest_sha256".to_owned(), Value::Null);
+        object.insert(
+            "memory".to_owned(),
+            json!({
+                "mem_total": 64 * GIB - 4096,
+                "kernel": "6.8.0-45-generic",
+                "avml_version": "0.14.0",
+            }),
+        );
+    })
 }
 
 /// A valid `senta-update` that releases one endpoint from a pinned version.
@@ -610,6 +692,7 @@ fn addresses_content() -> AddressesContent {
         ],
         vec![CertificatePem::parse(&roots().0).unwrap()],
         vec![url("https://dist.example/")],
+        None,
     )
     .unwrap()
 }
@@ -670,6 +753,46 @@ fn null_update_content() -> UpdateContent {
     .unwrap()
 }
 
+fn evidence_fields() -> EvidenceFields {
+    EvidenceFields {
+        evidence_id: uuid(EVIDENCE),
+        command_id: uuid(COMMAND),
+        endpoint_id: uuid(OTHER_ENDPOINT),
+        endpoint_key: agent_key().jwk(),
+        kind: EvidenceKind::CollectTriage,
+        started_at: time(T0),
+        finished_at: time(T0_PLUS_HOUR),
+        format: EvidenceFormat::Zip,
+        size: positive(200 * 64 * MIB + 1),
+        part_size: positive(65 * MIB),
+        sha256: Base64UrlArray::from([21; 32]),
+        parts_sha256_digest: Base64UrlArray::from([22; 32]),
+        manifest_sha256: Some(Base64UrlArray::from([23; 32])),
+        memory: None,
+        senta_version: SemVer::parse("0.6.0").unwrap(),
+    }
+}
+
+fn evidence_content() -> EvidenceContent {
+    EvidenceContent::new(evidence_fields()).unwrap()
+}
+
+fn memory_evidence_fields() -> EvidenceFields {
+    EvidenceFields {
+        kind: EvidenceKind::CollectMemory,
+        format: EvidenceFormat::LimeAvml,
+        size: positive(MAX_EVIDENCE_SIZE),
+        part_size: positive(328 * MIB),
+        manifest_sha256: None,
+        memory: Some(EvidenceMemory {
+            mem_total: positive(64 * GIB - 4096),
+            kernel: text("6.8.0-45-generic"),
+            avml_version: text("0.14.0"),
+        }),
+        ..evidence_fields()
+    }
+}
+
 fn command_content() -> CommandContent {
     CommandContent::new(
         uuid(COMMAND),
@@ -701,6 +824,7 @@ fn typed(typ: Typ) -> Value {
         Typ::Addresses => to_value(&addresses_content()),
         Typ::Update => to_value(&update_content()),
         Typ::Command => to_value(&command_content()),
+        Typ::Evidence => to_value(&evidence_content()),
     }
 }
 
@@ -783,6 +907,20 @@ fn verified_contents_equal_what_was_signed() {
     check(Typ::Command, &command_content(), |j, s| {
         verify_command(j, s).map(|d| d.into_content())
     });
+    check(Typ::Evidence, &evidence_content(), |j, _| {
+        verify_evidence(j, &agent_spki())
+            .map(|d| d.into_content())
+            .map_err(evidence_document_error)
+    });
+    check(
+        Typ::Evidence,
+        &EvidenceContent::new(memory_evidence_fields()).unwrap(),
+        |j, _| {
+            verify_evidence(j, &agent_spki())
+                .map(|d| d.into_content())
+                .map_err(evidence_document_error)
+        },
+    );
 }
 
 #[test]
@@ -874,6 +1012,12 @@ fn every_content_type_round_trips_through_strict_json() {
         .unwrap(),
     );
     round_trip(&command_content());
+    round_trip(&evidence_content());
+    round_trip(&EvidenceContent::new(memory_evidence_fields()).unwrap());
+    round_trip(&addresses_with_store());
+    for action in evidence_actions() {
+        round_trip(&evidence_command(action, T0_PLUS_FIFTEEN_MINUTES));
+    }
 }
 
 #[test]
@@ -1208,6 +1352,26 @@ fn integers_out_of_range_are_rejected() {
         (Typ::Command, "seq"),
         (Typ::Command, "recovery_epoch"),
     ];
+    // `size` and `part_size` are bound by the part size rule too, so only
+    // their form is checked here.
+    for field in ["size", "part_size"] {
+        for bad in [
+            "9007199254740992",
+            "-1",
+            "1.0",
+            "1e3",
+            "18446744073709551616",
+            "\"1\"",
+            "0",
+        ] {
+            let mut value = valid(Typ::Evidence);
+            object(&mut value).insert(field.to_owned(), json!("__placeholder__"));
+            let text = serde_json::to_string(&value)
+                .unwrap()
+                .replace("\"__placeholder__\"", bad);
+            assert_schema_error(Typ::Evidence, text.as_bytes(), &format!("{field} = {bad}"));
+        }
+    }
     for &(typ, field) in fields {
         for bad in [
             "9007199254740992",
@@ -1852,11 +2016,12 @@ fn telemetry_entry_ids_are_unique() {
             vec![entry.clone(), entry],
             vec![CertificatePem::parse(&roots().0).unwrap()],
             vec![],
+            None,
         ),
         Err(ContentError::DuplicateEntryId)
     );
     assert_eq!(
-        AddressesContent::new(int(0), int(0), vec![], vec![], vec![], vec![]),
+        AddressesContent::new(int(0), int(0), vec![], vec![], vec![], vec![], None),
         Err(ContentError::EmptyTrustRoots)
     );
 }
@@ -3420,4 +3585,1008 @@ fn depth_and_self_protection_are_optional_ordered_and_strict() {
     let depth = DepthPolicy::new(true, vec![]).unwrap();
     assert!(depth.amsi());
     assert!(depth.etw_disabled().is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// Evidence commands
+// ---------------------------------------------------------------------------
+
+fn https(text: &str) -> HttpsUrl {
+    HttpsUrl::parse(text).unwrap()
+}
+
+fn part_url(number: u16) -> String {
+    format!("https://store.example:9443/evidence/{EVIDENCE}?partNumber={number}&X-Sig=abc")
+}
+
+fn upload_part(number: u16) -> UploadPart {
+    UploadPart {
+        number,
+        url: https(&part_url(number)),
+    }
+}
+
+/// One action of each evidence kind, with valid `args`.
+fn evidence_actions() -> Vec<CommandAction> {
+    vec![
+        CommandAction::CollectFile(CollectFileArgs {
+            evidence_id: uuid(EVIDENCE),
+            path: text("/var/log/auth.log"),
+            max_bytes: MAX_COLLECT_FILE_BYTES,
+        }),
+        CommandAction::CollectTriage(CollectTriageArgs {
+            evidence_id: uuid(EVIDENCE),
+            profile: TriageProfile::Standard,
+            max_bytes: 1,
+        }),
+        CommandAction::CollectMemory(CollectMemoryArgs {
+            evidence_id: uuid(EVIDENCE),
+            max_bytes: MAX_COLLECT_MEMORY_BYTES,
+        }),
+        CommandAction::UploadEvidence(UploadEvidenceArgs {
+            evidence_id: uuid(EVIDENCE),
+            part_size: 64 * MIB,
+            parts: vec![upload_part(3), upload_part(5), upload_part(6)],
+        }),
+        CommandAction::CancelEvidence(CancelEvidenceArgs {
+            evidence_id: uuid(EVIDENCE),
+        }),
+    ]
+}
+
+fn evidence_command(action: CommandAction, expires_at: &str) -> CommandContent {
+    CommandContent::new(
+        uuid(COMMAND),
+        uuid(OTHER_ENDPOINT),
+        int(12),
+        time(T0),
+        time(expires_at),
+        int(2),
+        action,
+    )
+    .unwrap()
+}
+
+/// A `senta-command` of `kind` with `args`, as JSON, living fifteen
+/// minutes.
+fn command_value(kind: &str, args: Value) -> Value {
+    edited(Typ::Command, |v| {
+        let object = object(v);
+        object.insert("kind".to_owned(), json!(kind));
+        object.insert("args".to_owned(), args);
+        object.insert("expires_at".to_owned(), json!(T0_PLUS_FIFTEEN_MINUTES));
+    })
+}
+
+#[test]
+fn evidence_commands_round_trip() {
+    let kinds = [
+        CommandKind::CollectFile,
+        CommandKind::CollectTriage,
+        CommandKind::CollectMemory,
+        CommandKind::UploadEvidence,
+        CommandKind::CancelEvidence,
+    ];
+    for (action, kind) in evidence_actions().into_iter().zip(kinds) {
+        let content = evidence_command(action.clone(), T0_PLUS_FIFTEEN_MINUTES);
+        assert_eq!(content.kind(), kind);
+        let value = serde_json::to_value(&content).unwrap();
+        assert_eq!(value["kind"], json!(kind.as_str()));
+        let jws = sign_value(Typ::Command, &value);
+        let verified = verify_command(&jws, &source()).unwrap();
+        assert_eq!(verified.content(), &content, "{kind}");
+        assert_eq!(verified.content().action(), &action, "{kind}");
+    }
+    // The `args` as written.
+    let [file, triage, memory, upload, cancel] = evidence_actions()
+        .into_iter()
+        .map(|action| {
+            serde_json::to_value(evidence_command(action, T0_PLUS_FIFTEEN_MINUTES)).unwrap()["args"]
+                .clone()
+        })
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    assert_eq!(
+        file,
+        json!({"evidence_id": EVIDENCE, "path": "/var/log/auth.log", "max_bytes": 4 * GIB})
+    );
+    assert_eq!(
+        triage,
+        json!({"evidence_id": EVIDENCE, "profile": "standard", "max_bytes": 1})
+    );
+    assert_eq!(
+        memory,
+        json!({"evidence_id": EVIDENCE, "max_bytes": 64 * GIB})
+    );
+    assert_eq!(
+        upload,
+        json!({
+            "evidence_id": EVIDENCE,
+            "part_size": 64 * MIB,
+            "parts": [
+                {"number": 3, "url": part_url(3)},
+                {"number": 5, "url": part_url(5)},
+                {"number": 6, "url": part_url(6)},
+            ],
+        })
+    );
+    assert_eq!(cancel, json!({"evidence_id": EVIDENCE}));
+}
+
+#[test]
+fn evidence_commands_have_the_response_lifetime() {
+    assert_eq!(MAX_RESPONSE_COMMAND_LIFETIME, SignedDuration::from_mins(15));
+    for action in evidence_actions() {
+        let kind = action.kind();
+        let content = evidence_command(action.clone(), T0_PLUS_FIFTEEN_MINUTES);
+        let jws = sign_value(Typ::Command, &serde_json::to_value(&content).unwrap());
+        assert!(verify_command(&jws, &source()).is_ok(), "{kind}");
+
+        assert_eq!(
+            CommandContent::new(
+                uuid(COMMAND),
+                uuid(OTHER_ENDPOINT),
+                int(12),
+                time(T0),
+                time(T0_PLUS_FIFTEEN_MINUTES_AND_A_SECOND),
+                int(2),
+                action,
+            ),
+            Err(ContentError::ResponseCommandLifetime),
+            "{kind}"
+        );
+        let mut value = serde_json::to_value(&content).unwrap();
+        object(&mut value).insert(
+            "expires_at".to_owned(),
+            json!(T0_PLUS_FIFTEEN_MINUTES_AND_A_SECOND),
+        );
+        assert_value_rejected(Typ::Command, &value, &format!("{kind} lifetime"));
+    }
+}
+
+#[test]
+fn evidence_command_args_follow_their_bounds() {
+    let accepted = |kind: &str, args: Value, case: &str| {
+        assert_value_accepted(Typ::Command, &command_value(kind, args), case);
+    };
+    let rejected = |kind: &str, args: Value, case: &str| {
+        assert_value_rejected(Typ::Command, &command_value(kind, args), case);
+    };
+
+    // `max_bytes`: 0, 1, the limit and one past it, for each collection.
+    for (kind, limit, extra) in [
+        (
+            "collect_file",
+            MAX_COLLECT_FILE_BYTES,
+            json!({"path": "/etc/hosts"}),
+        ),
+        (
+            "collect_triage",
+            MAX_COLLECT_TRIAGE_BYTES,
+            json!({"profile": "standard"}),
+        ),
+        ("collect_memory", MAX_COLLECT_MEMORY_BYTES, json!({})),
+    ] {
+        let args = |max_bytes: u64| {
+            let mut args = extra.clone();
+            object(&mut args).insert("evidence_id".to_owned(), json!(EVIDENCE));
+            object(&mut args).insert("max_bytes".to_owned(), json!(max_bytes));
+            args
+        };
+        rejected(kind, args(0), &format!("{kind} max_bytes 0"));
+        accepted(kind, args(1), &format!("{kind} max_bytes 1"));
+        accepted(kind, args(limit), &format!("{kind} max_bytes limit"));
+        rejected(
+            kind,
+            args(limit + 1),
+            &format!("{kind} max_bytes limit + 1"),
+        );
+    }
+    assert_eq!(MAX_COLLECT_FILE_BYTES, 4 * GIB);
+    assert_eq!(MAX_COLLECT_TRIAGE_BYTES, 8 * GIB);
+    assert_eq!(MAX_COLLECT_MEMORY_BYTES, 64 * GIB);
+
+    // `profile`: `standard` only.
+    let triage =
+        |profile: Value| json!({"evidence_id": EVIDENCE, "profile": profile, "max_bytes": 1});
+    accepted(
+        "collect_triage",
+        triage(json!("standard")),
+        "profile standard",
+    );
+    for bad in [json!("full"), json!("Standard"), json!(""), json!(1)] {
+        rejected(
+            "collect_triage",
+            triage(bad.clone()),
+            &format!("profile {bad}"),
+        );
+    }
+
+    // `parts`: how many, and their numbers.
+    let upload = |numbers: &[u16]| {
+        json!({
+            "evidence_id": EVIDENCE,
+            "part_size": 64 * MIB,
+            "parts": numbers
+                .iter()
+                .map(|&number| json!({"number": number, "url": part_url(number)}))
+                .collect::<Vec<_>>(),
+        })
+    };
+    let all: Vec<u16> = (1..=200).collect();
+    let too_many: Vec<u16> = (1..=201).collect();
+    rejected("upload_evidence", upload(&[]), "0 parts");
+    accepted("upload_evidence", upload(&[1]), "1 part");
+    accepted("upload_evidence", upload(&all), "200 parts");
+    rejected("upload_evidence", upload(&too_many), "201 parts");
+    rejected("upload_evidence", upload(&[0]), "number 0");
+    accepted("upload_evidence", upload(&[200]), "number 200");
+    rejected("upload_evidence", upload(&[201]), "number 201");
+    rejected("upload_evidence", upload(&[4, 4]), "repeated number");
+    rejected("upload_evidence", upload(&[5, 4]), "decreasing numbers");
+    accepted("upload_evidence", upload(&[2, 7, 199]), "numbers with gaps");
+    rejected(
+        "upload_evidence",
+        json!({
+            "evidence_id": EVIDENCE,
+            "part_size": 64 * MIB,
+            "parts": [{"number": 65536, "url": part_url(1)}],
+        }),
+        "number past u16",
+    );
+
+    // `url`: an `https` URL written as the parser writes it.
+    let with_url = |url: &str| {
+        json!({
+            "evidence_id": EVIDENCE,
+            "part_size": 64 * MIB,
+            "parts": [{"number": 1, "url": url}],
+        })
+    };
+    accepted(
+        "upload_evidence",
+        with_url("https://store.example:9443/b/k?partNumber=1&X-Amz-Signature=ab%2Fcd"),
+        "presigned url",
+    );
+    for bad in [
+        "http://store.example:9443/b/k?partNumber=1",
+        "/b/k?partNumber=1",
+        "store.example:9443/b/k",
+        "https://Store.example:9443/b/k?partNumber=1",
+        "HTTPS://store.example:9443/b/k",
+        "https://store.example:443/b/k",
+        "https://store.example:9443",
+        "https://store.example:9443/b/k?x=a b",
+        "https://store.example:9443/b/k?x=\u{e9}",
+        "https://store.example:9443/a/../b",
+        "",
+    ] {
+        rejected("upload_evidence", with_url(bad), &format!("url {bad:?}"));
+    }
+
+    // `part_size`: a whole number of MiB from 64 to 328.
+    let sized = |part_size: u64| {
+        json!({
+            "evidence_id": EVIDENCE,
+            "part_size": part_size,
+            "parts": [{"number": 1, "url": part_url(1)}],
+        })
+    };
+    rejected("upload_evidence", sized(63 * MIB), "part_size 63 MiB");
+    accepted("upload_evidence", sized(64 * MIB), "part_size 64 MiB");
+    accepted("upload_evidence", sized(328 * MIB), "part_size 328 MiB");
+    rejected("upload_evidence", sized(329 * MIB), "part_size 329 MiB");
+    rejected(
+        "upload_evidence",
+        sized(64 * MIB + 1),
+        "part_size not whole MiB",
+    );
+    rejected("upload_evidence", sized(0), "part_size 0");
+
+    // Fields of another kind, or one missing.
+    let file = json!({"evidence_id": EVIDENCE, "path": "/etc/hosts", "max_bytes": 1});
+    for (kind, args) in [
+        (
+            "collect_file",
+            edited_args(&file, "profile", json!("standard")),
+        ),
+        ("collect_file", edited_args(&file, "sha256", b64(&[1; 32]))),
+        ("collect_file", removed_arg(&file, "path")),
+        ("collect_file", removed_arg(&file, "evidence_id")),
+        (
+            "collect_memory",
+            json!({"evidence_id": EVIDENCE, "max_bytes": 1, "path": "/etc/hosts"}),
+        ),
+        (
+            "collect_triage",
+            json!({"evidence_id": EVIDENCE, "max_bytes": 1}),
+        ),
+        (
+            "cancel_evidence",
+            json!({"evidence_id": EVIDENCE, "max_bytes": 1}),
+        ),
+        ("cancel_evidence", json!({})),
+        (
+            "upload_evidence",
+            json!({"evidence_id": EVIDENCE, "part_size": 64 * MIB}),
+        ),
+        (
+            "upload_evidence",
+            edited_args(&upload(&[1]), "max_bytes", json!(1)),
+        ),
+        ("quarantine_file", file.clone()),
+        ("restore_file", json!({"evidence_id": EVIDENCE})),
+        ("diagnose", json!({"evidence_id": EVIDENCE})),
+    ] {
+        rejected(kind, args.clone(), &format!("{kind} args {args}"));
+    }
+
+    // The constructor checks the same bounds.
+    let bad_actions = [
+        CommandAction::CollectFile(CollectFileArgs {
+            evidence_id: uuid(EVIDENCE),
+            path: text("/etc/hosts"),
+            max_bytes: 0,
+        }),
+        CommandAction::CollectTriage(CollectTriageArgs {
+            evidence_id: uuid(EVIDENCE),
+            profile: TriageProfile::Standard,
+            max_bytes: MAX_COLLECT_TRIAGE_BYTES + 1,
+        }),
+        CommandAction::CollectMemory(CollectMemoryArgs {
+            evidence_id: uuid(EVIDENCE),
+            max_bytes: MAX_COLLECT_MEMORY_BYTES + 1,
+        }),
+        CommandAction::UploadEvidence(UploadEvidenceArgs {
+            evidence_id: uuid(EVIDENCE),
+            part_size: 64 * MIB,
+            parts: vec![],
+        }),
+        CommandAction::UploadEvidence(UploadEvidenceArgs {
+            evidence_id: uuid(EVIDENCE),
+            part_size: 64 * MIB,
+            parts: vec![upload_part(2), upload_part(1)],
+        }),
+        CommandAction::UploadEvidence(UploadEvidenceArgs {
+            evidence_id: uuid(EVIDENCE),
+            part_size: 64 * MIB,
+            parts: vec![upload_part(201)],
+        }),
+        CommandAction::UploadEvidence(UploadEvidenceArgs {
+            evidence_id: uuid(EVIDENCE),
+            part_size: 329 * MIB,
+            parts: vec![upload_part(1)],
+        }),
+    ];
+    for action in bad_actions {
+        assert_eq!(
+            CommandContent::new(
+                uuid(COMMAND),
+                uuid(OTHER_ENDPOINT),
+                int(12),
+                time(T0),
+                time(T0_PLUS_FIFTEEN_MINUTES),
+                int(2),
+                action.clone(),
+            ),
+            Err(ContentError::CommandArgs),
+            "{action:?}"
+        );
+    }
+}
+
+fn edited_args(args: &Value, key: &str, value: Value) -> Value {
+    let mut args = args.clone();
+    object(&mut args).insert(key.to_owned(), value);
+    args
+}
+
+fn removed_arg(args: &Value, key: &str) -> Value {
+    let mut args = args.clone();
+    object(&mut args).remove(key);
+    args
+}
+
+#[test]
+fn https_urls_are_kept_as_signed() {
+    for text in [
+        "https://store.example/",
+        "https://store.example:9443/b/k?partNumber=1&X-Amz-Signature=ab%2Fcd",
+        "https://10.0.0.1:9443/b/k",
+        "https://store.example/b/k#frag",
+    ] {
+        assert_eq!(HttpsUrl::parse(text).unwrap().as_str(), text);
+    }
+    for text in [
+        "https://store.example",
+        "https://STORE.example/",
+        "https://store.example:443/",
+        "http://store.example/",
+        "ftp://store.example/",
+        "https://store.example/a b",
+        "https://store.example/\t",
+        "relative/path",
+    ] {
+        assert!(HttpsUrl::parse(text).is_none(), "{text}");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The evidence store of an address document
+// ---------------------------------------------------------------------------
+
+fn evidence_store() -> EvidenceStore {
+    EvidenceStore::new(
+        EvidenceStoreHost::parse("store.example:9443").unwrap(),
+        vec![
+            Address::parse("10.0.0.5:9443").unwrap(),
+            Address::parse("store-lb.example:443").unwrap(),
+        ],
+    )
+    .unwrap()
+}
+
+fn addresses_with_store() -> AddressesContent {
+    let content = addresses_content();
+    AddressesContent::new(
+        content.recovery_epoch(),
+        content.version(),
+        content.control_entries().to_vec(),
+        content.telemetry_entries().to_vec(),
+        content.trust_roots().to_vec(),
+        content.distribution_points().to_vec(),
+        Some(evidence_store()),
+    )
+    .unwrap()
+}
+
+fn addresses_value_with_store(store: Value) -> Value {
+    edited(Typ::Addresses, |v| {
+        object(v).insert("evidence_store".to_owned(), store);
+    })
+}
+
+#[test]
+fn evidence_store_is_optional_and_checked() {
+    // Without it, as before.
+    let without = verify_addresses(
+        &sign_value(Typ::Addresses, &valid(Typ::Addresses)),
+        &source(),
+    )
+    .unwrap();
+    assert_eq!(without.content().evidence_store(), None);
+    assert!(
+        !serde_json::to_value(addresses_content())
+            .unwrap()
+            .as_object()
+            .unwrap()
+            .contains_key("evidence_store")
+    );
+
+    // With it, given back.
+    let store = json!({
+        "host": "store.example:9443",
+        "entries": ["10.0.0.5:9443", "store-lb.example:443"],
+    });
+    let with = verify_addresses(
+        &sign_value(Typ::Addresses, &addresses_value_with_store(store.clone())),
+        &source(),
+    )
+    .unwrap();
+    assert_eq!(with.content(), &addresses_with_store());
+    let got = with.content().evidence_store().unwrap();
+    assert_eq!(got.host().name().as_str(), "store.example");
+    assert_eq!(got.host().port(), 9443);
+    assert_eq!(got.host().to_string(), "store.example:9443");
+    assert_eq!(got.entries().len(), 2);
+    assert_eq!(
+        serde_json::to_value(addresses_with_store()).unwrap()["evidence_store"],
+        store
+    );
+    // An entry on 443 is accepted, and an entry of any address form.
+    assert_value_accepted(
+        Typ::Addresses,
+        &addresses_value_with_store(json!({
+            "host": "store.example:8443",
+            "entries": ["[2001:db8::5]:443"],
+        })),
+        "entry on 443",
+    );
+
+    for (host, case) in [
+        ("store.example", "no port"),
+        ("store.example:", "empty port"),
+        ("store.example:0", "port 0"),
+        ("store.example:443", "port 443"),
+        ("store.example:09443", "leading zero"),
+        ("store.example:65536", "port past 65535"),
+        ("store.example:+9443", "signed port"),
+        ("10.0.0.5:9443", "IPv4"),
+        ("[2001:db8::5]:9443", "IPv6"),
+        ("2001:db8::5:9443", "bare IPv6"),
+        ("Store.example:9443", "uppercase"),
+        ("store.EXAMPLE:9443", "uppercase label"),
+        ("store_x.example:9443", "not a DNS name"),
+        (":9443", "no name"),
+    ] {
+        assert_value_rejected(
+            Typ::Addresses,
+            &addresses_value_with_store(json!({"host": host, "entries": ["10.0.0.5:9443"]})),
+            case,
+        );
+        assert!(EvidenceStoreHost::parse(host).is_none(), "{case}");
+    }
+    assert_value_rejected(
+        Typ::Addresses,
+        &addresses_value_with_store(Value::Null),
+        "null evidence_store",
+    );
+    assert_value_rejected(
+        Typ::Addresses,
+        &addresses_value_with_store(json!({"host": "store.example:9443", "entries": []})),
+        "empty entries",
+    );
+    for bad in [
+        json!({"host": "store.example:9443"}),
+        json!({"entries": ["10.0.0.5:9443"]}),
+        json!({"host": "store.example:9443", "entries": ["10.0.0.5:9443"], "extra": 1}),
+        json!({"host": "store.example:9443", "entries": ["10.0.0.5"]}),
+        json!({"host": "store.example:9443", "entries": null}),
+        json!(["store.example:9443"]),
+    ] {
+        assert_value_rejected(
+            Typ::Addresses,
+            &addresses_value_with_store(bad.clone()),
+            &format!("evidence_store {bad}"),
+        );
+    }
+    assert_eq!(
+        EvidenceStore::new(
+            EvidenceStoreHost::parse("store.example:9443").unwrap(),
+            vec![]
+        ),
+        Err(ContentError::EmptyEvidenceStoreEntries)
+    );
+    assert!(EvidenceStoreHost::new(dns("store.example"), 443).is_none());
+    assert!(EvidenceStoreHost::new(dns("store.example"), 0).is_none());
+    assert!(EvidenceStoreHost::new(dns("Store.example"), 1).is_none());
+    assert!(EvidenceStoreHost::new(dns("store.example"), 1).is_some());
+}
+
+// ---------------------------------------------------------------------------
+// Evidence statements
+// ---------------------------------------------------------------------------
+
+const ED25519_SEED: [u8; 32] = [0x31; 32];
+const ML_DSA_87_SEED: [u8; 32] = [0x32; 32];
+
+fn now() -> Timestamp {
+    at("2026-12-16T00:00:00Z")
+}
+
+/// Fields of a statement whose `endpoint_key` is `key`.
+fn fields_for(key: &senta_protocol::auth::jws::PublicKey) -> EvidenceFields {
+    EvidenceFields {
+        endpoint_key: key.clone().into(),
+        ..evidence_fields()
+    }
+}
+
+#[test]
+fn evidence_statement_round_trips_for_both_identities() {
+    let ed25519 = EndpointKey::ed25519(&ED25519_SEED);
+    let ed25519_spki =
+        spki_hash_from_certificate(&endpoint_certificate(&ED25519_SEED, now()).unwrap()).unwrap();
+    let ml_dsa = EndpointKey::ml_dsa_87(&ML_DSA_87_SEED).unwrap();
+    let ml_dsa_spki = spki_hash_from_certificate(
+        &endpoint_ml_dsa_87_certificate(&ML_DSA_87_SEED, now()).unwrap(),
+    )
+    .unwrap();
+    for (key, spki, alg) in [
+        (&ed25519, ed25519_spki, "EdDSA"),
+        (&ml_dsa, ml_dsa_spki, "ML-DSA-87"),
+    ] {
+        for fields in [fields_for(&key.public_key()), {
+            EvidenceFields {
+                endpoint_key: key.public_key().into(),
+                ..memory_evidence_fields()
+            }
+        }] {
+            let content = EvidenceContent::new(fields).unwrap();
+            let jws = sign_evidence(key, &content).unwrap();
+            let header = jws.split('.').next().unwrap();
+            assert_eq!(
+                header,
+                base64url(
+                    format!(
+                        r#"{{"alg":"{alg}","typ":"senta-evidence","kid":"agent-{OTHER_ENDPOINT}:1"}}"#
+                    )
+                    .as_bytes()
+                )
+            );
+            let verified = verify_evidence(&jws, &spki).unwrap();
+            assert_eq!(verified.content(), &content, "{alg}");
+            assert_eq!(verified.kid().as_str(), agent_kid());
+            assert_eq!(verified.kid().kind(), KeyKind::Agent);
+            assert_eq!(verified.typ(), Typ::Evidence);
+            assert_eq!(
+                verified.payload(),
+                serde_json::to_vec(&content).unwrap().as_slice()
+            );
+        }
+    }
+    // The ML-DSA-87 signature is hedged: two signatures differ, and both
+    // verify.
+    let content = EvidenceContent::new(fields_for(&ml_dsa.public_key())).unwrap();
+    let first = sign_evidence(&ml_dsa, &content).unwrap();
+    let second = sign_evidence(&ml_dsa, &content).unwrap();
+    assert_ne!(first, second);
+    assert!(verify_evidence(&second, &ml_dsa_spki).is_ok());
+    // The SPKI hash of the key itself is the certificate's.
+    assert_eq!(
+        spki_hash_from_ml_dsa_87_public_key(ml_dsa.public_key().as_ml_dsa_87_bytes().unwrap()),
+        ml_dsa_spki
+    );
+}
+
+fn base64url(bytes: &[u8]) -> String {
+    serde_json::to_value(Base64UrlBytes::from(bytes.to_vec()))
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// Asserts that `jws` fails verification against `spki` with a document
+/// error whose cause `check` accepts and whose result is `result`.
+#[track_caller]
+fn assert_evidence_document_error(
+    jws: &str,
+    spki: &[u8; 32],
+    result: DocumentResult,
+    check: impl Fn(&DocumentError) -> bool,
+    case: &str,
+) {
+    match verify_evidence(jws, spki) {
+        Err(EvidenceError::Document(error)) => {
+            assert_eq!(error.result(), result, "{case}: {error:?}");
+            assert!(check(&error), "{case}: {error:?}");
+        }
+        other => panic!("{case}: {other:?}"),
+    }
+}
+
+#[test]
+fn evidence_statement_rejections() {
+    let payload = serde_json::to_vec(&valid(Typ::Evidence)).unwrap();
+    let spki = agent_spki();
+    let good = agent_key().sign(Typ::Evidence, &agent_kid(), &payload);
+    assert!(verify_evidence(&good, &spki).is_ok());
+
+    // Another expected SPKI.
+    assert!(matches!(
+        verify_evidence(&good, &[0; 32]),
+        Err(EvidenceError::SpkiMismatch { header }) if header.kid() == agent_kid()
+    ));
+
+    let signature =
+        |e: &DocumentError| matches!(e.verify_error(), Some(VerifyError::Signature { .. }));
+    let schema = |e: &DocumentError| e.schema_error().is_some();
+
+    // Signed by a key other than the content's.
+    assert_evidence_document_error(
+        &stranger_key().sign(Typ::Evidence, &agent_kid(), &payload),
+        &spki,
+        DocumentResult::BadSignature,
+        signature,
+        "another key",
+    );
+    // Only `sha256` changed after signing.
+    let (header, _) = good.split_once('.').unwrap();
+    let signature_segment = good.rsplit_once('.').unwrap().1;
+    let altered = serde_json::to_vec(&edited(Typ::Evidence, |v| {
+        v["sha256"] = b64(&[99; 32]);
+    }))
+    .unwrap();
+    let altered = format!("{header}.{}.{signature_segment}", base64url(&altered));
+    assert_evidence_document_error(
+        &altered,
+        &spki,
+        DocumentResult::BadSignature,
+        signature,
+        "sha256 altered",
+    );
+
+    // Unknown and missing fields.
+    let sign_edit = |edit: &dyn Fn(&mut Value)| {
+        let mut value = valid(Typ::Evidence);
+        edit(&mut value);
+        agent_key().sign(
+            Typ::Evidence,
+            &agent_kid(),
+            &serde_json::to_vec(&value).unwrap(),
+        )
+    };
+    for (case, jws) in [
+        (
+            "unknown field",
+            sign_edit(&|v| {
+                object(v).insert("extra".to_owned(), json!(1));
+            }),
+        ),
+        (
+            "missing size",
+            sign_edit(&|v| {
+                object(v).remove("size");
+            }),
+        ),
+        (
+            "missing manifest_sha256",
+            sign_edit(&|v| {
+                object(v).remove("manifest_sha256");
+            }),
+        ),
+        (
+            "missing memory",
+            sign_edit(&|v| {
+                object(v).remove("memory");
+            }),
+        ),
+    ] {
+        assert_evidence_document_error(&jws, &spki, DocumentResult::SchemaError, schema, case);
+    }
+
+    // A kid version other than 1.
+    assert_evidence_document_error(
+        &agent_key().sign(
+            Typ::Evidence,
+            &format!("agent-{OTHER_ENDPOINT}:2"),
+            &payload,
+        ),
+        &spki,
+        DocumentResult::SchemaError,
+        |e| matches!(e.verify_error(), Some(VerifyError::Kid { .. })),
+        "kid version 2",
+    );
+    // The kid names another endpoint.
+    assert!(matches!(
+        verify_evidence(
+            &agent_key().sign(Typ::Evidence, &format!("agent-{ENDPOINT}:1"), &payload),
+            &spki,
+        ),
+        Err(EvidenceError::EndpointIdMismatch { .. })
+    ));
+    // Another typ.
+    assert_evidence_document_error(
+        &agent_key().sign(Typ::Command, &agent_kid(), &payload),
+        &spki,
+        DocumentResult::SchemaError,
+        |e| matches!(e.verify_error(), Some(VerifyError::TypMismatch { .. })),
+        "typ",
+    );
+    // A customer kid.
+    assert_evidence_document_error(
+        &customer_key().sign(Typ::Evidence, &customer_kid(1), &payload),
+        &spki,
+        DocumentResult::WrongKeyClass,
+        |e| matches!(e.verify_error(), Some(VerifyError::KeyKind { .. })),
+        "customer kid",
+    );
+
+    // The rules across the content's fields, each broken alone.
+    let triage = |edit: fn(&mut serde_json::Map<String, Value>)| {
+        let mut value = valid(Typ::Evidence);
+        edit(object(&mut value));
+        value
+    };
+    let memory = |edit: fn(&mut serde_json::Map<String, Value>)| {
+        let mut value = valid_memory_evidence();
+        edit(object(&mut value));
+        value
+    };
+    let broken = [
+        (
+            "kind and format",
+            triage(|o| {
+                o.insert("kind".to_owned(), json!("collect_file"));
+            }),
+        ),
+        (
+            "format and kind",
+            triage(|o| {
+                o.insert("format".to_owned(), json!("zip_aes"));
+            }),
+        ),
+        (
+            "memory kind as zip",
+            memory(|o| {
+                o.insert("format".to_owned(), json!("zip"));
+                o.insert("manifest_sha256".to_owned(), json!(b64(&[1; 32])));
+                o.insert("memory".to_owned(), Value::Null);
+            }),
+        ),
+        (
+            "null manifest for zip",
+            triage(|o| {
+                o.insert("manifest_sha256".to_owned(), Value::Null);
+            }),
+        ),
+        (
+            "manifest for lime_avml",
+            memory(|o| {
+                o.insert("manifest_sha256".to_owned(), json!(b64(&[1; 32])));
+            }),
+        ),
+        (
+            "null memory for lime_avml",
+            memory(|o| {
+                o.insert("memory".to_owned(), Value::Null);
+            }),
+        ),
+        (
+            "memory for zip",
+            triage(|o| {
+                o.insert(
+                    "memory".to_owned(),
+                    json!({"mem_total": 1, "kernel": "k", "avml_version": "v"}),
+                );
+            }),
+        ),
+        (
+            "size 0",
+            triage(|o| {
+                o.insert("size".to_owned(), json!(0));
+            }),
+        ),
+        (
+            "size past the largest",
+            memory(|o| {
+                o.insert("size".to_owned(), json!(MAX_EVIDENCE_SIZE + 1));
+                o.insert("part_size".to_owned(), json!(329 * MIB));
+            }),
+        ),
+        (
+            "part_size not the rule's",
+            triage(|o| {
+                o.insert("part_size".to_owned(), json!(64 * MIB));
+            }),
+        ),
+        (
+            "part_size of a small file",
+            triage(|o| {
+                o.insert("size".to_owned(), json!(1));
+                o.insert("part_size".to_owned(), json!(1));
+            }),
+        ),
+        (
+            "finished before started",
+            triage(|o| {
+                o.insert("finished_at".to_owned(), json!(BEFORE_T0));
+            }),
+        ),
+    ];
+    for (case, value) in broken {
+        let jws = agent_key().sign(
+            Typ::Evidence,
+            &agent_kid(),
+            &serde_json::to_vec(&value).unwrap(),
+        );
+        assert_evidence_document_error(&jws, &spki, DocumentResult::SchemaError, schema, case);
+    }
+    // The bounds themselves pass.
+    for (case, value) in [
+        ("MAX_EVIDENCE_SIZE", valid_memory_evidence()),
+        (
+            "size 1",
+            triage(|o| {
+                o.insert("size".to_owned(), json!(1));
+                o.insert("part_size".to_owned(), json!(64 * MIB));
+            }),
+        ),
+        (
+            "finished when started",
+            triage(|o| {
+                o.insert("finished_at".to_owned(), json!(T0));
+            }),
+        ),
+        (
+            "collect_file",
+            triage(|o| {
+                o.insert("kind".to_owned(), json!("collect_file"));
+                o.insert("format".to_owned(), json!("zip_aes"));
+            }),
+        ),
+    ] {
+        let jws = agent_key().sign(
+            Typ::Evidence,
+            &agent_kid(),
+            &serde_json::to_vec(&value).unwrap(),
+        );
+        if let Err(error) = verify_evidence(&jws, &spki) {
+            panic!("{case}: {error:?}");
+        }
+    }
+    let rule_breaking = [
+        EvidenceFields {
+            kind: EvidenceKind::CollectFile,
+            ..evidence_fields()
+        },
+        EvidenceFields {
+            manifest_sha256: None,
+            ..evidence_fields()
+        },
+        EvidenceFields {
+            memory: memory_evidence_fields().memory,
+            ..evidence_fields()
+        },
+        EvidenceFields {
+            size: positive(MAX_EVIDENCE_SIZE + 1),
+            part_size: positive(part_size((MAX_EVIDENCE_SIZE + 1).try_into().unwrap())),
+            ..memory_evidence_fields()
+        },
+        EvidenceFields {
+            part_size: positive(64 * MIB),
+            ..evidence_fields()
+        },
+        EvidenceFields {
+            finished_at: time(BEFORE_T0),
+            ..evidence_fields()
+        },
+    ];
+    for fields in rule_breaking {
+        assert_eq!(
+            EvidenceContent::new(fields.clone()),
+            Err(ContentError::EvidenceStatement),
+            "{fields:?}"
+        );
+    }
+
+    // `alg` and the JWK kind disagreeing. An `EdDSA` header over an AKP
+    // `endpoint_key` whose SPKI is the expected one: the key's algorithm
+    // is not the header's.
+    let ml_dsa = MlDsa87TestKey::from_seed(&[15; 32]);
+    let ml_dsa_spki =
+        spki_hash_from_ml_dsa_87_public_key(ml_dsa.public_key().as_ml_dsa_87_bytes().unwrap());
+    let akp_payload = serde_json::to_vec(&edited(Typ::Evidence, |v| {
+        v["endpoint_key"] = serde_json::to_value(ml_dsa.jwk()).unwrap();
+    }))
+    .unwrap();
+    assert!(
+        verify_evidence(
+            &ml_dsa.sign(Typ::Evidence, &agent_kid(), &akp_payload),
+            &ml_dsa_spki
+        )
+        .is_ok()
+    );
+    assert_evidence_document_error(
+        &agent_key().sign(Typ::Evidence, &agent_kid(), &akp_payload),
+        &ml_dsa_spki,
+        DocumentResult::BadSignature,
+        signature,
+        "EdDSA over an AKP key",
+    );
+    // An `EdDSA` statement of an Ed25519 key, against an ML-DSA-87 identity.
+    assert!(matches!(
+        verify_evidence(&good, &ml_dsa_spki),
+        Err(EvidenceError::SpkiMismatch { .. })
+    ));
+}
+
+#[test]
+fn sign_evidence_refuses_a_foreign_endpoint_key() {
+    let ed25519 = EndpointKey::ed25519(&ED25519_SEED);
+    let ml_dsa = EndpointKey::ml_dsa_87(&ML_DSA_87_SEED).unwrap();
+    let other = EndpointKey::ed25519(&[0x33; 32]);
+    for (key, foreign) in [
+        (&ed25519, other.public_key()),
+        (&ed25519, ml_dsa.public_key()),
+        (&ml_dsa, ed25519.public_key()),
+    ] {
+        let content = EvidenceContent::new(fields_for(&foreign)).unwrap();
+        assert_eq!(
+            sign_evidence(key, &content),
+            Err(SignEvidenceError::KeyMismatch)
+        );
+    }
 }

@@ -25,9 +25,16 @@ pub enum RecordStatus {
 /// What the state machine keeps of one command, under its `command_id`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandRecord {
-    /// The command's `expires_at`. The record is kept until one hour after
-    /// it.
+    /// The command's `expires_at`. A finished record is kept until one hour
+    /// after the later of it and `finished_at`; a running record is kept
+    /// until it finishes, whatever its `expires_at`.
     pub expires_at: Timestamp,
+    /// When the record finished, by the endpoint's own clock: the `now` its
+    /// result or rejection was written at. `None` while the record is
+    /// [`RecordStatus::Running`], `Some` once it is
+    /// [`RecordStatus::Finished`]. A finished record a store gives back
+    /// without one is kept by its `expires_at` alone.
+    pub finished_at: Option<Timestamp>,
     /// Where the command stands.
     pub status: RecordStatus,
 }
@@ -71,13 +78,20 @@ impl StoredCommandState {
             command_id,
             CommandRecord {
                 expires_at,
+                finished_at: None,
                 status: RecordStatus::Running,
             },
         );
     }
 
-    pub(super) fn finish(&mut self, command_id: LowerUuid, result: &CommandResultKind) {
+    pub(super) fn finish(
+        &mut self,
+        command_id: LowerUuid,
+        result: &CommandResultKind,
+        finished_at: Timestamp,
+    ) {
         if let Some(record) = self.records.get_mut(&command_id) {
+            record.finished_at = Some(finished_at);
             record.status = RecordStatus::Finished(result.clone());
         }
     }
@@ -87,11 +101,13 @@ impl StoredCommandState {
         command_id: LowerUuid,
         expires_at: Timestamp,
         result: &CommandResultKind,
+        finished_at: Timestamp,
     ) {
         self.records.insert(
             command_id,
             CommandRecord {
                 expires_at,
+                finished_at: Some(finished_at),
                 status: RecordStatus::Finished(result.clone()),
             },
         );
@@ -157,8 +173,8 @@ pub trait CommandStore {
     ) -> Result<(), Self::Error>;
 
     /// Writes a result: the [`RecordStatus::Running`] record of
-    /// `command_id` becomes [`RecordStatus::Finished`] with `result`, its
-    /// `expires_at` unchanged.
+    /// `command_id` becomes [`RecordStatus::Finished`] with `result` and
+    /// its `finished_at` becomes `finished_at`, its `expires_at` unchanged.
     ///
     /// # Errors
     ///
@@ -167,11 +183,12 @@ pub trait CommandStore {
         &mut self,
         command_id: LowerUuid,
         result: &CommandResultKind,
+        finished_at: Timestamp,
     ) -> Result<(), Self::Error>;
 
     /// Writes a rejection: `command_id` gets a [`RecordStatus::Finished`]
-    /// record of `result` expiring at `expires_at`. The last accepted `seq`
-    /// does not change.
+    /// record of `result` expiring at `expires_at` and finished at
+    /// `finished_at`. The last accepted `seq` does not change.
     ///
     /// # Errors
     ///
@@ -181,6 +198,7 @@ pub trait CommandStore {
         command_id: LowerUuid,
         expires_at: Timestamp,
         result: &CommandResultKind,
+        finished_at: Timestamp,
     ) -> Result<(), Self::Error>;
 
     /// Writes an epoch reconciliation: the epoch becomes `epoch` and there
@@ -223,8 +241,9 @@ impl<S: CommandStore + ?Sized> CommandStore for &mut S {
         &mut self,
         command_id: LowerUuid,
         result: &CommandResultKind,
+        finished_at: Timestamp,
     ) -> Result<(), Self::Error> {
-        (**self).finish(command_id, result)
+        (**self).finish(command_id, result, finished_at)
     }
 
     fn reject(
@@ -232,8 +251,9 @@ impl<S: CommandStore + ?Sized> CommandStore for &mut S {
         command_id: LowerUuid,
         expires_at: Timestamp,
         result: &CommandResultKind,
+        finished_at: Timestamp,
     ) -> Result<(), Self::Error> {
-        (**self).reject(command_id, expires_at, result)
+        (**self).reject(command_id, expires_at, result, finished_at)
     }
 
     fn reset_epoch(&mut self, epoch: u64) -> Result<(), Self::Error> {
@@ -304,9 +324,10 @@ impl CommandStore for MemoryCommandStore {
         &mut self,
         command_id: LowerUuid,
         result: &CommandResultKind,
+        finished_at: Timestamp,
     ) -> Result<(), Infallible> {
         if let Some(state) = &mut self.state {
-            state.finish(command_id, result);
+            state.finish(command_id, result, finished_at);
         }
         Ok(())
     }
@@ -316,9 +337,10 @@ impl CommandStore for MemoryCommandStore {
         command_id: LowerUuid,
         expires_at: Timestamp,
         result: &CommandResultKind,
+        finished_at: Timestamp,
     ) -> Result<(), Infallible> {
         if let Some(state) = &mut self.state {
-            state.reject(command_id, expires_at, result);
+            state.reject(command_id, expires_at, result, finished_at);
         }
         Ok(())
     }

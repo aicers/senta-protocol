@@ -444,7 +444,7 @@ impl TrustState {
             }
             // The reading has already rejected every other kind for a key
             // set, as `WrongKeyClass`.
-            KeyKind::Vendor | KeyKind::InstallSigning => {
+            KeyKind::Vendor | KeyKind::InstallSigning | KeyKind::Agent => {
                 KeysetReceipt::without_epoch_change(DocumentResult::WrongKeyClass)
             }
         }

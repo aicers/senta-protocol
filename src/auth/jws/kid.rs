@@ -11,6 +11,9 @@ use super::strict::parse_lower_uuid;
 use super::typ::KeyKind;
 
 const CUSTOMER_PREFIX: &str = "endpoint-";
+const AGENT_PREFIX: &str = "agent-";
+/// The only version an agent kid has.
+const AGENT_VERSION: u64 = 1;
 const INSTALL_SIGNING_PREFIX: &str = "install-";
 const RECOVERY_PREFIX: &str = "recovery-";
 const VENDOR_RELEASE_PREFIX: &str = "vendor-release-";
@@ -45,6 +48,9 @@ enum Detail {
     Vendor {
         class: VendorKeyClass,
     },
+    Agent {
+        endpoint_id: uuid::Uuid,
+    },
 }
 
 /// A kid that follows the kid grammar.
@@ -56,7 +62,10 @@ enum Detail {
 /// - `install-<install id>:<version>`, an install signing key;
 /// - `recovery-<install id>:<version>`, a recovery key;
 /// - `vendor-release-<number>` or `vendor-test-<number>`, a vendor key,
-///   with no version.
+///   with no version;
+/// - `agent-<uuid>:1`, an endpoint's own agent key, where `<uuid>` is the
+///   endpoint id as a lowercase hyphenated UUID and the version is always
+///   1.
 ///
 /// `<version>` is a decimal integer from 1 to 2^53 − 1 without a leading
 /// zero. `<install id>` is one or more printable ASCII characters
@@ -100,7 +109,7 @@ impl Kid {
     ///
     /// # Errors
     ///
-    /// Returns [`KidError`] when `kid` follows none of the four forms.
+    /// Returns [`KidError`] when `kid` follows none of the five forms.
     pub fn parse(kid: &str) -> Result<Self, KidError> {
         let (prefix_len, name_len, detail) = parse_parts(kid)?;
         Ok(Self {
@@ -125,12 +134,13 @@ impl Kid {
             Detail::InstallSigning { .. } => KeyKind::InstallSigning,
             Detail::Recovery { .. } => KeyKind::Recovery,
             Detail::Vendor { .. } => KeyKind::Vendor,
+            Detail::Agent { .. } => KeyKind::Agent,
         }
     }
 
     /// Returns the key name: the part before `:` (`endpoint-<uuid>`,
-    /// `install-<install id>`, `recovery-<install id>`), or the whole kid for
-    /// a vendor key.
+    /// `install-<install id>`, `recovery-<install id>`, `agent-<uuid>`), or
+    /// the whole kid for a vendor key.
     #[must_use]
     pub fn key_name(&self) -> &str {
         self.slice(0, self.name_len)
@@ -143,16 +153,27 @@ impl Kid {
             Detail::Customer { version, .. }
             | Detail::InstallSigning { version }
             | Detail::Recovery { version } => Some(version),
+            Detail::Agent { .. } => Some(AGENT_VERSION),
             Detail::Vendor { .. } => None,
         }
     }
 
     /// Returns the endpoint UUID of a customer key, or `None` for any other
-    /// kind.
+    /// kind, an agent key included: see [`Kid::agent_endpoint_id`].
     #[must_use]
     pub fn endpoint_id(&self) -> Option<uuid::Uuid> {
         match self.detail {
             Detail::Customer { endpoint_id, .. } => Some(endpoint_id),
+            _ => None,
+        }
+    }
+
+    /// Returns the endpoint id of an agent key, the endpoint whose own key
+    /// it is, or `None` for any other kind.
+    #[must_use]
+    pub fn agent_endpoint_id(&self) -> Option<uuid::Uuid> {
+        match self.detail {
+            Detail::Agent { endpoint_id } => Some(endpoint_id),
             _ => None,
         }
     }
@@ -219,6 +240,19 @@ fn parse_parts(kid: &str) -> Result<(usize, usize, Detail), KidError> {
         ));
     };
     let version = parse_version(version)?;
+    if let Some(endpoint_id) = name.strip_prefix(AGENT_PREFIX) {
+        let endpoint_id = parse_lower_uuid(endpoint_id).ok_or(KidError::new(
+            "endpoint id is not a lowercase hyphenated UUID",
+        ))?;
+        if version != AGENT_VERSION {
+            return Err(KidError::new("an agent kid's version is 1"));
+        }
+        return Ok((
+            AGENT_PREFIX.len(),
+            name.len(),
+            Detail::Agent { endpoint_id },
+        ));
+    }
     if let Some(endpoint_id) = name.strip_prefix(CUSTOMER_PREFIX) {
         let endpoint_id = parse_lower_uuid(endpoint_id).ok_or(KidError::new(
             "endpoint id is not a lowercase hyphenated UUID",
@@ -247,7 +281,7 @@ fn parse_parts(kid: &str) -> Result<(usize, usize, Detail), KidError> {
         }
     }
     Err(KidError::new(
-        "key name starts with none of `endpoint-`, `install-`, `recovery-`",
+        "key name starts with none of `endpoint-`, `install-`, `recovery-`, `agent-`",
     ))
 }
 
@@ -441,6 +475,47 @@ mod tests {
             assert!(Kid::parse(&text).is_err(), "{text:?} parsed");
             assert!(Kid::try_from(text.clone()).is_err(), "{text:?} parsed");
         }
+    }
+
+    #[test]
+    fn agent_kids_parse() {
+        let parsed = kid(&format!("agent-{UUID}:1"));
+        assert_eq!(parsed.kind(), KeyKind::Agent);
+        assert_eq!(parsed.key_name(), format!("agent-{UUID}"));
+        assert_eq!(parsed.version(), Some(1));
+        assert_eq!(parsed.agent_endpoint_id(), Some(UUID.parse().unwrap()));
+        assert_eq!(parsed.endpoint_id(), None);
+        assert_eq!(parsed.install_id(), None);
+        assert_eq!(parsed.vendor_class(), None);
+        assert_eq!(parsed.vendor_number(), None);
+        assert_eq!(parsed.as_str(), format!("agent-{UUID}:1"));
+
+        let upper = UUID.to_uppercase();
+        for text in [
+            format!("agent-{UUID}:2"),
+            format!("agent-{UUID}:0"),
+            format!("agent-{UUID}:01"),
+            format!("agent-{upper}:1"),
+            format!("agent-{UUID}"),
+            format!("agent-{UUID}:"),
+            format!("agent-{}:1", UUID.replace('-', "")),
+            "agent-:1".to_owned(),
+            format!("Agent-{UUID}:1"),
+        ] {
+            assert!(Kid::parse(&text).is_err(), "{text:?} parsed");
+            assert!(Kid::try_from(text.clone()).is_err(), "{text:?} parsed");
+        }
+
+        // The other forms read as they did.
+        let customer = kid(&format!("endpoint-{UUID}:2"));
+        assert_eq!(customer.kind(), KeyKind::Customer);
+        assert_eq!(customer.endpoint_id(), Some(UUID.parse().unwrap()));
+        assert_eq!(customer.agent_endpoint_id(), None);
+        for other in ["install-agent-1:2", "recovery-agent-1:3", "vendor-test-1"] {
+            assert_eq!(kid(other).agent_endpoint_id(), None, "{other}");
+            assert_ne!(kid(other).kind(), KeyKind::Agent, "{other}");
+        }
+        assert_eq!(kid("install-agent-1:2").install_id(), Some("agent-1"));
     }
 
     #[test]
