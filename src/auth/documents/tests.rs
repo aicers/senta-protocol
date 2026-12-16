@@ -4,9 +4,11 @@
 //! `arbitrary_precision` feature on as well.
 
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
+use sha2::{Digest as _, Sha256};
 
 use super::*;
 use crate::auth::jws::strict::UtcTimestamp;
@@ -275,6 +277,7 @@ fn response_args() -> Vec<(&'static str, String)> {
         ("quarantine_file", format!(r#"{{"path":"/tmp/example","sha256":{hash}}}"#)),
         ("restore_file", format!(r#"{{"quarantine_id":"{ENDPOINT}"}}"#)),
         ("diagnose", "{}".into()),
+        ("run_script", script_args_json(&script_args())),
     ]
 }
 
@@ -461,4 +464,217 @@ fn response_lifetime_is_content_schema_at_constructor_and_verification() {
             }
         }
     }
+}
+
+fn script_args() -> RunScriptArgs {
+    let body = "echo hello".to_owned();
+    RunScriptArgs {
+        script_id: strict::LowerUuid::parse(ENDPOINT).unwrap(),
+        revision: PositiveInteger::new(1).unwrap(),
+        interpreter: ScriptInterpreter::Sh,
+        body_sha256: Hash32::from(<[u8; 32]>::from(Sha256::digest(body.as_bytes()))),
+        body,
+        params: BTreeMap::from([
+            ("A".into(), "hello".into()),
+            ("Z_09".into(), "world".into()),
+        ]),
+        timeout_secs: 60,
+    }
+}
+
+// Build wire args independently of CommandContent::new so invalid Rust
+// values can also be tested through signature verification.
+fn script_args_json(args: &RunScriptArgs) -> String {
+    format!(
+        r#"{{"script_id":{},"revision":{},"interpreter":{},"body":{},"body_sha256":{},"params":{},"timeout_secs":{}}}"#,
+        serde_json::to_string(&args.script_id).unwrap(),
+        args.revision.get(),
+        serde_json::to_string(&args.interpreter).unwrap(),
+        serde_json::to_string(&args.body).unwrap(),
+        serde_json::to_string(&args.body_sha256).unwrap(),
+        serde_json::to_string(&args.params).unwrap(),
+        args.timeout_secs,
+    )
+}
+
+#[test]
+fn script_rules_at_constructor_and_signed_verification() {
+    let source = OneKey(TestKey::from_seed(&[1; 32]));
+    let mut cases = Vec::new();
+    for (body, valid) in [
+        (String::new(), true),
+        ("a".repeat(MAX_SCRIPT_BODY_BYTES), true),
+        ("한".repeat(21_845) + "a", true),
+        ("한".repeat(21_845) + "ab", false),
+        ("a".repeat(MAX_SCRIPT_BODY_BYTES + 1), false),
+        ("\u{feff}echo hello".into(), false),
+        ("echo \u{feff}hello\0".into(), true),
+    ] {
+        let body_sha256 = Hash32::from(<[u8; 32]>::from(Sha256::digest(body.as_bytes())));
+        cases.push((
+            RunScriptArgs {
+                body,
+                body_sha256,
+                ..script_args()
+            },
+            valid,
+        ));
+    }
+    cases.push((
+        RunScriptArgs {
+            body_sha256: Hash32::from([0; 32]),
+            ..script_args()
+        },
+        false,
+    ));
+    for count in [0, 16, 17] {
+        let params = (0..count).map(|n| (format!("P{n}"), "v".into())).collect();
+        cases.push((
+            RunScriptArgs {
+                params,
+                ..script_args()
+            },
+            count <= 16,
+        ));
+    }
+    for (name, valid) in [
+        ("A".into(), true),
+        ("A".repeat(32), true),
+        ("A".repeat(33), false),
+        ("lowercase".into(), false),
+        ("1A".into(), false),
+        ("A-B".into(), false),
+        (String::new(), false),
+        ("_A".into(), false),
+        ("한".into(), false),
+        ("A_09Z".into(), true),
+    ] {
+        cases.push((
+            RunScriptArgs {
+                params: BTreeMap::from([(name, "v".into())]),
+                ..script_args()
+            },
+            valid,
+        ));
+    }
+    for (value, valid) in [
+        (String::new(), true),
+        ("한".repeat(341) + "a", true),
+        ("한".repeat(341) + "ab", false),
+        ("a\0b".into(), false),
+    ] {
+        cases.push((
+            RunScriptArgs {
+                params: BTreeMap::from([("A".into(), value)]),
+                ..script_args()
+            },
+            valid,
+        ));
+    }
+    for timeout_secs in [0, 59, 60, 3_600, 3_601, u32::MAX] {
+        cases.push((
+            RunScriptArgs {
+                timeout_secs,
+                ..script_args()
+            },
+            (60..=3_600).contains(&timeout_secs),
+        ));
+    }
+    cases.push((
+        RunScriptArgs {
+            interpreter: ScriptInterpreter::PowerShell,
+            ..script_args()
+        },
+        true,
+    ));
+    let at: Timestamp = "2026-01-01T00:00:00Z".parse().unwrap();
+    for (n, (args, valid)) in cases.into_iter().enumerate() {
+        let wire = response_command("run_script", &script_args_json(&args), 900);
+        let constructed = CommandContent::new(
+            args.script_id,
+            args.script_id,
+            Integer::from(1),
+            at.into(),
+            (at + SignedDuration::from_mins(15)).into(),
+            Integer::from(1),
+            CommandAction::RunScript(args),
+        );
+        assert_eq!(constructed.is_ok(), valid, "case {n}");
+        let signed = source.0.sign(Typ::Command, KID, wire.as_bytes());
+        let verified = verify_command(&signed, &source);
+        assert_eq!(verified.is_ok(), valid, "signed case {n}");
+        if valid {
+            assert_eq!(verified.unwrap().content(), &constructed.unwrap());
+        } else {
+            assert_eq!(
+                constructed.unwrap_err(),
+                ContentError::CommandArgs,
+                "case {n}"
+            );
+            assert_eq!(
+                verified.unwrap_err().result(),
+                DocumentResult::SchemaError,
+                "case {n}"
+            );
+        }
+    }
+}
+
+#[test]
+fn script_wire_type_rules_and_duplicate_params() {
+    let source = OneKey(TestKey::from_seed(&[1; 32]));
+    let args = script_args_json(&script_args());
+    let check = |args: &str| {
+        let signed = source.0.sign(
+            Typ::Command,
+            KID,
+            response_command("run_script", args, 900).as_bytes(),
+        );
+        assert_eq!(
+            verify_command(&signed, &source).unwrap_err().result(),
+            DocumentResult::SchemaError,
+            "{args}"
+        );
+    };
+    let value: serde_json::Value = serde_json::from_str(&args).unwrap();
+    for key in value.as_object().unwrap().keys() {
+        let mut missing = value.clone();
+        missing.as_object_mut().unwrap().remove(key);
+        check(&serde_json::to_string(&missing).unwrap());
+        let mut null = value.clone();
+        null[key] = serde_json::Value::Null;
+        check(&serde_json::to_string(&null).unwrap());
+    }
+    for (key, bad) in [
+        ("unexpected", json!(true)),
+        ("include_command_line", json!(true)),
+        ("revision", json!(0)),
+        ("revision", json!(1.0)),
+        ("script_id", json!(ENDPOINT.to_uppercase())),
+        ("interpreter", json!("bash")),
+        ("interpreter", json!({"sh": null})),
+        ("body", json!(42)),
+        ("body_sha256", json!("AQ")),
+        ("params", json!([])),
+        ("params", json!({"A": 42})),
+        ("timeout_secs", json!(-1)),
+        ("timeout_secs", json!(60.0)),
+        ("timeout_secs", json!(u64::from(u32::MAX) + 1)),
+    ] {
+        let mut bad_args = value.clone();
+        bad_args[key] = bad;
+        check(&serde_json::to_string(&bad_args).unwrap());
+    }
+    check(&args.replace(r#""A":"hello""#, r#""A":"hello","A":"again""#));
+    // Received parameter order is unrestricted; encoding restores byte order.
+    let reversed = args.replace(
+        r#""A":"hello","Z_09":"world""#,
+        r#""Z_09":"world","A":"hello""#,
+    );
+    let parsed: CommandContent =
+        strict::from_slice(response_command("run_script", &reversed, 900).as_bytes()).unwrap();
+    assert_eq!(
+        serde_json::to_string(&parsed).unwrap(),
+        response_command("run_script", &args, 900)
+    );
 }

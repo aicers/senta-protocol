@@ -89,8 +89,8 @@ pub use self::output::{
     CancelEvidenceOutput, CommandOutput, EvidenceId, EvidenceMemoryOutput, EvidenceOutput,
     EvidenceStateBefore, IsolateOutput, KillProcessOutput, KilledProcess, ListProcessesOutput,
     OUTPUT_LIMIT, OutputHash, OutputTimestamp, PinnedIngress, ProcessRow, QuarantineFileOutput,
-    QuarantineId, ReleaseIsolationOutput, RestoreFileOutput, SkippedProcess, UploadEvidenceOutput,
-    UploadedPart,
+    QuarantineId, ReleaseIsolationOutput, RestoreFileOutput, RunScriptOutput, ScriptStream,
+    SkippedProcess, UploadEvidenceOutput, UploadedPart,
 };
 pub use self::status::{
     ClockStatus, CollectionStatus, DocumentSlot, EndpointStatus, EntryStatus, InUseDocument,
@@ -106,6 +106,10 @@ pub use crate::evidence::{
     MAX_EVIDENCE_SIZE, MAX_PART_SIZE, MAX_UPLOAD_PARTS, MIN_PART_SIZE, part_count, part_size,
 };
 pub use crate::response::{AllowEntry, AllowProtocol, Cidr};
+pub use crate::script::{
+    MAX_SCRIPT_BODY_BYTES, MAX_SCRIPT_PARAM_NAME_LEN, MAX_SCRIPT_PARAM_VALUE_BYTES,
+    MAX_SCRIPT_PARAMS, MAX_SCRIPT_STREAM_BYTES, MAX_SCRIPT_TIMEOUT_SECS, MIN_SCRIPT_TIMEOUT_SECS,
+};
 
 /// A position in the key set's history: a recovery epoch and the key set
 /// version within it.

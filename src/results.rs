@@ -190,6 +190,7 @@ pub enum CommandResultKind {
         /// - `upload_evidence`: `staging_missing`, `url_rejected`,
         ///   `store_unpinned`, `store_unreachable`, `store_rejected`
         ///   (followed by `: <HTTP status>`), `url_expired`.
+        /// - `run_script`: `interpreter_missing`, `queue_expired`, as well as the codes of every kind.
         reason: String,
     },
     /// The signed command was rejected, for the reason given.

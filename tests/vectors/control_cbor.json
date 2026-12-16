@@ -1491,6 +1491,49 @@
         }
       },
       "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0ZGRvbmVmb3V0cHV0oWxzdGF0ZV9iZWZvcmVpdXBsb2FkaW5n"
+    },
+    {
+      "name": "command_result:run_script",
+      "description": "A kind-specific output map embedded directly in the command result.",
+      "type": "command_result",
+      "value": {
+        "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "result": "done",
+        "output": {
+          "exit_code": 0,
+          "stdout": "안녕하세요 🌍\n",
+          "stderr": "",
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "started_at": "2026-01-02T00:00:00.000Z",
+          "finished_at": "2026-01-02T00:00:00.000Z",
+          "duration_ms": 10
+        }
+      },
+      "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0ZGRvbmVmb3V0cHV0qGlleGl0X2NvZGUAZnN0ZG91dHXslYjrhZXtlZjshLjsmpQg8J+MjQpmc3RkZXJyYHBzdGRvdXRfdHJ1bmNhdGVk9HBzdGRlcnJfdHJ1bmNhdGVk9GpzdGFydGVkX2F0eBgyMDI2LTAxLTAyVDAwOjAwOjAwLjAwMFprZmluaXNoZWRfYXR4GDIwMjYtMDEtMDJUMDA6MDA6MDAuMDAwWmtkdXJhdGlvbl9tcwo="
+    },
+    {
+      "name": "command_result:run_script_timeout",
+      "description": "A kind-specific output map embedded directly in the command result.",
+      "type": "command_result",
+      "value": {
+        "command_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "result": {
+          "failed": {
+            "reason": "timeout"
+          }
+        },
+        "output": {
+          "stdout": "started\n",
+          "stderr": "",
+          "stdout_truncated": false,
+          "stderr_truncated": false,
+          "started_at": "2026-01-02T00:00:00.000Z",
+          "finished_at": "2026-01-02T00:00:00.000Z",
+          "duration_ms": 60000
+        }
+      },
+      "cbor": "o2pjb21tYW5kX2lkUHyeZnl0JUDelEvgf8H5CudmcmVzdWx0oWZmYWlsZWShZnJlYXNvbmd0aW1lb3V0Zm91dHB1dKdmc3Rkb3V0aHN0YXJ0ZWQKZnN0ZGVycmBwc3Rkb3V0X3RydW5jYXRlZPRwc3RkZXJyX3RydW5jYXRlZPRqc3RhcnRlZF9hdHgYMjAyNi0wMS0wMlQwMDowMDowMC4wMDBaa2ZpbmlzaGVkX2F0eBgyMDI2LTAxLTAyVDAwOjAwOjAwLjAwMFprZHVyYXRpb25fbXMZ6mA="
     }
   ]
 }

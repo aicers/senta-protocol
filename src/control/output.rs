@@ -9,6 +9,12 @@
 //! — the format with `skipped_count` and `memory`, the number of part
 //! hashes, the sizes and hashes the statement signs — is for the receiver
 //! to check against the verified statement.
+//!
+//! `run_script` carries [`RunScriptOutput`] when the process exits (`Done`,
+//! with an exit code), or times out (`Failed`, reason `timeout`, without
+//! an exit code). Other failures carry no output. Each stream is bounded
+//! by [`MAX_SCRIPT_STREAM_BYTES`]. Result/exit-code pairing, OS-specific
+//! exit-code ranges and timing relationships are the endpoint's to check.
 
 use std::{fmt, net::IpAddr};
 
@@ -25,6 +31,7 @@ use crate::connection::{
     cbor::{Head, Reader},
 };
 use crate::evidence::{EvidenceFormat, closed_string_enum};
+use crate::script::MAX_SCRIPT_STREAM_BYTES;
 
 /// The largest encoded command output map: 1 MiB.
 pub const OUTPUT_LIMIT: usize = 1_048_576;
@@ -408,6 +415,68 @@ pub struct RestoreFileOutput {
     pub path: String,
 }
 
+/// A script output stream of at most [`MAX_SCRIPT_STREAM_BYTES`] UTF-8 bytes.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct ScriptStream(String);
+
+impl ScriptStream {
+    /// Creates a stream if its UTF-8 byte length fits the limit.
+    #[must_use]
+    pub fn new(value: String) -> Option<Self> {
+        (value.len() <= MAX_SCRIPT_STREAM_BYTES).then_some(Self(value))
+    }
+
+    /// Returns the stream text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for ScriptStream {
+    type Error = &'static str;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value).ok_or("script stream exceeds 448 KiB")
+    }
+}
+
+impl From<ScriptStream> for String {
+    fn from(value: ScriptStream) -> Self {
+        value.0
+    }
+}
+
+/// The output of a script that exited or timed out.
+///
+/// A `Done` result has an exit code regardless of whether it is zero. A
+/// `Failed` result with reason `timeout` has none and carries the output
+/// collected before the timeout. Other failures have no output.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunScriptOutput {
+    /// The process exit code, absent for a timeout (null also reads as absent).
+    ///
+    /// Windows uses the DWORD unchanged; Linux uses 0–255, including
+    /// 128 + signal number for a process killed by a signal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<u32>,
+    /// The captured standard output.
+    pub stdout: ScriptStream,
+    /// The captured standard error.
+    pub stderr: ScriptStream,
+    /// Whether standard output was truncated.
+    pub stdout_truncated: bool,
+    /// Whether standard error was truncated.
+    pub stderr_truncated: bool,
+    /// The start time on the endpoint clock.
+    pub started_at: OutputTimestamp,
+    /// The finish time on the endpoint clock, which may have moved backwards.
+    pub finished_at: OutputTimestamp,
+    /// The elapsed duration in milliseconds.
+    pub duration_ms: u64,
+}
+
 /// What a memory image's evidence output records of it, as the statement's
 /// `memory` does.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -588,6 +657,180 @@ mod tests {
         out.extend_from_slice(&[0xa1, 0x01, 0x82, 0xf0, 0xc3, 0x51]);
         out.extend_from_slice(&[0xff; 17]);
         out
+    }
+
+    fn script_output(exit_code: Option<u32>) -> RunScriptOutput {
+        RunScriptOutput {
+            exit_code,
+            stdout: ScriptStream::new("안녕 🌍".into()).unwrap(),
+            stderr: ScriptStream::new(String::new()).unwrap(),
+            stdout_truncated: false,
+            stderr_truncated: true,
+            started_at: OutputTimestamp::new("2026-01-01T00:01:00Z".parse().unwrap()).unwrap(),
+            // Clock corrections do not make an output invalid.
+            finished_at: OutputTimestamp::new("2026-01-01T00:00:00Z".parse().unwrap()).unwrap(),
+            duration_ms: u64::MAX,
+        }
+    }
+
+    #[test]
+    fn script_output_round_trips_and_keeps_contract_order() {
+        for exit_code in [None, Some(0), Some(u32::MAX)] {
+            let value = script_output(exit_code);
+            round_trip(value.clone());
+            let encoded = CommandOutput::encode(&value).unwrap();
+            let mut map: Value = cbor::from_slice(encoded.as_bytes()).unwrap();
+            let Value::Map(entries) = &mut map else {
+                panic!("output map")
+            };
+            let mut keys = vec![
+                "stdout",
+                "stderr",
+                "stdout_truncated",
+                "stderr_truncated",
+                "started_at",
+                "finished_at",
+                "duration_ms",
+            ];
+            if exit_code.is_some() {
+                keys.insert(0, "exit_code");
+            }
+            assert_eq!(
+                entries
+                    .iter()
+                    .map(|(key, _)| key.as_text().unwrap())
+                    .collect::<Vec<_>>(),
+                keys
+            );
+            if exit_code.is_none() {
+                entries.insert(0, (Value::Text("exit_code".into()), Value::Null));
+                assert_eq!(
+                    CommandOutput::encode(&map)
+                        .unwrap()
+                        .decode::<RunScriptOutput>()
+                        .unwrap(),
+                    value
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn script_output_rejects_missing_or_mistyped_fields() {
+        let encoded = CommandOutput::encode(&script_output(Some(0))).unwrap();
+        let Value::Map(entries) = cbor::from_slice::<Value>(encoded.as_bytes()).unwrap() else {
+            panic!("output map")
+        };
+        for (key, _) in &entries {
+            let name = key.as_text().unwrap();
+            if name == "exit_code" {
+                continue;
+            }
+            let missing = Value::Map(entries.iter().filter(|(k, _)| k != key).cloned().collect());
+            assert!(
+                CommandOutput::encode(&missing)
+                    .unwrap()
+                    .decode::<RunScriptOutput>()
+                    .is_err(),
+                "missing {name}"
+            );
+            let null = Value::Map(
+                entries
+                    .iter()
+                    .map(|(k, v)| (k.clone(), if k == key { Value::Null } else { v.clone() }))
+                    .collect(),
+            );
+            assert!(
+                CommandOutput::encode(&null)
+                    .unwrap()
+                    .decode::<RunScriptOutput>()
+                    .is_err(),
+                "null {name}"
+            );
+        }
+        for (name, bad) in [
+            ("exit_code", Value::Integer((-1).into())),
+            (
+                "exit_code",
+                Value::Integer((u64::from(u32::MAX) + 1).into()),
+            ),
+            ("exit_code", Value::Float(0.0)),
+            ("stdout", Value::Bytes(b"hello".to_vec())),
+            ("stderr", Value::Integer(0.into())),
+            ("stdout_truncated", Value::Integer(0.into())),
+            ("stderr_truncated", Value::Text("false".into())),
+            ("started_at", Value::Text("2026-01-01T00:00:00Z".into())),
+            (
+                "finished_at",
+                Value::Text("2026-01-01T00:00:00.000+00:00".into()),
+            ),
+            ("duration_ms", Value::Integer((-1).into())),
+            (
+                "duration_ms",
+                Value::Tag(2, Box::new(Value::Bytes(vec![1, 0, 0, 0, 0, 0, 0, 0, 0]))),
+            ),
+            ("duration_ms", Value::Float(1.0)),
+        ] {
+            let mut malformed = entries.clone();
+            malformed
+                .iter_mut()
+                .find(|(key, _)| key.as_text() == Some(name))
+                .unwrap()
+                .1 = bad;
+            assert!(
+                CommandOutput::encode(&Value::Map(malformed))
+                    .unwrap()
+                    .decode::<RunScriptOutput>()
+                    .is_err(),
+                "mistyped {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn script_stream_bounds_and_both_full_streams_fit_output_limit() {
+        assert_eq!(MAX_SCRIPT_STREAM_BYTES, 458_752);
+        assert_eq!(ScriptStream::new(String::new()).unwrap().as_str(), "");
+        let text = "한".repeat(MAX_SCRIPT_STREAM_BYTES / 3) + "a";
+        assert_eq!(text.len(), MAX_SCRIPT_STREAM_BYTES);
+        let stream = ScriptStream::try_from(text.clone()).unwrap();
+        assert_eq!(stream.as_str(), text);
+        assert_eq!(String::from(stream.clone()), text);
+        let oversized = text + "a";
+        assert!(ScriptStream::new(oversized.clone()).is_none());
+        assert!(ScriptStream::try_from(oversized.clone()).is_err());
+        let output = RunScriptOutput {
+            stdout: stream.clone(),
+            stderr: stream,
+            ..script_output(Some(0))
+        };
+        let encoded = CommandOutput::encode(&output).unwrap();
+        assert!(encoded.as_bytes().len() < OUTPUT_LIMIT);
+        assert_eq!(encoded.decode::<RunScriptOutput>().unwrap(), output);
+        // Build untyped maps so oversized streams can reach typed decoding.
+        for name in ["stdout", "stderr"] {
+            let mut map: Value = cbor::from_slice(
+                CommandOutput::encode(&script_output(None))
+                    .unwrap()
+                    .as_bytes(),
+            )
+            .unwrap();
+            let Value::Map(entries) = &mut map else {
+                panic!("output map")
+            };
+            entries
+                .iter_mut()
+                .find(|(key, _)| key.as_text() == Some(name))
+                .unwrap()
+                .1 = Value::Text(oversized.clone());
+            assert!(
+                CommandOutput::encode(&map)
+                    .unwrap()
+                    .decode::<RunScriptOutput>()
+                    .is_err(),
+                "{name}"
+            );
+        }
     }
 
     #[test]

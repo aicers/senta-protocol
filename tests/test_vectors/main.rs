@@ -559,7 +559,7 @@ fn command_output_vectors_decode_as_their_kind() {
     use senta_protocol::control::{
         CancelEvidenceOutput, CommandResult, EvidenceOutput, IsolateOutput, KillProcessOutput,
         ListProcessesOutput, QuarantineFileOutput, ReleaseIsolationOutput, RestoreFileOutput,
-        UploadEvidenceOutput,
+        RunScriptOutput, UploadEvidenceOutput,
     };
     let agent = fixtures::KeyRing::default().key(&fixtures::agent_kid(fixtures::ENDPOINT));
     let agent_spki = spki_hash_from_ed25519_public_key(&agent.public_key_bytes());
@@ -625,6 +625,13 @@ fn command_output_vectors_decode_as_their_kind() {
             | "upload_evidence_failed"
             | "upload_evidence_failed_before_any_part" => {
                 output.decode::<UploadEvidenceOutput>().unwrap();
+            }
+            "run_script" | "run_script_timeout" => {
+                let decoded = output.decode::<RunScriptOutput>().unwrap();
+                assert_eq!(
+                    decoded.exit_code,
+                    (case.variant == "run_script").then_some(0)
+                );
             }
             "cancel_evidence" => {
                 output.decode::<CancelEvidenceOutput>().unwrap();
