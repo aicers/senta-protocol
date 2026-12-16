@@ -111,8 +111,18 @@ Each entry of `keys` has:
 - `kind`: the kind of key: `vendor`, `install_signing`, `customer` or
   `recovery`. `vendor-other-1` is listed as a `vendor` key: it is meant
   as one, though its kid follows neither vendor prefix.
-- `seed`: the 32-byte Ed25519 seed (the RFC 8032 private key).
-- `jwk`: the public key, `{"kty":"OKP","crv":"Ed25519","x":…}`.
+- `seed` is the 32-byte key-generation seed for the algorithm in `jwk`.
+- `jwk` is the public key in one of these forms, shown in serialization
+  order below.
+
+```json
+{"kty":"OKP","crv":"Ed25519","x":"<32-byte compressed Ed25519 point>"}
+{"kty":"AKP","alg":"ML-DSA-87","pub":"<2592-byte raw ML-DSA-87 key>"}
+```
+
+Both forms contain exactly the members shown. Parsers accept any member
+order and reject extra or duplicate members. Key bytes and seeds use
+canonical unpadded base64url.
 
 **The seeds are for tests only and are not secret.** No key here signs
 anything outside these vectors.
@@ -185,7 +195,10 @@ Each case verifies one JWS as a document of one `typ`.
 - `input.expected_typ`: the `typ` the document is verified as.
 - `input.trusted_keys`: the keys the verifier's key source holds, each a
   `kid` of the key list and the `kind` it is registered as. The key
-  source finds a key only under exactly its kid.
+  source finds a key only under exactly its kid. When a trusted entry
+  has a `key_kid`, use the public key from that key list entry and
+  register it under the entry's `kid`. This models a kid registered
+  with the wrong algorithm.
 - `input.revoked_kids`: kids the key source reports as revoked. Any kid
   in neither list is unknown.
 - `expected`: `{"verified": …}`, or the `DocumentResult` of the failure.
@@ -196,14 +209,28 @@ segment base64url-decoded: the exact bytes signed, never the JSON of
 
 ### Signing
 
-Every JWS with a `signed_by` is reproducible byte for byte: take
-the header and payload bytes (`header_json` and `payload_json` as UTF-8),
-base64url-encode each, join them with `.`, sign that ASCII string with
-the Ed25519 seed of `signed_by` (Ed25519 is deterministic), and append
-`.` and the base64url signature. The headers of ordinary documents are
-`{"alg":"EdDSA","typ":<typ>,"kid":<kid>}` with no whitespace. A
-`json_serialization` case is the same three base64url strings as the
-`protected`, `payload` and `signature` members of one JSON object.
+To reproduce a JWS with `signed_by`, take `header_json` and `payload_json`
+as UTF-8 bytes, encode them with canonical unpadded base64url, and join
+them with `.`. Sign that ASCII string with the key derived from
+`signed_by`'s seed and JWK algorithm. Append `.` and the canonical
+unpadded base64url signature. For rejection cases, the protected header
+can claim a different algorithm from the one used to sign.
+
+- Ed25519 uses RFC 8032 key derivation and signing and produces a
+  64-byte signature. The JWS algorithm is `EdDSA`.
+- ML-DSA-87 uses FIPS 204 key generation from the 32-byte seed.
+  The vectors use pure ML-DSA signing with the empty context and the
+  deterministic variant (32 zero bytes for `rnd`). The signature is
+  4627 bytes and the JWS algorithm is `ML-DSA-87`.
+
+Ordinary protected headers contain exactly the string members `alg`,
+`typ` and `kid`, in that order and with no whitespace. Verification
+first requires a canonical base64url signature segment that decodes to
+64 or 4627 bytes, then checks that the length matches the algorithm in
+the header. A registered key with a different algorithm gives a
+signature error. A `json_serialization` case uses the same three
+base64url strings as the `protected`, `payload` and `signature` members
+of one JSON object.
 
 ### Cases
 
@@ -236,6 +263,11 @@ for `senta-policy`, `senta-assign`, `senta-addresses` and
 `senta-update`, and `seq` for `senta-command`. `senta-deployment-cert`
 and `senta-enroll` have no such case: their contents have no integer
 field, and a number added to them would be an unknown field instead.
+
+The ML-DSA-87 cases accept an assignment and a keyset containing both
+key algorithms. They also reject `ML-DSA-44`, a 64-byte signature under
+an `ML-DSA-87` header, an AKP JWK with `priv`, and an ML-DSA-87 JWS
+whose kid is registered with an Ed25519 key.
 
 ### The fields of `senta-policy` and `senta-update`
 

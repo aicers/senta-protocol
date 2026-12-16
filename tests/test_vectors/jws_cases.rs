@@ -512,6 +512,7 @@ fn trusted_keys() -> Vec<TrustedKey> {
     .map(|kid| TrustedKey {
         kind: fixtures::kind_of(&kid),
         kid,
+        key_kid: None,
     })
     .collect()
 }
@@ -679,6 +680,107 @@ fn cases_of(ring: &mut KeyRing, typ: Typ, index: usize) -> Vec<JwsCase> {
     cases
 }
 
+fn ml_dsa_87_cases(ring: &mut KeyRing) -> Vec<JwsCase> {
+    let kid = customer_kid(2);
+    let key = ring.ml_dsa_87_key(&kid);
+    let assign = valid_content(ring, Typ::Assign).to_text();
+    let signed = key.sign(Typ::Assign, &kid, assign.as_bytes());
+
+    let ml_case = |typ, name, description: &str, jws, expected, key_kid| {
+        let mut vector = case(
+            typ,
+            name,
+            description.to_owned(),
+            jws,
+            Some(kid.clone()),
+            expected,
+        );
+        vector.input.trusted_keys.push(TrustedKey {
+            kid: kid.clone(),
+            kind: fixtures::kind_of(&kid),
+            key_kid,
+        });
+        vector
+    };
+
+    // The current key is ML-DSA-87, while the previous Ed25519 key stays
+    // in the key set under its own kid.
+    let keyset = fixtures::keyset(ring, &KeysetSpec::of(EPOCH, 2, &[1, 2], 2, &[]));
+    let keyset_payload = keyset.to_text();
+    let J::Arr(mut entries) = keyset.get("keys").expect("keys are present").clone() else {
+        panic!("fixture keys are an array");
+    };
+    let entry = entries.last_mut().expect("the current key is in the list");
+    let public = key.public_key();
+    let public = public
+        .as_ml_dsa_87_bytes()
+        .expect("the test key uses ML-DSA-87");
+    *entry = entry.with(
+        "key",
+        J::obj([
+            ("kty", J::str("AKP")),
+            ("alg", J::str("ML-DSA-87")),
+            ("pub", J::str(b64(public))),
+            ("priv", J::str(b64(&fixtures::seed_of(&kid)))),
+        ]),
+    );
+    let with_priv = keyset.with("keys", J::arr(entries)).to_text();
+
+    let ed_kid = customer_kid(1);
+    let wrong_length = header("ML-DSA-87", Typ::Assign.as_str(), &ed_kid, "");
+    let unsupported = header("ML-DSA-44", Typ::Assign.as_str(), &kid, "");
+    vec![
+        ml_case(
+            Typ::Assign,
+            "ml_dsa_87",
+            "An assignment signed with ML-DSA-87.",
+            signed.clone(),
+            jws_verified(&b64(&sha256(assign.as_bytes()))),
+            None,
+        ),
+        ml_case(
+            Typ::Keyset,
+            "ml_dsa_87_akp",
+            "A mixed key set signed by its current ML-DSA-87 key.",
+            key.sign(Typ::Keyset, &kid, keyset_payload.as_bytes()),
+            jws_verified(&b64(&sha256(keyset_payload.as_bytes()))),
+            None,
+        ),
+        ml_case(
+            Typ::Assign,
+            "unsupported_ml_dsa_44",
+            "The header names the unsupported ML-DSA-44 algorithm.",
+            key.sign_raw(unsupported.as_bytes(), assign.as_bytes()),
+            tag("schema_error"),
+            None,
+        ),
+        case(
+            Typ::Assign,
+            "ml_dsa_87_wrong_signature_length",
+            "The ML-DSA-87 header is followed by a 64-byte signature.".to_owned(),
+            ring.sign_raw(&ed_kid, wrong_length.as_bytes(), assign.as_bytes()),
+            Some(ed_kid.clone()),
+            tag("schema_error"),
+        ),
+        ml_case(
+            Typ::Keyset,
+            "akp_with_priv",
+            "The current key's AKP JWK carries a priv member.",
+            key.sign(Typ::Keyset, &kid, with_priv.as_bytes()),
+            tag("schema_error"),
+            None,
+        ),
+        ml_case(
+            Typ::Assign,
+            "ml_dsa_87_with_ed25519_key",
+            "The ML-DSA-87 document's kid is registered with an Ed25519 key.",
+            signed,
+            tag("bad_signature"),
+            Some(ed_kid),
+        ),
+    ]
+}
+
 pub fn file() -> VectorFile<JwsCase> {
     let mut ring = KeyRing::default();
     let mut cases = Vec::new();
@@ -690,12 +792,44 @@ pub fn file() -> VectorFile<JwsCase> {
     for key in trusted_keys() {
         ring.key(&key.kid);
     }
+    cases.extend(ml_dsa_87_cases(&mut ring));
     VectorFile {
         format_version: FORMAT_VERSION,
         category: Category::Jws,
         keys: ring.entries(),
         cases,
     }
+}
+
+#[test]
+fn mixed_keyset_verifies_using_its_own_akp_key() {
+    use senta_protocol::auth::documents::verify_self_signed_keyset;
+    use senta_protocol::auth::jws::Algorithm;
+
+    let case = file()
+        .cases
+        .into_iter()
+        .find(|case| case.name == "senta-keyset:ml_dsa_87_akp")
+        .unwrap();
+    let verified = verify_self_signed_keyset(&case.input.jws).unwrap();
+    let keys: Vec<_> = verified
+        .content()
+        .keys()
+        .iter()
+        .map(|entry| {
+            (
+                entry.kid.as_str().to_owned(),
+                entry.key.public_key().algorithm(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            (customer_kid(1), Algorithm::EdDsa),
+            (customer_kid(2), Algorithm::MlDsa87),
+        ]
+    );
 }
 
 fn command_variants(content: &J) -> Vec<FieldVariant> {

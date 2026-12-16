@@ -12,8 +12,10 @@ use senta_protocol::auth::documents::{
     verify_keyset, verify_policy, verify_recovery_key, verify_update,
 };
 use senta_protocol::auth::jws::strict::LowerUuid;
-use senta_protocol::auth::jws::test_util::TestKey;
-use senta_protocol::auth::jws::{Jwk, KeyKind, KeyLookup, KeySource, Kid, PublicKey, Typ};
+use senta_protocol::auth::jws::test_util::{MlDsa87TestKey, TestKey};
+use senta_protocol::auth::jws::{
+    Algorithm, Jwk, KeyKind, KeyLookup, KeySource, Kid, PublicKey, Typ,
+};
 use senta_protocol::auth::keyset::{
     ChainOutcome, EnrollAttempt, EnrollFailure, EpochChange, TrustState, receive_enroll_result,
 };
@@ -196,21 +198,18 @@ fn read_keys(entries: &[KeyEntry], report: &mut Report<'_>) -> BTreeMap<String, 
     for entry in entries {
         let at = format!("key {}", entry.kid);
         let seed: Option<[u8; 32]> = b64_decode(&entry.seed).and_then(|seed| seed.try_into().ok());
-        let x: Option<[u8; 32]> = b64_decode(&entry.jwk.x).and_then(|x| x.try_into().ok());
-        let (Some(seed), Some(x)) = (seed, x) else {
-            report.fail(&at, "seed or x is not 32 bytes of base64url");
+        let Some(seed) = seed else {
+            report.fail(&at, "seed is not 32 bytes of base64url");
             continue;
         };
-        if entry.jwk.kty != "OKP" || entry.jwk.crv != "Ed25519" {
-            report.fail(&at, "the JWK is not an Ed25519 OKP key");
-        }
-        if TestKey::from_seed(&seed).public_key_bytes() != x {
+        let public = entry.jwk.public_key();
+        let derived = match public.algorithm() {
+            Algorithm::EdDsa => TestKey::from_seed(&seed).public_key(),
+            Algorithm::MlDsa87 => MlDsa87TestKey::from_seed(&seed).public_key(),
+        };
+        if public != derived {
             report.fail(&at, "the JWK is not the public key of the seed");
         }
-        let Ok(public) = PublicKey::from_bytes(&x) else {
-            report.fail(&at, "x is not a curve point");
-            continue;
-        };
         if keys
             .insert(entry.kid.clone(), Key { seed, public })
             .is_some()
@@ -237,7 +236,7 @@ impl KeySource for CaseKeys {
     fn find_key(&self, kid: &Kid, _allowed: &[KeyKind]) -> KeyLookup {
         self.0
             .get(kid.as_str())
-            .copied()
+            .cloned()
             .unwrap_or(KeyLookup::Unknown)
     }
 }
@@ -318,17 +317,15 @@ fn run_jws(case: &JwsCase, keys: &BTreeMap<String, Key>, report: &mut Report<'_>
 
     let mut lookups = BTreeMap::new();
     for trusted in &input.trusted_keys {
-        let Some(key) = keys.get(&trusted.kid) else {
-            report.fail(
-                at,
-                format!("trusted key {} is not in the key list", trusted.kid),
-            );
+        let key_kid = trusted.key_kid.as_deref().unwrap_or(&trusted.kid);
+        let Some(key) = keys.get(key_kid) else {
+            report.fail(at, format!("trusted key {key_kid} is not in the key list"));
             return;
         };
         lookups.insert(
             trusted.kid.clone(),
             KeyLookup::Found {
-                key: key.public,
+                key: key.public.clone(),
                 kind: key_kind(trusted.kind),
             },
         );
@@ -380,7 +377,11 @@ fn run_jws(case: &JwsCase, keys: &BTreeMap<String, Key>, report: &mut Report<'_>
             report.fail(at, format!("signed_by {kid} is not in the key list"));
             return;
         };
-        if TestKey::from_seed(&key.seed).sign_raw(&header, &payload) != compact {
+        let signed = match key.public.algorithm() {
+            Algorithm::EdDsa => TestKey::from_seed(&key.seed).sign_raw(&header, &payload),
+            Algorithm::MlDsa87 => MlDsa87TestKey::from_seed(&key.seed).sign_raw(&header, &payload),
+        };
+        if signed != compact {
             report.fail(
                 at,
                 format!("the signature is not {kid}'s seed signing the signing input"),
@@ -400,7 +401,7 @@ fn run_chain(
         let key = keys
             .get(kid)
             .ok_or_else(|| J::str(format!("vendor key {kid} is not in the key list")))?;
-        vendor.push((kid.as_str(), Jwk::from(key.public)));
+        vendor.push((kid.as_str(), Jwk::from(key.public.clone())));
     }
     let vendor_keys =
         VendorKeys::new(vendor).map_err(|error| J::str(format!("vendor keys: {error}")))?;
