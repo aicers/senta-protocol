@@ -1014,6 +1014,12 @@ fn certificate_generation_errors_read_as_documented() {
         CertificateGenerationError::KeyDerivation.to_string(),
         "deriving the ML-DSA-87 key from the seed"
     );
+    // A unit variant: no key bytes and no source.
+    assert_eq!(
+        format!("{:?}", CertificateGenerationError::KeyDerivation),
+        "KeyDerivation"
+    );
+    assert!(std::error::Error::source(&CertificateGenerationError::KeyDerivation).is_none());
     assert_eq!(
         ClientVerifierError::NoMlDsa87.to_string(),
         "the crypto provider has no ML-DSA-87 signature verification"
