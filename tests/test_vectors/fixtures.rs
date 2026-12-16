@@ -89,6 +89,19 @@ pub fn recovery_kid(install_id: &str, version: u64) -> String {
     format!("recovery-{install_id}:{version}")
 }
 
+/// Returns the agent kid of the endpoint `endpoint_id`, the kid its
+/// evidence statements are signed under.
+pub fn agent_kid(endpoint_id: &str) -> String {
+    format!("agent-{endpoint_id}:1")
+}
+
+/// The evidence id of the evidence the vectors' commands and statements
+/// name.
+pub const EVIDENCE: &str = "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a14";
+
+/// One mebibyte.
+pub const MIB: u64 = 1 << 20;
+
 /// Returns the command id numbered `n`.
 pub fn command_id(n: u8) -> String {
     format!("c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a{n:02x}")
@@ -158,6 +171,8 @@ pub fn kind_of(kid: &str) -> KeyKindName {
         KeyKindName::InstallSigning
     } else if kid.starts_with("recovery-") {
         KeyKindName::Recovery
+    } else if kid.starts_with("agent-") {
+        KeyKindName::Agent
     } else {
         KeyKindName::Vendor
     }
@@ -720,5 +735,131 @@ pub fn response_actions() -> Vec<(&'static str, &'static str, J)> {
             "restore_file",
             J::obj([("quarantine_id", J::str(ENDPOINT))]),
         ),
+        (
+            "collect_file",
+            "collect_file",
+            J::obj([
+                ("evidence_id", J::str(EVIDENCE)),
+                ("path", J::str("/var/log/auth.log")),
+                ("max_bytes", J::Int(4 << 30)),
+            ]),
+        ),
+        (
+            "collect_triage",
+            "collect_triage",
+            J::obj([
+                ("evidence_id", J::str(EVIDENCE)),
+                ("profile", J::str("standard")),
+                ("max_bytes", J::Int(8 << 30)),
+            ]),
+        ),
+        (
+            "collect_memory",
+            "collect_memory",
+            J::obj([
+                ("evidence_id", J::str(EVIDENCE)),
+                ("max_bytes", J::Int(64 << 30)),
+            ]),
+        ),
+        (
+            "upload_evidence",
+            "upload_evidence",
+            J::obj([
+                ("evidence_id", J::str(EVIDENCE)),
+                ("part_size", J::Int(64 * MIB)),
+                (
+                    "parts",
+                    J::arr([3, 5, 6].map(|number: u64| {
+                        J::obj([
+                            ("number", J::Int(number)),
+                            (
+                                "url",
+                                J::str(format!(
+                                    "https://store.example:9443/evidence/{EVIDENCE}?partNumber={number}&X-Amz-Signature=0f1e"
+                                )),
+                            ),
+                        ])
+                    })),
+                ),
+            ]),
+        ),
+        (
+            "cancel_evidence",
+            "cancel_evidence",
+            J::obj([("evidence_id", J::str(EVIDENCE))]),
+        ),
     ]
+}
+
+/// The parts of an evidence statement.
+pub struct EvidenceSpec<'a> {
+    /// The endpoint that collected and signs the statement.
+    pub endpoint_id: &'a str,
+    /// The statement's `endpoint_key`.
+    pub endpoint_key: J,
+}
+
+/// The SHA-256 of each of `count` parts of an evidence file, in part
+/// order.
+pub fn evidence_part_hashes(count: u8) -> Vec<[u8; 32]> {
+    (1..=count)
+        .map(|number| bytes32(&format!("evidence part {number}")))
+        .collect()
+}
+
+/// The `parts_sha256_digest` of `count` parts: the SHA-256 of their hashes
+/// joined as raw bytes.
+pub fn evidence_parts_digest(count: u8) -> [u8; 32] {
+    sha256(&evidence_part_hashes(count).concat())
+}
+
+/// A `collect_triage` evidence statement of a 197-part ZIP archive, in the
+/// crate's member order.
+pub fn evidence(spec: &EvidenceSpec<'_>) -> J {
+    J::obj([
+        ("evidence_id", J::str(EVIDENCE)),
+        ("command_id", J::str(command_id(1))),
+        ("endpoint_id", J::str(spec.endpoint_id)),
+        ("endpoint_key", spec.endpoint_key.clone()),
+        ("kind", J::str("collect_triage")),
+        ("started_at", J::str("2026-01-01T23:00:00Z")),
+        ("finished_at", J::str("2026-01-01T23:20:00Z")),
+        ("format", J::str("zip")),
+        ("size", J::Int(200 * 64 * MIB + 1)),
+        ("part_size", J::Int(65 * MIB)),
+        ("sha256", J::str(b64(&bytes32("evidence sha256")))),
+        (
+            "parts_sha256_digest",
+            J::str(b64(&evidence_parts_digest(197))),
+        ),
+        (
+            "manifest_sha256",
+            J::str(b64(&bytes32("evidence manifest_sha256"))),
+        ),
+        ("memory", J::Null),
+        ("senta_version", J::str(TARGET_VERSION)),
+    ])
+}
+
+/// The statement `evidence(spec)` made a `collect_memory` of a LiME image
+/// of the largest size.
+pub fn memory_evidence(spec: &EvidenceSpec<'_>) -> J {
+    evidence(spec)
+        .with("kind", J::str("collect_memory"))
+        .with("format", J::str("lime_avml"))
+        .with("size", J::Int(200 * 328 * MIB))
+        .with("part_size", J::Int(328 * MIB))
+        .with(
+            "parts_sha256_digest",
+            J::str(b64(&evidence_parts_digest(200))),
+        )
+        .with("manifest_sha256", J::Null)
+        .with(
+            "memory",
+            J::obj([
+                ("mem_total", J::Int((64 << 30) - 4096)),
+                ("kernel", J::str("6.8.0-45-generic")),
+                ("avml_version", J::str("0.14.0")),
+            ]),
+        )
 }

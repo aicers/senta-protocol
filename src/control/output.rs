@@ -1,7 +1,14 @@
 //! Response-command result maps and their typed payloads.
 //!
-//! Unlike status-report times and UUIDs, output times, hashes and quarantine
-//! identifiers are text. Times have exactly three fractional digits and Z.
+//! Unlike status-report times and UUIDs, output times, hashes, and quarantine
+//! and evidence identifiers are text. Times have exactly three fractional
+//! digits and Z.
+//!
+//! The evidence outputs are checked for their shape only. Whether their
+//! fields agree with one another and with the evidence statement they carry
+//! — the format with `skipped_count` and `memory`, the number of part
+//! hashes, the sizes and hashes the statement signs — is for the receiver
+//! to check against the verified statement.
 
 use std::{fmt, net::IpAddr};
 
@@ -17,6 +24,7 @@ use crate::connection::{
     DecodeError, EncodeError, cbor,
     cbor::{Head, Reader},
 };
+use crate::evidence::{EvidenceFormat, closed_string_enum};
 
 /// The largest encoded command output map: 1 MiB.
 pub const OUTPUT_LIMIT: usize = 1_048_576;
@@ -258,6 +266,38 @@ impl From<QuarantineId> for String {
     }
 }
 
+/// An evidence identifier written as a lowercase hyphenated UUID.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct EvidenceId(Uuid);
+impl EvidenceId {
+    /// Creates an identifier without imposing a UUID version.
+    #[must_use]
+    pub fn new(value: Uuid) -> Self {
+        Self(value)
+    }
+    /// Returns the UUID.
+    #[must_use]
+    pub fn get(self) -> Uuid {
+        self.0
+    }
+}
+impl TryFrom<String> for EvidenceId {
+    type Error = &'static str;
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let id = Uuid::parse_str(&text).map_err(|_| "invalid evidence UUID")?;
+        if id.hyphenated().to_string() != text {
+            return Err("expected a lowercase hyphenated UUID");
+        }
+        Ok(Self(id))
+    }
+}
+impl From<EvidenceId> for String {
+    fn from(value: EvidenceId) -> Self {
+        value.0.hyphenated().to_string()
+    }
+}
+
 /// A control ingress pinned during network isolation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PinnedIngress {
@@ -274,6 +314,9 @@ pub struct IsolateOutput {
     pub pinned: Vec<PinnedIngress>,
     /// The applied allow entries.
     pub allow: Vec<crate::response::AllowEntry>,
+    /// Whether the evidence store's entries could not be pinned through
+    /// isolation, so evidence cannot be uploaded while it lasts. Required.
+    pub store_unpinned: bool,
 }
 /// The output of `release_isolation`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -363,6 +406,105 @@ pub struct QuarantineFileOutput {
 pub struct RestoreFileOutput {
     /// The restored path.
     pub path: String,
+}
+
+/// What a memory image's evidence output records of it, as the statement's
+/// `memory` does.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvidenceMemoryOutput {
+    /// The host's `MemTotal`, in bytes.
+    pub mem_total: u64,
+    /// The running kernel's release.
+    pub kernel: String,
+    /// The version of AVML that made the image.
+    pub avml_version: String,
+}
+
+/// The output of a `Done` `collect_file`, `collect_triage` or
+/// `collect_memory`: the evidence staged on the endpoint.
+///
+/// A failed collection has no evidence, so its result carries no output.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvidenceOutput {
+    /// The evidence id the command gave.
+    pub evidence_id: EvidenceId,
+    /// The format of the evidence file.
+    pub format: EvidenceFormat,
+    /// The size of the evidence file, in bytes.
+    pub size: u64,
+    /// The part size the file is uploaded in, in bytes.
+    pub part_size: u64,
+    /// The SHA-256 of the evidence file.
+    pub sha256: OutputHash,
+    /// The SHA-256 of each part, in part order.
+    pub parts_sha256: Vec<OutputHash>,
+    /// The `senta-evidence` statement, a compact JWS.
+    pub statement: String,
+    /// How many files a triage skipped, for `collect_triage` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skipped_count: Option<u64>,
+    /// What the memory image records, for `lime_avml` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<EvidenceMemoryOutput>,
+}
+
+/// A part an `upload_evidence` command uploaded.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UploadedPart {
+    /// The part number.
+    pub number: u16,
+    /// The `ETag` the store answered the part with.
+    pub etag: String,
+}
+
+/// The output of `upload_evidence`, `Done` and `Failed` alike.
+///
+/// `parts` covers only the parts of this command's `parts`, not the whole
+/// evidence: all of them when `Done`, and those uploaded before the failure,
+/// possibly none, when `Failed`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UploadEvidenceOutput {
+    /// The evidence id.
+    pub evidence_id: EvidenceId,
+    /// The parts uploaded.
+    pub parts: Vec<UploadedPart>,
+}
+
+/// Where an evidence collection or upload stood when `cancel_evidence`
+/// reached it.
+///
+/// Closed: a value other than these fails to decode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EvidenceStateBefore {
+    /// `none`: the endpoint knew no such evidence.
+    None,
+    /// `queued`: the collection had not started.
+    Queued,
+    /// `running`: the collection was running.
+    Running,
+    /// `staged`: the evidence was staged and not being uploaded.
+    Staged,
+    /// `uploading`: the evidence was being uploaded.
+    Uploading,
+}
+
+closed_string_enum!(
+    EvidenceStateBefore,
+    "`none`, `queued`, `running`, `staged` or `uploading`",
+    {
+        None => "none",
+        Queued => "queued",
+        Running => "running",
+        Staged => "staged",
+        Uploading => "uploading",
+    }
+);
+
+/// The output of a `Done` `cancel_evidence`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CancelEvidenceOutput {
+    /// Where the evidence stood before the cancellation.
+    pub state_before: EvidenceStateBefore,
 }
 
 pub(super) mod ip_text {
@@ -467,6 +609,7 @@ mod tests {
                 .unwrap(),
                 AllowEntry::new(Cidr::parse("::/0").unwrap(), None, None).unwrap(),
             ],
+            store_unpinned: true,
         };
         round_trip(isolate);
         round_trip(ReleaseIsolationOutput {
@@ -626,6 +769,7 @@ mod tests {
                     ])]),
                 ),
                 ("allow", Value::Array(vec![])),
+                ("store_unpinned", Value::Bool(false)),
             ])
         };
         let text = CommandOutput::encode(&pinned(Value::Text("future".into()))).unwrap();

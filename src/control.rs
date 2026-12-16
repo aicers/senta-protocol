@@ -86,9 +86,11 @@ pub use self::messages::{
     EnrollToken, MESSAGE_KINDS, SuspendNotice, Unenroll, UninstallToken,
 };
 pub use self::output::{
-    CommandOutput, IsolateOutput, KillProcessOutput, KilledProcess, ListProcessesOutput,
+    CancelEvidenceOutput, CommandOutput, EvidenceId, EvidenceMemoryOutput, EvidenceOutput,
+    EvidenceStateBefore, IsolateOutput, KillProcessOutput, KilledProcess, ListProcessesOutput,
     OUTPUT_LIMIT, OutputHash, OutputTimestamp, PinnedIngress, ProcessRow, QuarantineFileOutput,
-    QuarantineId, ReleaseIsolationOutput, RestoreFileOutput, SkippedProcess,
+    QuarantineId, ReleaseIsolationOutput, RestoreFileOutput, SkippedProcess, UploadEvidenceOutput,
+    UploadedPart,
 };
 pub use self::status::{
     ClockStatus, CollectionStatus, DocumentSlot, EndpointStatus, EntryStatus, InUseDocument,
@@ -98,6 +100,10 @@ pub use self::status::{
 pub use self::tags::{
     AuditPolicyState, DocumentSlotState, DocumentTarget, EnrollOutcome, EnrollRejectReason,
     IsolationState, KeyStorage, PendingReason, Problem, SysmonState,
+};
+pub use crate::evidence::{
+    EvidenceFormat, MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,
+    MAX_EVIDENCE_SIZE, MAX_PART_SIZE, MAX_UPLOAD_PARTS, MIN_PART_SIZE, part_count, part_size,
 };
 pub use crate::response::{AllowEntry, AllowProtocol, Cidr};
 

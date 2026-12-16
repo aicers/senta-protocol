@@ -2,11 +2,15 @@
 //! rejections of the JWS rules and the content schema.
 
 use senta_protocol::auth::jws::Typ;
+use senta_protocol::auth::tls::{
+    spki_hash_from_ed25519_public_key, spki_hash_from_ml_dsa_87_public_key,
+};
 
 use crate::fixtures::{
-    self, CommandSpec, ENDPOINT, EPOCH, EnrollResultSpec, INSTALL_ID, KeyRing, KeysetSpec,
-    LINUX_DEB, MAX_INTEGER, TOKEN, VENDOR_RELEASE, WINDOWS_MSI, b64, b64_decode, bytes32,
-    customer_kid, install_kid, recovery_kid, sha256, sysmon_config, update_package,
+    self, CommandSpec, ENDPOINT, EPOCH, EnrollResultSpec, EvidenceSpec, INSTALL_ID, KeyRing,
+    KeysetSpec, LINUX_DEB, MAX_INTEGER, MIB, OTHER_ENDPOINT, TOKEN, VENDOR_RELEASE, WINDOWS_MSI,
+    agent_kid, b64, b64_decode, bytes32, customer_kid, install_kid, recovery_kid, sha256,
+    sysmon_config, update_package,
 };
 use crate::json::J;
 use crate::model::{Category, FORMAT_VERSION, JwsCase, JwsInput, TrustedKey, VectorFile};
@@ -22,6 +26,7 @@ fn integer_field(typ: Typ) -> Option<&'static str> {
         Typ::EnrollResult => Some("recovery_epoch"),
         Typ::Policy | Typ::Assign | Typ::Addresses | Typ::Update => Some("version"),
         Typ::Command => Some("seq"),
+        Typ::Evidence => Some("size"),
     }
 }
 
@@ -31,6 +36,7 @@ fn signer(typ: Typ) -> String {
         Typ::DeploymentCert => VENDOR_RELEASE.to_owned(),
         Typ::InstallConfig => install_kid(INSTALL_ID),
         Typ::RecoveryKey => recovery_kid(INSTALL_ID, 1),
+        Typ::Evidence => agent_kid(ENDPOINT),
         _ => customer_kid(1),
     }
 }
@@ -38,9 +44,28 @@ fn signer(typ: Typ) -> String {
 /// A kid of a kind `typ` does not allow.
 fn wrong_class_signer(typ: Typ) -> String {
     match typ {
-        Typ::DeploymentCert | Typ::InstallConfig | Typ::RecoveryKey => customer_kid(1),
+        Typ::DeploymentCert | Typ::InstallConfig | Typ::RecoveryKey | Typ::Evidence => {
+            customer_kid(1)
+        }
         _ => install_kid(INSTALL_ID),
     }
+}
+
+/// The SPKI hash of `ENDPOINT`'s Ed25519 agent key, which the statements
+/// it signs verify against.
+fn agent_spki(ring: &mut KeyRing) -> [u8; 32] {
+    spki_hash_from_ed25519_public_key(&ring.key(&agent_kid(ENDPOINT)).public_key_bytes())
+}
+
+/// The SPKI hash of `OTHER_ENDPOINT`'s ML-DSA-87 agent key.
+fn ml_dsa_87_agent_spki(ring: &mut KeyRing) -> [u8; 32] {
+    let key = ring.ml_dsa_87_key(&agent_kid(OTHER_ENDPOINT));
+    let public = key.public_key();
+    spki_hash_from_ml_dsa_87_public_key(
+        public
+            .as_ml_dsa_87_bytes()
+            .expect("the agent key of OTHER_ENDPOINT is ML-DSA-87"),
+    )
 }
 
 /// A valid content of `typ`.
@@ -89,6 +114,10 @@ fn valid_content(ring: &mut KeyRing, typ: Typ) -> J {
                 epoch: EPOCH,
             })
         }
+        Typ::Evidence => fixtures::evidence(&EvidenceSpec {
+            endpoint_id: ENDPOINT,
+            endpoint_key: ring.jwk(&agent_kid(ENDPOINT)),
+        }),
     }
 }
 
@@ -398,6 +427,8 @@ fn field_cases(ring: &mut KeyRing, typ: Typ, content: &J) -> Vec<JwsCase> {
     let variants = match typ {
         Typ::Policy => policy_variants(content),
         Typ::Command => command_variants(content),
+        Typ::Addresses => addresses_variants(content),
+        Typ::Evidence => evidence_variants(content),
         Typ::Update => {
             let mut issuer = fixtures::Issuer::new();
             let (at, version) = issuer.issue(&format!("{typ}:{ENDPOINT}"));
@@ -517,6 +548,9 @@ fn trusted_keys() -> Vec<TrustedKey> {
     .collect()
 }
 
+/// A case of `typ`. A `senta-evidence` case has no trusted keys and is
+/// verified against the SPKI hash of `ENDPOINT`'s agent key, which a case
+/// may change afterwards.
 fn case(
     typ: Typ,
     variant: &str,
@@ -525,6 +559,12 @@ fn case(
     signed_by: Option<String>,
     expected: J,
 ) -> JwsCase {
+    let (trusted_keys, expected_spki_sha256) = if typ == Typ::Evidence {
+        let spki = agent_spki(&mut KeyRing::default());
+        (Vec::new(), Some(b64(&spki)))
+    } else {
+        (trusted_keys(), None)
+    };
     let (header_json, payload_json) = if jws.starts_with('{') {
         let parsed: serde_json::Value =
             serde_json::from_str(&jws).expect("the JSON serialization is JSON");
@@ -548,7 +588,8 @@ fn case(
             header_json,
             payload_json,
             expected_typ: typ.as_str().to_owned(),
-            trusted_keys: trusted_keys(),
+            expected_spki_sha256,
+            trusted_keys,
             revoked_kids: Vec::new(),
         },
         expected,
@@ -587,7 +628,7 @@ fn cases_of(ring: &mut KeyRing, typ: Typ, index: usize) -> Vec<JwsCase> {
     let other = Typ::ALL
         .get((index + 1) % Typ::ALL.len())
         .copied()
-        .expect("the index is within the eleven typs");
+        .expect("the index is within the twelve typs");
     cases.push(case(
         typ,
         "typ_mismatch",
@@ -793,6 +834,7 @@ pub fn file() -> VectorFile<JwsCase> {
         ring.key(&key.kid);
     }
     cases.extend(ml_dsa_87_cases(&mut ring));
+    cases.extend(evidence_cases(&mut ring));
     VectorFile {
         format_version: FORMAT_VERSION,
         category: Category::Jws,
@@ -939,4 +981,242 @@ fn command_variants(content: &J) -> Vec<FieldVariant> {
         ));
     }
     cases
+}
+
+/// The variants of the valid address document `content` in
+/// `evidence_store`.
+fn addresses_variants(content: &J) -> Vec<FieldVariant> {
+    let store = |host: &str| {
+        J::obj([
+            ("host", J::str(host)),
+            (
+                "entries",
+                J::arr([J::str("10.0.0.5:9443"), J::str("store-lb.example:443")]),
+            ),
+        ])
+    };
+    vec![
+        valid_variant(
+            "evidence_store",
+            "A valid senta-addresses with an evidence_store, whose entries may use port 443.",
+            content.with("evidence_store", store("store.example:9443")),
+        ),
+        invalid_variant(
+            "evidence_store_port_443",
+            "The evidence_store host names port 443, which a signer may drop from its URLs.",
+            content.with("evidence_store", store("store.example:443")),
+        ),
+    ]
+}
+
+/// The variants of the valid evidence statement `content` that break, or
+/// keep to, the rules across its fields.
+fn evidence_variants(content: &J) -> Vec<FieldVariant> {
+    let memory = content
+        .with("kind", J::str("collect_memory"))
+        .with("format", J::str("lime_avml"))
+        .with("size", J::Int(200 * 328 * MIB))
+        .with("part_size", J::Int(328 * MIB))
+        .with("manifest_sha256", J::Null)
+        .with(
+            "memory",
+            J::obj([
+                ("mem_total", J::Int((64 << 30) - 4096)),
+                ("kernel", J::str("6.8.0-45-generic")),
+                ("avml_version", J::str("0.14.0")),
+            ]),
+        );
+    vec![
+        valid_variant(
+            "valid_collect_memory",
+            "A valid statement of a LiME image of MAX_EVIDENCE_SIZE, 200 parts of 328 MiB.",
+            memory.clone(),
+        ),
+        valid_variant(
+            "valid_collect_file",
+            "A valid statement of an AES-encrypted ZIP archive of one byte.",
+            content
+                .with("kind", J::str("collect_file"))
+                .with("format", J::str("zip_aes"))
+                .with("size", J::Int(1))
+                .with("part_size", J::Int(64 * MIB)),
+        ),
+        invalid_variant(
+            "kind_format_mismatch",
+            "kind collect_file with format zip, which only collect_triage writes.",
+            content.with("kind", J::str("collect_file")),
+        ),
+        invalid_variant(
+            "manifest_sha256_null_for_zip",
+            "A ZIP statement whose manifest_sha256 is null.",
+            content.with("manifest_sha256", J::Null),
+        ),
+        invalid_variant(
+            "manifest_sha256_for_lime_avml",
+            "A lime_avml statement with a manifest_sha256.",
+            memory.with(
+                "manifest_sha256",
+                J::str(b64(&bytes32("evidence manifest_sha256"))),
+            ),
+        ),
+        invalid_variant(
+            "memory_null_for_lime_avml",
+            "A lime_avml statement whose memory is null.",
+            memory.with("memory", J::Null),
+        ),
+        invalid_variant(
+            "memory_for_zip",
+            "A ZIP statement with a memory.",
+            content.with(
+                "memory",
+                memory.get("memory").cloned().expect("memory is present"),
+            ),
+        ),
+        invalid_variant(
+            "manifest_sha256_missing",
+            "The statement leaves out manifest_sha256 rather than writing null.",
+            memory.without("manifest_sha256"),
+        ),
+        invalid_variant(
+            "memory_missing",
+            "The statement leaves out memory rather than writing null.",
+            content.without("memory"),
+        ),
+        invalid_variant("size_0", "The size is 0.", content.with("size", J::Int(0))),
+        invalid_variant(
+            "size_above_max",
+            "The size is MAX_EVIDENCE_SIZE + 1, with the part size the rule gives for it.",
+            memory
+                .with("size", J::Int(200 * 328 * MIB + 1))
+                .with("part_size", J::Int(329 * MIB)),
+        ),
+        invalid_variant(
+            "part_size_not_the_rule",
+            "The part size is 64 MiB, where the rule gives 65 MiB for the size.",
+            content.with("part_size", J::Int(64 * MIB)),
+        ),
+        invalid_variant(
+            "finished_before_started",
+            "finished_at is before started_at.",
+            content.with("finished_at", J::str("2026-01-01T22:59:59Z")),
+        ),
+    ]
+}
+
+/// The `senta-evidence` cases beyond those every `typ` has: an ML-DSA-87
+/// identity, and the checks of the key against the expected SPKI hash.
+fn evidence_cases(ring: &mut KeyRing) -> Vec<JwsCase> {
+    let typ = Typ::Evidence;
+    let ed_kid = agent_kid(ENDPOINT);
+    let ml_kid = agent_kid(OTHER_ENDPOINT);
+    let ed_spki = b64(&agent_spki(ring));
+    let ml_spki = b64(&ml_dsa_87_agent_spki(ring));
+    let ml_key = ring.ml_dsa_87_key(&ml_kid);
+
+    let ed_content = valid_content(ring, typ);
+    let ed_payload = ed_content.to_text();
+    let ed_valid = ring.sign(typ, &ed_kid, &ed_content);
+    let ml_content = fixtures::evidence(&EvidenceSpec {
+        endpoint_id: OTHER_ENDPOINT,
+        endpoint_key: ring.jwk(&ml_kid),
+    });
+    let ml_payload = ml_content.to_text();
+
+    let with_spki = |mut case: JwsCase, spki: &str| {
+        case.input.expected_spki_sha256 = Some(spki.to_owned());
+        case
+    };
+    let verified = |payload: &str| jws_verified(&b64(&sha256(payload.as_bytes())));
+    let ed_header_for_ml = header("EdDSA", typ.as_str(), &ml_kid, "");
+    let kid_2 = format!("agent-{ENDPOINT}:2");
+    let altered = ed_content.with("sha256", J::str(b64(&bytes32("another file"))));
+    let (valid_header, _, valid_signature) = segments(&ed_valid);
+    let altered_jws = format!(
+        "{valid_header}.{}.{valid_signature}",
+        b64(altered.to_text().as_bytes())
+    );
+    vec![
+        with_spki(
+            case(
+                typ,
+                "valid_ml_dsa_87",
+                "A valid statement of an ML-DSA-87 identity, with an AKP endpoint_key.".to_owned(),
+                ml_key.sign(typ, &ml_kid, ml_payload.as_bytes()),
+                Some(ml_kid.clone()),
+                verified(&ml_payload),
+            ),
+            &ml_spki,
+        ),
+        with_spki(
+            case(
+                typ,
+                "eddsa_header_with_akp_key",
+                "An EdDSA header over an ML-DSA-87 identity's AKP endpoint_key, whose SPKI is the expected one."
+                    .to_owned(),
+                ring.sign_raw(&ed_kid, ed_header_for_ml.as_bytes(), ml_payload.as_bytes()),
+                Some(ed_kid.clone()),
+                tag("bad_signature"),
+            ),
+            &ml_spki,
+        ),
+        with_spki(
+            case(
+                typ,
+                "ed25519_statement_for_ml_dsa_87_identity",
+                "A valid EdDSA statement of an Ed25519 key, against an ML-DSA-87 identity's SPKI."
+                    .to_owned(),
+                ed_valid.clone(),
+                Some(ed_kid.clone()),
+                tag("spki_mismatch"),
+            ),
+            &ml_spki,
+        ),
+        with_spki(
+            case(
+                typ,
+                "other_spki",
+                "The valid statement, against another endpoint's SPKI hash.".to_owned(),
+                ed_valid,
+                Some(ed_kid.clone()),
+                tag("spki_mismatch"),
+            ),
+            &b64(&bytes32("another endpoint spki")),
+        ),
+        with_spki(
+            case(
+                typ,
+                "endpoint_id_mismatch",
+                "The kid names another endpoint than the statement's endpoint_id.".to_owned(),
+                ring.sign_raw(
+                    &ed_kid,
+                    header("EdDSA", typ.as_str(), &ml_kid, "").as_bytes(),
+                    ed_payload.as_bytes(),
+                ),
+                Some(ed_kid.clone()),
+                tag("endpoint_id_mismatch"),
+            ),
+            &ed_spki,
+        ),
+        case(
+            typ,
+            "kid_version_2",
+            "The agent kid's version is 2; an agent kid has version 1 only.".to_owned(),
+            ring.sign_raw(
+                &ed_kid,
+                header("EdDSA", typ.as_str(), &kid_2, "").as_bytes(),
+                ed_payload.as_bytes(),
+            ),
+            Some(ed_kid.clone()),
+            tag("schema_error"),
+        ),
+        case(
+            typ,
+            "sha256_altered",
+            "The valid statement's signature over a payload whose sha256 was changed after signing."
+                .to_owned(),
+            altered_jws,
+            None,
+            tag("bad_signature"),
+        ),
+    ]
 }

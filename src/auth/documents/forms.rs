@@ -24,6 +24,11 @@ const CUSTOMER_KEY_PREFIX: &str = "endpoint-";
 const MAX_DNS_NAME_LEN: usize = 253;
 /// The longest DNS label, in characters.
 const MAX_DNS_LABEL_LEN: usize = 63;
+/// The only scheme an [`HttpsUrl`] has.
+const HTTPS_SCHEME: &str = "https";
+/// The default port of `https`, which an [`EvidenceStoreHost`] may not
+/// name.
+const HTTPS_DEFAULT_PORT: u16 = 443;
 
 /// Implements `Deserialize` for a type read from one JSON string by
 /// `$parse`, which returns `None` for a string out of rule, and `Serialize`
@@ -375,6 +380,43 @@ display_as_str!(AbsoluteUrl);
 
 string_form!(AbsoluteUrl, "an absolute URL", AbsoluteUrl::parse);
 
+/// An absolute `https` URL whose text is exactly the URL parser's
+/// serialization of it.
+///
+/// A presigned URL stops matching its signature if a single byte changes,
+/// so the text is kept as it was signed: a URL the WHATWG parser would
+/// write differently — an uppercase scheme or host, a default port, a
+/// missing `/` path, a percent-encoding it would add or change — is
+/// rejected rather than normalized. So is a URL of any scheme other than
+/// `https`, and, as for [`AbsoluteUrl`], any ASCII whitespace or control
+/// character.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct HttpsUrl(url::Url);
+
+impl HttpsUrl {
+    /// Parses an `https` URL written as the parser writes it, or returns
+    /// `None`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let url = AbsoluteUrl::parse(text)?.0;
+        (url.scheme() == HTTPS_SCHEME && url.as_str() == text).then_some(Self(url))
+    }
+
+    /// Returns the URL, byte for byte the text it was parsed from.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
+display_as_str!(HttpsUrl);
+
+string_form!(
+    HttpsUrl,
+    "an absolute https URL in its serialized form",
+    HttpsUrl::parse
+);
+
 /// A DNS name.
 ///
 /// One to 253 ASCII characters in labels separated by `.`; each label is 1
@@ -424,6 +466,76 @@ display_as_str!(DnsName);
 
 string_form!(DnsName, "a DNS name", DnsName::parse);
 
+/// Parses a decimal port from 1 to 65535 without a leading zero, or returns
+/// `None`.
+fn parse_port(text: &str) -> Option<u16> {
+    let digits_ok =
+        !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()) && !text.starts_with('0');
+    if !digits_ok {
+        return None;
+    }
+    text.parse().ok().filter(|&port| port != 0)
+}
+
+/// The evidence store's host, `<DNS name>:<port>`, with the port always
+/// written.
+///
+/// The name is a lowercase [`DnsName`], never an IPv4 or IPv6 address; the
+/// TLS server name is checked against it, and presigned URLs are signed for
+/// it, and a URL parser lowercases a host, so a name with an uppercase
+/// letter could match no URL. The port follows the port rule of
+/// [`Address`], 1 to 65535 without a leading zero, and is not 443: a signer
+/// or store that drops the default port would sign a URL other than the one
+/// sent.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct EvidenceStoreHost {
+    name: DnsName,
+    port: u16,
+}
+
+impl EvidenceStoreHost {
+    /// Returns the host of `name` and `port`, or `None` if `name` has an
+    /// uppercase letter or `port` is 0 or 443.
+    #[must_use]
+    pub fn new(name: DnsName, port: u16) -> Option<Self> {
+        let valid = !name.as_str().bytes().any(|b| b.is_ascii_uppercase())
+            && port != 0
+            && port != HTTPS_DEFAULT_PORT;
+        valid.then_some(Self { name, port })
+    }
+
+    /// Parses `<DNS name>:<port>`, or returns `None`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let (name, port) = text.rsplit_once(':')?;
+        Self::new(DnsName::parse(name)?, parse_port(port)?)
+    }
+
+    /// Returns the DNS name.
+    #[must_use]
+    pub fn name(&self) -> &DnsName {
+        &self.name
+    }
+
+    /// Returns the port.
+    #[must_use]
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+}
+
+impl fmt::Display for EvidenceStoreHost {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}", self.name.as_str(), self.port)
+    }
+}
+
+string_form!(
+    EvidenceStoreHost,
+    "an evidence store host `<lowercase DNS name>:<port>`, the port not 443",
+    EvidenceStoreHost::parse
+);
+
 /// The host of an [`Address`].
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AddressHost {
@@ -467,12 +579,7 @@ impl Address {
             };
             (host, port)
         };
-        let port_ok =
-            !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) && !port.starts_with('0');
-        if !port_ok {
-            return None;
-        }
-        Self::new(host, port.parse().ok()?)
+        Self::new(host, parse_port(port)?)
     }
 
     /// Returns the host.

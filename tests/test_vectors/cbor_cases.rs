@@ -12,16 +12,18 @@ use base64::engine::general_purpose::STANDARD;
 use ciborium::Value;
 use jiff::{SignedDuration, Timestamp};
 use senta_protocol::auth::active_list::{EntryState, ListEntry, ListUpdate};
+use senta_protocol::auth::jws::Typ;
 use senta_protocol::connection::{ClockOffset, cbor};
 use senta_protocol::control::{
-    AllowEntry, AllowProtocol, AuditPolicyState, Cidr, ClockStatus, CollectionStatus,
-    CommandOutput, CommandResult, DocumentSlot, DocumentSlotState, DocumentTarget, EndpointStatus,
-    EnrollRequest, EnrollToken, EntryStatus, Hardware, InUseDocument, IsolateOutput,
-    IsolationState, KeyStorage, KeysetPosition, KillProcessOutput, KilledProcess,
+    AllowEntry, AllowProtocol, AuditPolicyState, CancelEvidenceOutput, Cidr, ClockStatus,
+    CollectionStatus, CommandOutput, CommandResult, DocumentSlot, DocumentSlotState,
+    DocumentTarget, EndpointStatus, EnrollRequest, EnrollToken, EntryStatus, EvidenceFormat,
+    EvidenceId, EvidenceMemoryOutput, EvidenceOutput, EvidenceStateBefore, Hardware, InUseDocument,
+    IsolateOutput, IsolationState, KeyStorage, KeysetPosition, KillProcessOutput, KilledProcess,
     ListProcessesOutput, MachineId, OutputHash, OutputTimestamp, PinnedIngress, Problem,
     ProcessRow, QuarantineFileOutput, QuarantineId, ReleaseIsolationOutput, ResponseStatus,
     RestoreFileOutput, SkippedProcess, StatusReport, SysmonState, SysmonStatus, TransportStatus,
-    machine_id_hash,
+    UploadEvidenceOutput, UploadedPart, machine_id_hash,
 };
 use senta_protocol::host::{CollectionMode, OsFamily, OsInfo};
 use senta_protocol::results::{CommandResultKind, DocumentResult};
@@ -30,8 +32,9 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::fixtures::{
-    ATTEMPT, CUSTOMER, ENDPOINT, ENTRY, GROUP, INSTALL_ID, OTHER_CUSTOMER, OTHER_ENDPOINT,
-    SENTA_VERSION, bytes32, customer_kid, hw_salt, now,
+    self, ATTEMPT, CUSTOMER, ENDPOINT, ENTRY, EVIDENCE, EvidenceSpec, GROUP, INSTALL_ID, KeyRing,
+    MIB, OTHER_CUSTOMER, OTHER_ENDPOINT, SENTA_VERSION, agent_kid, bytes32, customer_kid, hw_salt,
+    now,
 };
 use crate::json::J;
 use crate::model::{
@@ -955,6 +958,7 @@ pub fn command_results() -> Vec<CommandResultCase> {
                     .unwrap(),
                     AllowEntry::new(Cidr::parse("2001:db8::/32").unwrap(), None, None).unwrap(),
                 ],
+                store_unpinned: false,
             },
         ),
         result(
@@ -1027,5 +1031,120 @@ pub fn command_results() -> Vec<CommandResultCase> {
         reason: "protected target".into(),
     };
     cases.push(failed);
+    cases.extend(evidence_results());
     cases
+}
+
+/// The outputs of the evidence commands: a collection's staged evidence
+/// with its statement, the parts an upload carried, and where a
+/// cancellation found the evidence.
+fn evidence_results() -> Vec<CommandResultCase> {
+    fn result<T: Serialize>(
+        variant: &'static str,
+        result: CommandResultKind,
+        output: &T,
+    ) -> CommandResultCase {
+        CommandResultCase {
+            variant,
+            value: CommandResult {
+                command_id: uuid(ENDPOINT),
+                result,
+                bundle: None,
+                output: Some(CommandOutput::encode(output).unwrap()),
+            },
+        }
+    }
+    let mut ring = KeyRing::default();
+    let kid = agent_kid(ENDPOINT);
+    let spec = EvidenceSpec {
+        endpoint_id: ENDPOINT,
+        endpoint_key: ring.jwk(&kid),
+    };
+    let triage_statement = ring.sign(Typ::Evidence, &kid, &fixtures::evidence(&spec));
+    let memory_statement = ring.sign(Typ::Evidence, &kid, &fixtures::memory_evidence(&spec));
+    let evidence_id = EvidenceId::new(uuid(EVIDENCE));
+    let part_hashes = |count: u8| -> Vec<OutputHash> {
+        fixtures::evidence_part_hashes(count)
+            .into_iter()
+            .map(OutputHash::new)
+            .collect()
+    };
+    let part = |number: u16| UploadedPart {
+        number,
+        etag: format!("\"{}\"", hex(&bytes32(&format!("etag {number}"))[..16])),
+    };
+    let failed = |reason: &str| CommandResultKind::Failed {
+        reason: reason.into(),
+    };
+    vec![
+        result(
+            "collect_triage",
+            CommandResultKind::Done,
+            &EvidenceOutput {
+                evidence_id,
+                format: EvidenceFormat::Zip,
+                size: 200 * 64 * MIB + 1,
+                part_size: 65 * MIB,
+                sha256: OutputHash::new(bytes32("evidence sha256")),
+                parts_sha256: part_hashes(197),
+                statement: triage_statement,
+                skipped_count: Some(3),
+                memory: None,
+            },
+        ),
+        result(
+            "collect_memory",
+            CommandResultKind::Done,
+            &EvidenceOutput {
+                evidence_id,
+                format: EvidenceFormat::LimeAvml,
+                size: 200 * 328 * MIB,
+                part_size: 328 * MIB,
+                sha256: OutputHash::new(bytes32("evidence sha256")),
+                parts_sha256: part_hashes(200),
+                statement: memory_statement,
+                skipped_count: None,
+                memory: Some(EvidenceMemoryOutput {
+                    mem_total: (64 << 30) - 4096,
+                    kernel: "6.8.0-45-generic".into(),
+                    avml_version: "0.14.0".into(),
+                }),
+            },
+        ),
+        result(
+            "upload_evidence",
+            CommandResultKind::Done,
+            &UploadEvidenceOutput {
+                evidence_id,
+                parts: vec![part(3), part(5), part(6)],
+            },
+        ),
+        result(
+            "upload_evidence_failed",
+            failed("store_rejected: 403"),
+            &UploadEvidenceOutput {
+                evidence_id,
+                parts: vec![part(3)],
+            },
+        ),
+        result(
+            "upload_evidence_failed_before_any_part",
+            failed("url_expired"),
+            &UploadEvidenceOutput {
+                evidence_id,
+                parts: Vec::new(),
+            },
+        ),
+        result(
+            "cancel_evidence",
+            CommandResultKind::Done,
+            &CancelEvidenceOutput {
+                state_before: EvidenceStateBefore::Uploading,
+            },
+        ),
+    ]
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

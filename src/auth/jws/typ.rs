@@ -15,15 +15,19 @@ pub enum KeyKind {
     Customer,
     /// An installation's recovery key, `recovery-<install id>:<version>`.
     Recovery,
+    /// An endpoint's own identity key, the key of its TLS certificate,
+    /// `agent-<endpoint id>:1`, which signs evidence statements.
+    Agent,
 }
 
 impl KeyKind {
     /// Every key kind.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Vendor,
         Self::InstallSigning,
         Self::Customer,
         Self::Recovery,
+        Self::Agent,
     ];
 
     /// Returns a short English name for the key kind, for messages.
@@ -34,6 +38,7 @@ impl KeyKind {
             Self::InstallSigning => "install signing key",
             Self::Customer => "customer key",
             Self::Recovery => "recovery key",
+            Self::Agent => "agent key",
         }
     }
 }
@@ -70,11 +75,14 @@ pub enum Typ {
     Update,
     /// `senta-command`, signed by a customer key.
     Command,
+    /// `senta-evidence`, an evidence statement, signed by an endpoint's own
+    /// agent key.
+    Evidence,
 }
 
 impl Typ {
     /// Every `typ`.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::DeploymentCert,
         Self::InstallConfig,
         Self::Keyset,
@@ -86,6 +94,7 @@ impl Typ {
         Self::Addresses,
         Self::Update,
         Self::Command,
+        Self::Evidence,
     ];
 
     /// Returns the `typ` string carried in the JWS header.
@@ -103,6 +112,7 @@ impl Typ {
             Self::Addresses => "senta-addresses",
             Self::Update => "senta-update",
             Self::Command => "senta-command",
+            Self::Evidence => "senta-evidence",
         }
     }
 
@@ -121,6 +131,7 @@ impl Typ {
             | Self::Addresses
             | Self::Update
             | Self::Command => &[KeyKind::Customer],
+            Self::Evidence => &[KeyKind::Agent],
         }
     }
 
@@ -158,14 +169,15 @@ mod tests {
                 "senta-addresses",
                 "senta-update",
                 "senta-command",
+                "senta-evidence",
             ]
         );
     }
 
     #[test]
     fn allowed_kinds_match_the_table() {
-        use KeyKind::{Customer, InstallSigning, Recovery, Vendor};
-        let expected: [(Typ, &[KeyKind]); 11] = [
+        use KeyKind::{Agent, Customer, InstallSigning, Recovery, Vendor};
+        let expected: [(Typ, &[KeyKind]); 12] = [
             (Typ::DeploymentCert, &[Vendor]),
             (Typ::InstallConfig, &[InstallSigning]),
             (Typ::Keyset, &[Customer, Recovery]),
@@ -177,6 +189,7 @@ mod tests {
             (Typ::Addresses, &[Customer]),
             (Typ::Update, &[Customer]),
             (Typ::Command, &[Customer]),
+            (Typ::Evidence, &[Agent]),
         ];
         for (typ, allowed) in expected {
             for kind in KeyKind::ALL {

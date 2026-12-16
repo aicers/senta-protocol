@@ -554,10 +554,15 @@ fn reproduction_catches_an_incorrect_amsi_hash_preimage() {
 
 #[test]
 fn command_output_vectors_decode_as_their_kind() {
+    use senta_protocol::auth::documents::verify_evidence;
+    use senta_protocol::auth::tls::spki_hash_from_ed25519_public_key;
     use senta_protocol::control::{
-        CommandResult, IsolateOutput, KillProcessOutput, ListProcessesOutput, QuarantineFileOutput,
-        ReleaseIsolationOutput, RestoreFileOutput,
+        CancelEvidenceOutput, CommandResult, EvidenceOutput, IsolateOutput, KillProcessOutput,
+        ListProcessesOutput, QuarantineFileOutput, ReleaseIsolationOutput, RestoreFileOutput,
+        UploadEvidenceOutput,
     };
+    let agent = fixtures::KeyRing::default().key(&fixtures::agent_kid(fixtures::ENDPOINT));
+    let agent_spki = spki_hash_from_ed25519_public_key(&agent.public_key_bytes());
     let file: VectorFile<ControlCborCase> = committed_file("control_cbor.json");
     for case in cbor_cases::command_results() {
         let vector = file
@@ -586,6 +591,43 @@ fn command_output_vectors_decode_as_their_kind() {
             }
             "restore_file" => {
                 output.decode::<RestoreFileOutput>().unwrap();
+            }
+            "collect_triage" | "collect_memory" => {
+                // The statement it carries verifies, and states the same
+                // evidence.
+                let evidence = output.decode::<EvidenceOutput>().unwrap();
+                let statement = verify_evidence(&evidence.statement, &agent_spki).unwrap();
+                let content = statement.content();
+                assert_eq!(content.format(), evidence.format);
+                assert_eq!(content.size().get(), evidence.size);
+                assert_eq!(content.part_size().get(), evidence.part_size);
+                assert_eq!(content.evidence_id().get(), evidence.evidence_id.get());
+                assert_eq!(content.sha256().get(), evidence.sha256.as_bytes());
+                let joined: Vec<u8> = evidence
+                    .parts_sha256
+                    .iter()
+                    .flat_map(|hash| hash.as_bytes().to_vec())
+                    .collect();
+                assert_eq!(
+                    content.parts_sha256_digest().get(),
+                    &fixtures::sha256(&joined)
+                );
+                assert_eq!(
+                    usize::try_from(senta_protocol::control::part_count(
+                        evidence.size.try_into().unwrap()
+                    ))
+                    .unwrap(),
+                    evidence.parts_sha256.len()
+                );
+                assert_eq!(content.memory().is_some(), evidence.memory.is_some());
+            }
+            "upload_evidence"
+            | "upload_evidence_failed"
+            | "upload_evidence_failed_before_any_part" => {
+                output.decode::<UploadEvidenceOutput>().unwrap();
+            }
+            "cancel_evidence" => {
+                output.decode::<CancelEvidenceOutput>().unwrap();
             }
             _ => panic!("unknown command output vector"),
         }

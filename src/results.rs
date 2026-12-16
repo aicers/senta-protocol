@@ -159,7 +159,37 @@ pub enum CommandResultKind {
     AlreadyDone,
     /// The command ran and failed.
     Failed {
-        /// Why the command failed.
+        /// Why the command failed: `<reason code>`, or `<reason code>:
+        /// <description>` where a description follows the code.
+        ///
+        /// The reason is a string, not an enum: a receiver keeps a code it
+        /// does not know. The codes are these.
+        ///
+        /// - Every kind (RFC 0033): `responder_unavailable`, `interrupted`,
+        ///   `superseded`, `timeout`, `internal`.
+        /// - `isolate`: `firewall_error`, `no_entry_address`, `lost_control`.
+        /// - `release_isolation`: `firewall_error`.
+        /// - `kill_process`: `not_found`, `mismatch`, `protected_process`,
+        ///   `still_running`.
+        /// - `quarantine_file`: `invalid_path`, `not_found`, `mismatch`,
+        ///   `in_use`, `multiple_links`, `protected_path`, `too_large`,
+        ///   `quarantine_full`.
+        /// - `restore_file`: `not_found`, `exists`, `parent_missing`,
+        ///   `protected_path`.
+        /// - Every evidence kind (`collect_file`, `collect_triage`,
+        ///   `collect_memory`, `upload_evidence`, `cancel_evidence`):
+        ///   `cancelled`, as well as the codes of every kind.
+        /// - `collect_file`: `invalid_path`, `not_found`, `too_large`,
+        ///   `insufficient_space`, `busy`, `evidence_exists`.
+        /// - `collect_triage`: `insufficient_space`, `busy`,
+        ///   `evidence_exists`.
+        /// - `collect_memory`: `unsupported_os`, `too_large`,
+        ///   `memory_unavailable` (followed by `: <the last line AVML
+        ///   wrote>`), `insufficient_space`, `busy`, `evidence_exists`.
+        /// - `cancel_evidence`: only the codes common to the evidence kinds.
+        /// - `upload_evidence`: `staging_missing`, `url_rejected`,
+        ///   `store_unpinned`, `store_unreachable`, `store_rejected`
+        ///   (followed by `: <HTTP status>`), `url_expired`.
         reason: String,
     },
     /// The signed command was rejected, for the reason given.

@@ -1,12 +1,13 @@
 //! Signed documents: the content of each `typ`, its verification, and the
 //! validity window of commands and updates.
 //!
-//! Each of the eleven [`Typ`]s has a content type, whose JSON schema is
+//! Each of the twelve [`Typ`]s has a content type, whose JSON schema is
 //! fixed, and a verification function: `verify_<typ>` runs
 //! [`jws::verify`] with that `typ` and, only once the signature has
 //! verified, parses the content with [`strict::from_slice`]. Every rule of
 //! the schema, the cross-field ones included, is checked inside that parse,
 //! so every violation is a [`strict::SchemaError`] naming where it is.
+//! [`verify_evidence`] is the one exception to that order; see below.
 //!
 //! A failure is a [`DocumentError`], which gives the [`DocumentResult`] to
 //! report, the original cause, and the header's diagnostic `typ` and `kid`:
@@ -30,6 +31,14 @@
 //! key source: the key is the one its own content gives its `current_kid`.
 //! That shows the document is self-signed, not that it is to be trusted.
 //!
+//! [`verify_evidence`] verifies a `senta-evidence` statement, which an
+//! endpoint signs with its own identity key, against the SubjectPublicKeyInfo
+//! hash the caller expects of that endpoint. The key is the one its own
+//! content gives as `endpoint_key`, so the content is parsed strictly
+//! before the signature is checked, to pick the key and compare it with the
+//! expected hash. That parsed content is never returned: what comes back is
+//! the content parsed again once the signature has verified.
+//!
 //! Three `typ`s, `senta-keyset`, `senta-recovery-key` and
 //! `senta-install-config`, can also be read before their signature is
 //! verified, with `inspect_<typ>`, to choose the key to verify with or to
@@ -43,28 +52,40 @@ mod tests;
 mod window;
 
 use serde::de::DeserializeOwned;
+use subtle::ConstantTimeEq as _;
 
 pub use self::content::{
-    AddressesContent, AssignContent, AuditSettings, CommandAction, CommandContent, CommandKind,
+    AddressesContent, AssignContent, AuditSettings, CancelEvidenceArgs, CollectFileArgs,
+    CollectMemoryArgs, CollectTriageArgs, CommandAction, CommandContent, CommandKind,
     CommandProcessKey, ContentError, ControlEntry, DeploymentCertContent, DepthPolicy,
-    DiagnoseArgs, EnrollContent, EnrollResultContent, ExistingSysmon, Hash32, HostStatePolicy,
+    DiagnoseArgs, EnrollContent, EnrollResultContent, EvidenceContent, EvidenceFields,
+    EvidenceKind, EvidenceMemory, EvidenceStore, ExistingSysmon, Hash32, HostStatePolicy,
     HostStateTable, InstallConfigContent, IsolateArgs, KeysetContent, KeysetEntry, KillProcessArgs,
     ListProcessesArgs, PolicyCollectionMode, PolicyContent, ProcessTarget, QuarantineFileArgs,
     RecoveryKeyContent, ReleaseIsolationArgs, RestoreFileArgs, SelfProtectionPolicy, StatusUi,
-    SysmonConfig, SysmonConfigs, TelemetryEntry, UpdateContent, UpdatePackage, UpdateRelease,
-    UpdateTarget, WindowsSysmonPackage,
+    SysmonConfig, SysmonConfigs, TelemetryEntry, TriageProfile, UpdateContent, UpdatePackage,
+    UpdateRelease, UpdateTarget, UploadEvidenceArgs, UploadPart, WindowsSysmonPackage,
 };
 pub use self::forms::{
     AbsoluteUrl, Address, AddressHost, CertificatePem, CustomerKeyName, CustomerKid, DnsName,
-    InstallId, Integer, JwsText, KindNumber, NonEmptyString, PositiveInteger, SemVer,
+    EvidenceStoreHost, HttpsUrl, InstallId, Integer, JwsText, KindNumber, NonEmptyString,
+    PositiveInteger, SemVer,
 };
 pub use self::window::{
     CLOCK_SKEW, MAX_COMMAND_LIFETIME, MAX_RESPONSE_COMMAND_LIFETIME, MAX_UPDATE_LIFETIME,
     check_validity_window,
 };
 use super::jws::strict::{self, SchemaError};
-use super::jws::{self, HeaderDiagnostics, KeySource, Kid, Typ, Unverified, Verified, VerifyError};
+use super::jws::{
+    self, HeaderDiagnostics, KeyKind, KeyLookup, KeySource, Kid, PublicKey, Typ, Unverified,
+    Verified, VerifyError,
+};
 use super::keyset::CurrentKidSource;
+use super::tls;
+pub use crate::evidence::{
+    EvidenceFormat, MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,
+    MAX_EVIDENCE_SIZE, MAX_PART_SIZE, MAX_UPLOAD_PARTS, MIN_PART_SIZE, part_count, part_size,
+};
 pub use crate::response::{AllowEntry, AllowProtocol, Cidr};
 use crate::results::DocumentResult;
 
@@ -459,6 +480,121 @@ pub fn verify_self_signed_keyset(
     )
 }
 
+/// Why a `senta-evidence` statement was rejected by [`verify_evidence`].
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum EvidenceError {
+    /// The JWS failed a check of [`jws::inspect`] or [`jws::verify`], or its
+    /// content does not match the schema of [`EvidenceContent`].
+    #[error(transparent)]
+    Document(#[from] DocumentError),
+    /// The header kid's endpoint id is not the content's `endpoint_id`.
+    #[error("the kid names another endpoint than the statement's endpoint_id")]
+    EndpointIdMismatch {
+        /// The header's values.
+        header: HeaderDiagnostics,
+    },
+    /// The SubjectPublicKeyInfo hash of the content's `endpoint_key` is not
+    /// the one expected.
+    #[error("the statement's endpoint_key is not the endpoint's expected key")]
+    SpkiMismatch {
+        /// The header's values.
+        header: HeaderDiagnostics,
+    },
+}
+
+impl EvidenceError {
+    /// Returns the header's `typ` and `kid` as the header held them, for
+    /// diagnostics and reports only; absent when the format or the header
+    /// itself was at fault.
+    #[must_use]
+    pub fn header(&self) -> Option<&HeaderDiagnostics> {
+        match self {
+            Self::Document(error) => error.header(),
+            Self::EndpointIdMismatch { header } | Self::SpkiMismatch { header } => Some(header),
+        }
+    }
+}
+
+/// The one key a statement may verify under: its own `endpoint_key`, once
+/// it matched the expected SubjectPublicKeyInfo hash.
+struct EndpointKeySource {
+    key: PublicKey,
+}
+
+impl KeySource for EndpointKeySource {
+    fn find_key(&self, _: &Kid, _: &[KeyKind]) -> KeyLookup {
+        KeyLookup::Found {
+            key: self.key.clone(),
+            kind: KeyKind::Agent,
+        }
+    }
+}
+
+/// Returns the SHA-256 of the SubjectPublicKeyInfo DER of `key`: RFC 8410's
+/// for Ed25519, RFC 9881's for ML-DSA-87.
+fn spki_hash(key: &PublicKey) -> Option<[u8; 32]> {
+    if let Some(bytes) = key.to_bytes() {
+        Some(tls::spki_hash_from_ed25519_public_key(&bytes))
+    } else {
+        key.as_ml_dsa_87_bytes()
+            .map(tls::spki_hash_from_ml_dsa_87_public_key)
+    }
+}
+
+/// Verifies a `senta-evidence` statement, signed by an endpoint's own
+/// identity key, against the SHA-256 of that endpoint's
+/// SubjectPublicKeyInfo, `expected_spki_sha256`.
+///
+/// The caller passes the hash it holds for the endpoint, from its enrollment
+/// or its certificate; the key in the statement is never trusted on its
+/// own. The checks run in this order, and the first to fail decides the
+/// error:
+///
+/// 1. the checks of [`jws::inspect`] with `senta-evidence`: the format, the
+///    header, the `typ`, the kid grammar (an `agent-<endpoint id>:1` kid,
+///    version 1 only) and the key kind;
+/// 2. the strict parse of the content as [`EvidenceContent`], every rule of
+///    its schema included;
+/// 3. the kid's endpoint id against the content's `endpoint_id`;
+/// 4. the SHA-256 of the SubjectPublicKeyInfo DER of the content's
+///    `endpoint_key` (RFC 8410 for Ed25519, RFC 9881 for ML-DSA-87) against
+///    `expected_spki_sha256`, in constant time;
+/// 5. [`jws::verify`] with that key alone: the header's `alg` against the
+///    key's algorithm, then the signature.
+///
+/// The content is read in step 2 only to pick the key. The content returned
+/// is parsed again from the payload once the signature has verified.
+///
+/// # Errors
+///
+/// Returns [`EvidenceError::Document`] with [`DocumentError::Verify`] for a
+/// failure of step 1 or 5 — an `alg` that does not match the key is
+/// [`VerifyError::Signature`] — and with [`DocumentError::Schema`] for step
+/// 2. Returns [`EvidenceError::EndpointIdMismatch`] for step 3 and
+/// [`EvidenceError::SpkiMismatch`] for step 4.
+pub fn verify_evidence(
+    jws: &str,
+    expected_spki_sha256: &[u8; 32],
+) -> Result<VerifiedDocument<EvidenceContent>, EvidenceError> {
+    // Read only to pick the key and check it against the expected hash.
+    let inspected: InspectedDocument<EvidenceContent> = inspect_as(jws, Typ::Evidence)?;
+    let header = inspected.header();
+    let content = inspected.content();
+    if inspected.kid().agent_endpoint_id() != Some(content.endpoint_id().get()) {
+        return Err(EvidenceError::EndpointIdMismatch {
+            header: header.clone(),
+        });
+    }
+    let key = content.endpoint_key().public_key();
+    let matches = spki_hash(&key).is_some_and(|spki| bool::from(spki.ct_eq(expected_spki_sha256)));
+    if !matches {
+        return Err(EvidenceError::SpkiMismatch {
+            header: header.clone(),
+        });
+    }
+    Ok(verify_as(jws, Typ::Evidence, &EndpointKeySource { key })?)
+}
+
 inspect_fn!(
     /// Reads a `senta-keyset` document without verifying its signature, for
     /// its version and keys: to skip a key set already held, and to check a
@@ -512,5 +648,6 @@ mod inspection_scope {
         Addresses: "inspect_addresses"
         Update: "inspect_update"
         Command: "inspect_command"
+        Evidence: "inspect_evidence"
     }
 }

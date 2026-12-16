@@ -19,12 +19,18 @@
 //! - the stored recovery epoch;
 //! - the `seq` of the last command accepted in that epoch, or none;
 //! - a record for each `command_id` seen past the target check: its
-//!   `expires_at` and either [`RecordStatus::Running`] or its result.
+//!   `expires_at` and either [`RecordStatus::Running`] or its result with
+//!   the time it was written.
 //!
 //! # Retention
 //!
-//! A record is kept until one hour after its command's `expires_at`, and
-//! [`CommandStateMachine::prune`] removes it after that. The crate stores
+//! A finished record — a result or a rejection — is kept until one hour
+//! after the later of its command's `expires_at` and the time it finished,
+//! and [`CommandStateMachine::prune`] removes it after that. A running
+//! record is never pruned: it stays until the caller writes its result with
+//! [`CommandStateMachine::finish`]. So a command that stopped before its
+//! result was written, such as one cut short by a restart, stays until the
+//! caller finishes it, as `Failed` (`interrupted` or the like). The crate stores
 //! only the result's kind, never an output or the diagnostic bundle a
 //! `diagnose` command makes. The caller keeps that bundle, findable by
 //! `command_id`, from before it writes `Done` until `prune` removes the
@@ -49,9 +55,9 @@ use super::jws::strict::LowerUuid;
 use super::keyset::{EpochChange, TrustState};
 use crate::results::{CommandResultKind, DocumentResult};
 
-/// How long after its command's `expires_at` a record is kept: the clock
-/// skew, the last moment the command itself could still pass the validity
-/// window.
+/// How long after the later of its command's `expires_at` and the time it
+/// finished a finished record is kept: the clock skew, the last moment the
+/// command itself could still pass the validity window.
 const RETENTION_AFTER_EXPIRY: SignedDuration = CLOCK_SKEW;
 
 /// What receiving one `senta-command` comes to.
@@ -264,11 +270,11 @@ impl<S: CommandStore> CommandStateMachine<S> {
     ///    `AlreadyDone` when the record is running. The command is not run
     ///    again, and its content is not compared.
     /// 4. Its `seq` is at most the last accepted one: `Rejected(Stale)`,
-    ///    and a record of that rejection is written.
+    ///    and a record of that rejection is written, finished at `now`.
     /// 5. Its validity window fails against `now`, with a lifetime of at
     ///    most [`MAX_COMMAND_LIFETIME`]: `Rejected(Expired)` or
     ///    `Rejected(NotYetValid)`, as [`check_validity_window`] decides, and
-    ///    a record of that rejection is written.
+    ///    a record of that rejection is written, finished at `now`.
     /// 6. Otherwise the acceptance is written — the last accepted `seq`
     ///    becomes the command's, and its record is running — and the
     ///    verdict is [`CommandVerdict::Execute`].
@@ -352,9 +358,9 @@ impl<S: CommandStore> CommandStateMachine<S> {
         if let Some(rejection) = rejection {
             let result = CommandResultKind::Rejected(rejection);
             self.store
-                .reject(command_id, expires_at, &result)
+                .reject(command_id, expires_at, &result, now)
                 .map_err(CommandError::Store)?;
-            self.state.reject(command_id, expires_at, &result);
+            self.state.reject(command_id, expires_at, &result, now);
             return Ok(CommandVerdict::Report { command_id, result });
         }
 
@@ -388,7 +394,12 @@ impl<S: CommandStore> CommandStateMachine<S> {
     }
 
     /// Writes the result of an accepted command once it has run: `Done` or
-    /// `Failed`.
+    /// `Failed`, finished at the endpoint's own clock `now`.
+    ///
+    /// The record is then kept until one hour after the later of its
+    /// `expires_at` and `now`. A command that stopped before its result was
+    /// written stays running, and is never pruned, until the caller finishes
+    /// it here, as `Failed` with a reason such as `interrupted`.
     ///
     /// For `Done`, the caller first stores the command's diagnostic bundle
     /// where it can find it again by `command_id` after a restart, and only
@@ -409,6 +420,7 @@ impl<S: CommandStore> CommandStateMachine<S> {
         &mut self,
         command_id: LowerUuid,
         result: CommandResultKind,
+        now: Timestamp,
     ) -> Result<(), CommandError<S::Error>> {
         if !matches!(
             result,
@@ -425,15 +437,23 @@ impl<S: CommandStore> CommandStateMachine<S> {
             return Err(CommandError::NotRunning { command_id });
         }
         self.store
-            .finish(command_id, &result)
+            .finish(command_id, &result, now)
             .map_err(CommandError::Store)?;
-        self.state.finish(command_id, &result);
+        self.state.finish(command_id, &result, now);
         Ok(())
     }
 
-    /// Removes every record kept past its retention, `now > expires_at +
-    /// 1 hour`, running ones included, and returns the removed
+    /// Removes every finished record kept past its retention, `now >
+    /// max(expires_at, finished_at) + 1 hour`, and returns the removed
     /// `command_id`s in order.
+    ///
+    /// A record at exactly that time is kept. A running record is never
+    /// removed, however long past its `expires_at`: it stays until
+    /// [`finish`](Self::finish) writes its result, so a command that stopped
+    /// before its result was written is removed only once the caller
+    /// finishes it, as `Failed` (`interrupted` or the like). A finished
+    /// record a store gave back with no `finished_at` is kept by its
+    /// `expires_at` alone.
     ///
     /// The crate stores only the result's kind. The caller discards any
     /// retained output (for `Done` or `Failed`) and diagnostic bundle (for
@@ -451,7 +471,7 @@ impl<S: CommandStore> CommandStateMachine<S> {
             .state
             .records
             .iter()
-            .filter(|(_, record)| now.duration_since(record.expires_at) > RETENTION_AFTER_EXPIRY)
+            .filter(|(_, record)| past_retention(record, now))
             .map(|(command_id, _)| *command_id)
             .collect();
         if expired.is_empty() {
@@ -470,4 +490,16 @@ impl<S: CommandStore> CommandStateMachine<S> {
         self.state.reset_epoch(epoch);
         Ok(())
     }
+}
+
+/// Returns whether `record` is finished and `now` is past its retention:
+/// one hour after the later of its `expires_at` and its `finished_at`.
+fn past_retention(record: &CommandRecord, now: Timestamp) -> bool {
+    if record.status == RecordStatus::Running {
+        return false;
+    }
+    let kept_from = record.finished_at.map_or(record.expires_at, |finished_at| {
+        record.expires_at.max(finished_at)
+    });
+    now.duration_since(kept_from) > RETENTION_AFTER_EXPIRY
 }

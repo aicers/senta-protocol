@@ -1,4 +1,4 @@
-//! The content types of the eleven signed document `typ`s.
+//! The content types of the twelve signed document `typ`s.
 //!
 //! A content type whose fields stand alone has public fields. One with a
 //! rule across fields, or a list that may not be empty, keeps them private
@@ -9,17 +9,22 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::num::NonZeroU64;
 
 use jiff::Timestamp;
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::forms::{
-    AbsoluteUrl, Address, CertificatePem, CustomerKeyName, CustomerKid, DnsName, InstallId,
-    Integer, JwsText, KindNumber, NonEmptyString, PositiveInteger, SemVer,
+    AbsoluteUrl, Address, CertificatePem, CustomerKeyName, CustomerKid, DnsName, EvidenceStoreHost,
+    HttpsUrl, InstallId, Integer, JwsText, KindNumber, NonEmptyString, PositiveInteger, SemVer,
 };
 use crate::auth::jws::strict::{Base64UrlArray, Base64UrlBytes, LowerUuid, Nullable, UtcTimestamp};
 use crate::auth::jws::{Jwk, KeyKind, Kid};
+use crate::evidence::{
+    EvidenceFormat, MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,
+    MAX_EVIDENCE_SIZE, MAX_UPLOAD_PARTS, is_upload_part_size, part_size,
+};
 
 /// Implements `as_str`, `Display`, `Serialize` and `Deserialize` for a
 /// closed enum written as one of a fixed set of JSON strings.
@@ -153,6 +158,16 @@ pub enum ContentError {
     /// update to an endpoint may have.
     #[error("only an update to an endpoint may have a null target_version")]
     NullTargetVersionForGroup,
+    /// The `entries` of an address document's `evidence_store` is empty.
+    #[error("the entries of evidence_store is empty")]
+    EmptyEvidenceStoreEntries,
+    /// An evidence statement breaks a rule across its fields: its `kind`
+    /// and `format` do not pair, `manifest_sha256` or `memory` is present
+    /// or `null` against its `format`, `size` is above the largest evidence
+    /// size, `part_size` is not the one the part size rule gives for
+    /// `size`, or `finished_at` is before `started_at`.
+    #[error("the evidence statement breaks a rule across its fields")]
+    EvidenceStatement,
 }
 
 fn check_window(issued_at: UtcTimestamp, expires_at: UtcTimestamp) -> Result<(), ContentError> {
@@ -948,10 +963,74 @@ pub struct TelemetryEntry {
     pub expected_name: DnsName,
 }
 
+/// The evidence store of an address document, `evidence_store`: the
+/// object store endpoints upload evidence to.
+///
+/// `host` is the store's own name and port, which presigned upload URLs
+/// name and the TLS server name is checked against; `entries` is where to
+/// connect to reach it, not empty.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawEvidenceStore", into = "RawEvidenceStore")]
+pub struct EvidenceStore {
+    host: EvidenceStoreHost,
+    entries: Vec<Address>,
+}
+
+impl EvidenceStore {
+    /// Creates the evidence store.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ContentError::EmptyEvidenceStoreEntries`] if `entries` is
+    /// empty.
+    pub fn new(host: EvidenceStoreHost, entries: Vec<Address>) -> Result<Self, ContentError> {
+        if entries.is_empty() {
+            return Err(ContentError::EmptyEvidenceStoreEntries);
+        }
+        Ok(Self { host, entries })
+    }
+
+    /// Returns `host`, the store's `<DNS name>:<port>`.
+    #[must_use]
+    pub fn host(&self) -> &EvidenceStoreHost {
+        &self.host
+    }
+
+    /// Returns `entries`, the addresses to connect to; never empty.
+    #[must_use]
+    pub fn entries(&self) -> &[Address] {
+        &self.entries
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct RawEvidenceStore {
+    host: EvidenceStoreHost,
+    entries: Vec<Address>,
+}
+
+impl TryFrom<RawEvidenceStore> for EvidenceStore {
+    type Error = ContentError;
+
+    fn try_from(raw: RawEvidenceStore) -> Result<Self, ContentError> {
+        Self::new(raw.host, raw.entries)
+    }
+}
+
+impl From<EvidenceStore> for RawEvidenceStore {
+    fn from(store: EvidenceStore) -> Self {
+        Self {
+            host: store.host,
+            entries: store.entries,
+        }
+    }
+}
+
 /// The content of a `senta-addresses` document, signed by a customer key.
 ///
 /// `trust_roots` is not empty, and no two telemetry entries have the same
-/// `entry_id`.
+/// `entry_id`. `evidence_store` is optional: when absent the document is
+/// written without it, and an explicit `null` is rejected.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawAddresses", into = "RawAddresses")]
 pub struct AddressesContent {
@@ -961,6 +1040,7 @@ pub struct AddressesContent {
     telemetry_entries: Vec<TelemetryEntry>,
     trust_roots: Vec<CertificatePem>,
     distribution_points: Vec<AbsoluteUrl>,
+    evidence_store: Option<EvidenceStore>,
 }
 
 impl AddressesContent {
@@ -978,6 +1058,7 @@ impl AddressesContent {
         telemetry_entries: Vec<TelemetryEntry>,
         trust_roots: Vec<CertificatePem>,
         distribution_points: Vec<AbsoluteUrl>,
+        evidence_store: Option<EvidenceStore>,
     ) -> Result<Self, ContentError> {
         if trust_roots.is_empty() {
             return Err(ContentError::EmptyTrustRoots);
@@ -996,6 +1077,7 @@ impl AddressesContent {
             telemetry_entries,
             trust_roots,
             distribution_points,
+            evidence_store,
         })
     }
 
@@ -1034,6 +1116,12 @@ impl AddressesContent {
     pub fn distribution_points(&self) -> &[AbsoluteUrl] {
         &self.distribution_points
     }
+
+    /// Returns `evidence_store`, or `None` when the document has none.
+    #[must_use]
+    pub fn evidence_store(&self) -> Option<&EvidenceStore> {
+        self.evidence_store.as_ref()
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -1044,6 +1132,8 @@ struct RawAddresses {
     telemetry_entries: Vec<TelemetryEntry>,
     trust_roots: Vec<CertificatePem>,
     distribution_points: Vec<AbsoluteUrl>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    evidence_store: Option<EvidenceStore>,
 }
 
 impl TryFrom<RawAddresses> for AddressesContent {
@@ -1057,6 +1147,7 @@ impl TryFrom<RawAddresses> for AddressesContent {
             raw.telemetry_entries,
             raw.trust_roots,
             raw.distribution_points,
+            raw.evidence_store,
         )
     }
 }
@@ -1070,6 +1161,7 @@ impl From<AddressesContent> for RawAddresses {
             telemetry_entries: content.telemetry_entries,
             trust_roots: content.trust_roots,
             distribution_points: content.distribution_points,
+            evidence_store: content.evidence_store,
         }
     }
 }
@@ -1433,6 +1525,16 @@ pub enum CommandKind {
     RestoreFile,
     /// `diagnose`.
     Diagnose,
+    /// `collect_file`.
+    CollectFile,
+    /// `collect_triage`.
+    CollectTriage,
+    /// `collect_memory`.
+    CollectMemory,
+    /// `upload_evidence`.
+    UploadEvidence,
+    /// `cancel_evidence`.
+    CancelEvidence,
 }
 
 string_enum!(CommandKind, "a command kind", {
@@ -1443,6 +1545,11 @@ string_enum!(CommandKind, "a command kind", {
     QuarantineFile => "quarantine_file",
     RestoreFile => "restore_file",
     Diagnose => "diagnose",
+    CollectFile => "collect_file",
+    CollectTriage => "collect_triage",
+    CollectMemory => "collect_memory",
+    UploadEvidence => "upload_evidence",
+    CancelEvidence => "cancel_evidence",
 });
 
 /// The `args` of a `diagnose` command: the empty object `{}`.
@@ -1592,6 +1699,100 @@ pub struct RestoreFileArgs {
     pub quarantine_id: LowerUuid,
 }
 
+/// The arguments for collecting one file as evidence.
+///
+/// `max_bytes` is from 1 to [`MAX_COLLECT_FILE_BYTES`], which
+/// [`CommandContent::new`] checks. The path rules are the endpoint's to
+/// check.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CollectFileArgs {
+    /// The evidence id the collection is stored under.
+    pub evidence_id: LowerUuid,
+    /// The path of the file to collect.
+    pub path: NonEmptyString,
+    /// The largest evidence file the collection may make, in bytes.
+    pub max_bytes: u64,
+}
+
+/// The set of files a triage collection gathers.
+///
+/// Closed: a value other than these is a schema error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TriageProfile {
+    /// `standard`.
+    Standard,
+}
+
+string_enum!(TriageProfile, "`standard`", {
+    Standard => "standard",
+});
+
+/// The arguments for collecting a triage bundle as evidence.
+///
+/// `max_bytes` is from 1 to [`MAX_COLLECT_TRIAGE_BYTES`], which
+/// [`CommandContent::new`] checks.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CollectTriageArgs {
+    /// The evidence id the collection is stored under.
+    pub evidence_id: LowerUuid,
+    /// What the triage gathers.
+    pub profile: TriageProfile,
+    /// The largest evidence file the collection may make, in bytes.
+    pub max_bytes: u64,
+}
+
+/// The arguments for collecting the host's memory as evidence.
+///
+/// `max_bytes` is from 1 to [`MAX_COLLECT_MEMORY_BYTES`], which
+/// [`CommandContent::new`] checks.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CollectMemoryArgs {
+    /// The evidence id the collection is stored under.
+    pub evidence_id: LowerUuid,
+    /// The largest evidence file the collection may make, in bytes.
+    pub max_bytes: u64,
+}
+
+/// One part of an `upload_evidence` command: its number and the presigned
+/// URL to upload it to.
+///
+/// `number` is from 1 to [`MAX_UPLOAD_PARTS`], which
+/// [`CommandContent::new`] checks. The URL's authority, path and part
+/// number are the endpoint's to check.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct UploadPart {
+    /// The part number, counting from 1.
+    pub number: u16,
+    /// The presigned URL, exactly as it was signed.
+    pub url: HttpsUrl,
+}
+
+/// The arguments for uploading staged evidence.
+///
+/// [`CommandContent::new`] checks that `parts` has 1 to
+/// [`MAX_UPLOAD_PARTS`] entries whose numbers increase strictly, and that
+/// `part_size` is one the part size rule can give: a whole number of MiB
+/// from [`MIN_PART_SIZE`](super::MIN_PART_SIZE) to
+/// [`MAX_PART_SIZE`](super::MAX_PART_SIZE). The numbers need not
+/// start at 1 or be consecutive: a command sent again carries only the
+/// parts left.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct UploadEvidenceArgs {
+    /// The evidence to upload.
+    pub evidence_id: LowerUuid,
+    /// The size of every part but the last, in bytes.
+    pub part_size: u64,
+    /// The parts to upload, by increasing number.
+    pub parts: Vec<UploadPart>,
+}
+
+/// The arguments for cancelling an evidence collection or upload.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CancelEvidenceArgs {
+    /// The evidence whose collection or upload is cancelled.
+    pub evidence_id: LowerUuid,
+}
+
 /// What a command does: its `kind` with the `args` of that kind.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CommandAction {
@@ -1609,6 +1810,16 @@ pub enum CommandAction {
     RestoreFile(RestoreFileArgs),
     /// `kind` `diagnose`.
     Diagnose(DiagnoseArgs),
+    /// `kind` `collect_file`.
+    CollectFile(CollectFileArgs),
+    /// `kind` `collect_triage`.
+    CollectTriage(CollectTriageArgs),
+    /// `kind` `collect_memory`.
+    CollectMemory(CollectMemoryArgs),
+    /// `kind` `upload_evidence`.
+    UploadEvidence(UploadEvidenceArgs),
+    /// `kind` `cancel_evidence`.
+    CancelEvidence(CancelEvidenceArgs),
 }
 
 impl CommandAction {
@@ -1623,13 +1834,53 @@ impl CommandAction {
             Self::QuarantineFile(_) => CommandKind::QuarantineFile,
             Self::RestoreFile(_) => CommandKind::RestoreFile,
             Self::Diagnose(_) => CommandKind::Diagnose,
+            Self::CollectFile(_) => CommandKind::CollectFile,
+            Self::CollectTriage(_) => CommandKind::CollectTriage,
+            Self::CollectMemory(_) => CommandKind::CollectMemory,
+            Self::UploadEvidence(_) => CommandKind::UploadEvidence,
+            Self::CancelEvidence(_) => CommandKind::CancelEvidence,
+        }
+    }
+
+    /// Checks the bounds of the evidence commands' `args`.
+    fn check_args(&self) -> Result<(), ContentError> {
+        let valid = match self {
+            Self::CollectFile(args) => (1..=MAX_COLLECT_FILE_BYTES).contains(&args.max_bytes),
+            Self::CollectTriage(args) => (1..=MAX_COLLECT_TRIAGE_BYTES).contains(&args.max_bytes),
+            Self::CollectMemory(args) => (1..=MAX_COLLECT_MEMORY_BYTES).contains(&args.max_bytes),
+            Self::UploadEvidence(args) => {
+                let mut last = 0;
+                is_upload_part_size(args.part_size)
+                    && !args.parts.is_empty()
+                    && args.parts.len() <= usize::from(MAX_UPLOAD_PARTS)
+                    && args.parts.iter().all(|part| {
+                        let increasing = part.number > last && part.number <= MAX_UPLOAD_PARTS;
+                        last = part.number;
+                        increasing
+                    })
+            }
+            Self::Isolate(_)
+            | Self::ReleaseIsolation(_)
+            | Self::ListProcesses(_)
+            | Self::KillProcess(_)
+            | Self::QuarantineFile(_)
+            | Self::RestoreFile(_)
+            | Self::Diagnose(_)
+            | Self::CancelEvidence(_) => true,
+        };
+        if valid {
+            Ok(())
+        } else {
+            Err(ContentError::CommandArgs)
         }
     }
 }
 
 /// The content of a `senta-command` document, signed by a customer key.
 ///
-/// `expires_at` is not before `issued_at`; response kinds live at most fifteen minutes.
+/// `expires_at` is not before `issued_at`; response kinds, every kind but
+/// `diagnose`, live at most fifteen minutes. The `args` of the evidence
+/// kinds keep to their bounds.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawCommand", into = "RawCommand")]
 pub struct CommandContent {
@@ -1651,6 +1902,11 @@ impl CommandContent {
     /// before `issued_at`.
     /// Returns [`ContentError::ResponseCommandLifetime`] for a response kind
     /// whose lifetime exceeds fifteen minutes.
+    /// Returns [`ContentError::CommandArgs`] for evidence `args` out of
+    /// bounds: a `max_bytes` of 0 or above its kind's limit, an
+    /// `upload_evidence` with no parts or more than 200, a part number of 0,
+    /// above 200 or not above the one before, or a `part_size` the part size
+    /// rule cannot give.
     pub fn new(
         command_id: LowerUuid,
         endpoint_id: LowerUuid,
@@ -1661,6 +1917,7 @@ impl CommandContent {
         action: CommandAction,
     ) -> Result<Self, ContentError> {
         check_window(issued_at, expires_at)?;
+        action.check_args()?;
         if action.kind() != CommandKind::Diagnose
             && expires_at.get().duration_since(issued_at.get())
                 > super::window::MAX_RESPONSE_COMMAND_LIFETIME
@@ -1754,12 +2011,24 @@ struct RawCommandArgs {
     target: Option<ProcessTarget>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tree: Option<bool>,
+    // `evidence_id` comes first of the fields of the evidence kinds, and
+    // before `path`, which `collect_file` shares with `quarantine_file`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    evidence_id: Option<LowerUuid>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     path: Option<NonEmptyString>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sha256: Option<Hash32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quarantine_id: Option<LowerUuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profile: Option<TriageProfile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    max_bytes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    part_size: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    parts: Option<Vec<UploadPart>>,
 }
 
 impl RawCommandArgs {
@@ -1792,6 +2061,28 @@ impl RawCommandArgs {
             }),
             CommandKind::RestoreFile => CommandAction::RestoreFile(RestoreFileArgs {
                 quarantine_id: self.quarantine_id.take().ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::CollectFile => CommandAction::CollectFile(CollectFileArgs {
+                evidence_id: self.evidence_id.take().ok_or(ContentError::CommandArgs)?,
+                path: self.path.take().ok_or(ContentError::CommandArgs)?,
+                max_bytes: self.max_bytes.take().ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::CollectTriage => CommandAction::CollectTriage(CollectTriageArgs {
+                evidence_id: self.evidence_id.take().ok_or(ContentError::CommandArgs)?,
+                profile: self.profile.take().ok_or(ContentError::CommandArgs)?,
+                max_bytes: self.max_bytes.take().ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::CollectMemory => CommandAction::CollectMemory(CollectMemoryArgs {
+                evidence_id: self.evidence_id.take().ok_or(ContentError::CommandArgs)?,
+                max_bytes: self.max_bytes.take().ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::UploadEvidence => CommandAction::UploadEvidence(UploadEvidenceArgs {
+                evidence_id: self.evidence_id.take().ok_or(ContentError::CommandArgs)?,
+                part_size: self.part_size.take().ok_or(ContentError::CommandArgs)?,
+                parts: self.parts.take().ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::CancelEvidence => CommandAction::CancelEvidence(CancelEvidenceArgs {
+                evidence_id: self.evidence_id.take().ok_or(ContentError::CommandArgs)?,
             }),
         };
         if self != Self::default() {
@@ -1828,6 +2119,33 @@ impl From<CommandAction> for RawCommandArgs {
                 quarantine_id: Some(args.quarantine_id),
                 ..Self::default()
             },
+            CommandAction::CollectFile(args) => Self {
+                evidence_id: Some(args.evidence_id),
+                path: Some(args.path),
+                max_bytes: Some(args.max_bytes),
+                ..Self::default()
+            },
+            CommandAction::CollectTriage(args) => Self {
+                evidence_id: Some(args.evidence_id),
+                profile: Some(args.profile),
+                max_bytes: Some(args.max_bytes),
+                ..Self::default()
+            },
+            CommandAction::CollectMemory(args) => Self {
+                evidence_id: Some(args.evidence_id),
+                max_bytes: Some(args.max_bytes),
+                ..Self::default()
+            },
+            CommandAction::UploadEvidence(args) => Self {
+                evidence_id: Some(args.evidence_id),
+                part_size: Some(args.part_size),
+                parts: Some(args.parts),
+                ..Self::default()
+            },
+            CommandAction::CancelEvidence(args) => Self {
+                evidence_id: Some(args.evidence_id),
+                ..Self::default()
+            },
         }
     }
 }
@@ -1860,6 +2178,320 @@ impl From<CommandContent> for RawCommand {
             recovery_epoch: content.recovery_epoch,
             kind: content.action.kind(),
             args: content.action.into(),
+        }
+    }
+}
+
+// --- senta-evidence -----------------------------------------------------------
+
+/// What an evidence statement's evidence was collected by, as written in
+/// `kind`: the command kind that collected it.
+///
+/// Closed: a value other than these is a schema error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EvidenceKind {
+    /// `collect_file`.
+    CollectFile,
+    /// `collect_triage`.
+    CollectTriage,
+    /// `collect_memory`.
+    CollectMemory,
+}
+
+string_enum!(EvidenceKind, "`collect_file`, `collect_triage` or `collect_memory`", {
+    CollectFile => "collect_file",
+    CollectTriage => "collect_triage",
+    CollectMemory => "collect_memory",
+});
+
+impl EvidenceKind {
+    /// Returns the format evidence of this kind is written in.
+    #[must_use]
+    pub const fn format(self) -> EvidenceFormat {
+        match self {
+            Self::CollectFile => EvidenceFormat::ZipAes,
+            Self::CollectTriage => EvidenceFormat::Zip,
+            Self::CollectMemory => EvidenceFormat::LimeAvml,
+        }
+    }
+}
+
+/// What an evidence statement records about a memory image, `memory`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct EvidenceMemory {
+    /// The host's `MemTotal`, in bytes.
+    pub mem_total: PositiveInteger,
+    /// The running kernel's release.
+    pub kernel: NonEmptyString,
+    /// The version of AVML that made the image.
+    pub avml_version: NonEmptyString,
+}
+
+/// The fields of an evidence statement, to make an [`EvidenceContent`]
+/// from with [`EvidenceContent::new`].
+///
+/// `manifest_sha256` and `memory` are `None` for a `null`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EvidenceFields {
+    /// The evidence id the collecting command gave.
+    pub evidence_id: LowerUuid,
+    /// The `command_id` of the command that collected the evidence.
+    pub command_id: LowerUuid,
+    /// The endpoint that collected the evidence and signed the statement.
+    pub endpoint_id: LowerUuid,
+    /// The endpoint's own identity key, the key of its TLS certificate,
+    /// that signs the statement.
+    pub endpoint_key: Jwk,
+    /// The command kind that collected the evidence.
+    pub kind: EvidenceKind,
+    /// When the collection started.
+    pub started_at: UtcTimestamp,
+    /// When the collection finished.
+    pub finished_at: UtcTimestamp,
+    /// The format of the evidence file.
+    pub format: EvidenceFormat,
+    /// The size of the evidence file, in bytes.
+    pub size: PositiveInteger,
+    /// The part size the file is uploaded in, in bytes.
+    pub part_size: PositiveInteger,
+    /// The SHA-256 of the evidence file.
+    pub sha256: Hash32,
+    /// The SHA-256 of the parts' SHA-256 hashes, joined in part order as
+    /// raw bytes (32 bytes a part).
+    pub parts_sha256_digest: Hash32,
+    /// The SHA-256 of the ZIP archive's manifest, `None` for a memory
+    /// image.
+    pub manifest_sha256: Option<Hash32>,
+    /// What the statement records of a memory image, `None` for a ZIP
+    /// archive.
+    pub memory: Option<EvidenceMemory>,
+    /// The version of senta that collected the evidence.
+    pub senta_version: SemVer,
+}
+
+/// The content of a `senta-evidence` document, an evidence statement,
+/// signed by the endpoint's own agent key.
+///
+/// `kind` and `format` pair as `collect_file` and `zip_aes`,
+/// `collect_triage` and `zip`, `collect_memory` and `lime_avml`.
+/// `manifest_sha256` is a hash for a ZIP format and `null` for
+/// `lime_avml`; `memory` is an object for `lime_avml` and `null` otherwise;
+/// both are always written. `size` is at most
+/// [`MAX_EVIDENCE_SIZE`](super::MAX_EVIDENCE_SIZE), `part_size` is the one
+/// [`part_size`](super::part_size) gives for `size`, and `finished_at` is
+/// not before `started_at`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawEvidence", into = "RawEvidence")]
+pub struct EvidenceContent(EvidenceFields);
+
+impl EvidenceContent {
+    /// Creates the content.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ContentError::EvidenceStatement`] if the fields break a
+    /// rule across them: `kind` and `format` do not pair, `manifest_sha256`
+    /// or `memory` is present or `None` against `format`, `size` is above
+    /// [`MAX_EVIDENCE_SIZE`](super::MAX_EVIDENCE_SIZE), `part_size` is not
+    /// the one [`part_size`](super::part_size) gives for `size`, or
+    /// `finished_at` is before `started_at`.
+    pub fn new(fields: EvidenceFields) -> Result<Self, ContentError> {
+        let is_memory = fields.format == EvidenceFormat::LimeAvml;
+        let size = fields.size.get();
+        let valid = fields.kind.format() == fields.format
+            && fields.manifest_sha256.is_some() != is_memory
+            && fields.memory.is_some() == is_memory
+            && size <= MAX_EVIDENCE_SIZE
+            && NonZeroU64::new(size).is_some_and(|size| part_size(size) == fields.part_size.get())
+            && fields.finished_at >= fields.started_at;
+        if valid {
+            Ok(Self(fields))
+        } else {
+            Err(ContentError::EvidenceStatement)
+        }
+    }
+
+    /// Returns the fields.
+    #[must_use]
+    pub fn fields(&self) -> &EvidenceFields {
+        &self.0
+    }
+
+    /// Returns the fields, consuming `self`.
+    #[must_use]
+    pub fn into_fields(self) -> EvidenceFields {
+        self.0
+    }
+
+    /// Returns `evidence_id`.
+    #[must_use]
+    pub fn evidence_id(&self) -> LowerUuid {
+        self.0.evidence_id
+    }
+
+    /// Returns `command_id`.
+    #[must_use]
+    pub fn command_id(&self) -> LowerUuid {
+        self.0.command_id
+    }
+
+    /// Returns `endpoint_id`.
+    #[must_use]
+    pub fn endpoint_id(&self) -> LowerUuid {
+        self.0.endpoint_id
+    }
+
+    /// Returns `endpoint_key`, the Ed25519 or ML-DSA-87 key that signs the
+    /// statement.
+    #[must_use]
+    pub fn endpoint_key(&self) -> &Jwk {
+        &self.0.endpoint_key
+    }
+
+    /// Returns `kind`.
+    #[must_use]
+    pub fn kind(&self) -> EvidenceKind {
+        self.0.kind
+    }
+
+    /// Returns `started_at`.
+    #[must_use]
+    pub fn started_at(&self) -> Timestamp {
+        self.0.started_at.get()
+    }
+
+    /// Returns `finished_at`.
+    #[must_use]
+    pub fn finished_at(&self) -> Timestamp {
+        self.0.finished_at.get()
+    }
+
+    /// Returns `format`.
+    #[must_use]
+    pub fn format(&self) -> EvidenceFormat {
+        self.0.format
+    }
+
+    /// Returns `size`.
+    #[must_use]
+    pub fn size(&self) -> PositiveInteger {
+        self.0.size
+    }
+
+    /// Returns `part_size`.
+    #[must_use]
+    pub fn part_size(&self) -> PositiveInteger {
+        self.0.part_size
+    }
+
+    /// Returns `sha256`.
+    #[must_use]
+    pub fn sha256(&self) -> &Hash32 {
+        &self.0.sha256
+    }
+
+    /// Returns `parts_sha256_digest`.
+    #[must_use]
+    pub fn parts_sha256_digest(&self) -> &Hash32 {
+        &self.0.parts_sha256_digest
+    }
+
+    /// Returns `manifest_sha256`, or `None` when it is `null`.
+    #[must_use]
+    pub fn manifest_sha256(&self) -> Option<&Hash32> {
+        self.0.manifest_sha256.as_ref()
+    }
+
+    /// Returns `memory`, or `None` when it is `null`.
+    #[must_use]
+    pub fn memory(&self) -> Option<&EvidenceMemory> {
+        self.0.memory.as_ref()
+    }
+
+    /// Returns `senta_version`.
+    #[must_use]
+    pub fn senta_version(&self) -> &SemVer {
+        &self.0.senta_version
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct RawEvidence {
+    evidence_id: LowerUuid,
+    command_id: LowerUuid,
+    endpoint_id: LowerUuid,
+    endpoint_key: Jwk,
+    kind: EvidenceKind,
+    started_at: UtcTimestamp,
+    finished_at: UtcTimestamp,
+    format: EvidenceFormat,
+    size: PositiveInteger,
+    part_size: PositiveInteger,
+    sha256: Hash32,
+    parts_sha256_digest: Hash32,
+    // Required: without `#[serde(default)]`, a missing key is an error, and
+    // `null` is the only explicit null these accept.
+    manifest_sha256: Nullable<Hash32>,
+    memory: Nullable<EvidenceMemory>,
+    senta_version: SemVer,
+}
+
+/// Reads a required [`Nullable`]: `Absent` cannot reach here, since the
+/// field has no `#[serde(default)]`.
+fn required_nullable<T>(value: Nullable<T>) -> Option<T> {
+    match value {
+        Nullable::Value(value) => Some(value),
+        Nullable::Absent | Nullable::Null => None,
+    }
+}
+
+fn nullable<T>(value: Option<T>) -> Nullable<T> {
+    value.map_or(Nullable::Null, Nullable::Value)
+}
+
+impl TryFrom<RawEvidence> for EvidenceContent {
+    type Error = ContentError;
+
+    fn try_from(raw: RawEvidence) -> Result<Self, ContentError> {
+        Self::new(EvidenceFields {
+            evidence_id: raw.evidence_id,
+            command_id: raw.command_id,
+            endpoint_id: raw.endpoint_id,
+            endpoint_key: raw.endpoint_key,
+            kind: raw.kind,
+            started_at: raw.started_at,
+            finished_at: raw.finished_at,
+            format: raw.format,
+            size: raw.size,
+            part_size: raw.part_size,
+            sha256: raw.sha256,
+            parts_sha256_digest: raw.parts_sha256_digest,
+            manifest_sha256: required_nullable(raw.manifest_sha256),
+            memory: required_nullable(raw.memory),
+            senta_version: raw.senta_version,
+        })
+    }
+}
+
+impl From<EvidenceContent> for RawEvidence {
+    fn from(content: EvidenceContent) -> Self {
+        let fields = content.0;
+        Self {
+            evidence_id: fields.evidence_id,
+            command_id: fields.command_id,
+            endpoint_id: fields.endpoint_id,
+            endpoint_key: fields.endpoint_key,
+            kind: fields.kind,
+            started_at: fields.started_at,
+            finished_at: fields.finished_at,
+            format: fields.format,
+            size: fields.size,
+            part_size: fields.part_size,
+            sha256: fields.sha256,
+            parts_sha256_digest: fields.parts_sha256_digest,
+            manifest_sha256: nullable(fields.manifest_sha256),
+            memory: nullable(fields.memory),
+            senta_version: fields.senta_version,
         }
     }
 }
