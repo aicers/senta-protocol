@@ -513,7 +513,8 @@ pub enum PeerIdentityError {
 /// The hash is the endpoint's identity only when `conn` was made from a
 /// configuration [`ingress_server_config`] returned: then the connection's
 /// Ed25519 or ML-DSA-87 CertificateVerify was verified against that
-/// certificate's key in a full handshake. On a connection made any other way it is just a hash.
+/// certificate's key in a full handshake. On a connection made any other way
+/// it is just a hash.
 ///
 /// # Errors
 ///
