@@ -4,7 +4,9 @@
 //! The one thing the
 //! crate signs elsewhere is an endpoint's own certificate, which
 //! [`endpoint_certificate`](crate::auth::tls::endpoint_certificate)
-//! self-signs with the endpoint's key under `auth` alone. Keys come from a
+//! self-signs with the endpoint's Ed25519 key and
+//! [`endpoint_ml_dsa_87_certificate`](crate::auth::tls::endpoint_ml_dsa_87_certificate)
+//! with its ML-DSA-87 key, under `auth` alone. Keys come from a
 //! fixed seed, so the same seed always gives the same key; there is no random
 //! key.
 //!
