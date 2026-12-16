@@ -3,6 +3,16 @@
   "category": "jws",
   "keys": [
     {
+      "kid": "agent-3d5e7f90-1a2b-4c3d-9e8f-0a1b2c3d4e5f:1",
+      "kind": "agent",
+      "seed": "lYC6be-z1Z8sH5Vy8ATXLItAtj82viuodKp1gN7p_7s",
+      "jwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "PiVDtLjxQHL_P9yrI6uhMMZuaK6_BWLcrvE8qrk0nN4"
+      }
+    },
+    {
       "kid": "agent-7c9e6679-7425-40de-944b-e07fc1f90ae7:1",
       "kind": "agent",
       "seed": "abgBJpBsZvXRUvmC5rERWHbVf5CJDRtZK0k4Wl9nGV0",
@@ -7243,6 +7253,21 @@
         "revoked_kids": []
       },
       "expected": "schema_error"
+    },
+    {
+      "name": "senta-evidence:other_key_signature",
+      "description": "The valid header and payload, signed by another Ed25519 key than the endpoint_key.",
+      "signed_by": "agent-3d5e7f90-1a2b-4c3d-9e8f-0a1b2c3d4e5f:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWV2aWRlbmNlIiwia2lkIjoiYWdlbnQtN2M5ZTY2NzktNzQyNS00MGRlLTk0NGItZTA3ZmMxZjkwYWU3OjEifQ.eyJldmlkZW5jZV9pZCI6ImUwZWViYzk5LTljMGItNGVmOC1iYjZkLTZiYjliZDM4MGExNCIsImNvbW1hbmRfaWQiOiJjMGVlYmM5OS05YzBiLTRlZjgtYmI2ZC02YmI5YmQzODBhMDEiLCJlbmRwb2ludF9pZCI6IjdjOWU2Njc5LTc0MjUtNDBkZS05NDRiLWUwN2ZjMWY5MGFlNyIsImVuZHBvaW50X2tleSI6eyJrdHkiOiJPS1AiLCJjcnYiOiJFZDI1NTE5IiwieCI6ImZLU2dnaGtpczN3aTF3NnhFT2ppLWczTXpweG12ZTVJVXR6bnZWajBURE0ifSwia2luZCI6ImNvbGxlY3RfdHJpYWdlIiwic3RhcnRlZF9hdCI6IjIwMjYtMDEtMDFUMjM6MDA6MDBaIiwiZmluaXNoZWRfYXQiOiIyMDI2LTAxLTAxVDIzOjIwOjAwWiIsImZvcm1hdCI6InppcCIsInNpemUiOjEzNDIxNzcyODAxLCJwYXJ0X3NpemUiOjY4MTU3NDQwLCJzaGEyNTYiOiJuYWlyLXRaMjRHZUc4TXdaeTdUNmlSdEFsUHZIVVFJdkRrdWlOQkNqdmdRIiwicGFydHNfc2hhMjU2X2RpZ2VzdCI6IjdhLWVLZ1o5UnF3aFdyb2Zlc2J3Q2VZMkppMGY4OGlER0k1Qm4yU3lnR28iLCJtYW5pZmVzdF9zaGEyNTYiOiJuWG90MWNLVmd5ZjBxYXQyZVdLV3FiVndGak9JM1h4X3J3UjcwZmdQWDBjIiwibWVtb3J5IjpudWxsLCJzZW50YV92ZXJzaW9uIjoiMS4yLjAifQ.iD9f6HlB3YcVXGODAnskH3O7A_PSLrY3r_A1A-IBD8SnniI_p37HG_7ObC2O8a-zLdjT19QzRkERl2ABGUuJDA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-evidence\",\"kid\":\"agent-7c9e6679-7425-40de-944b-e07fc1f90ae7:1\"}",
+        "payload_json": "{\"evidence_id\":\"e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a14\",\"command_id\":\"c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01\",\"endpoint_id\":\"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\"endpoint_key\":{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"fKSgghkis3wi1w6xEOji-g3Mzpxmve5IUtznvVj0TDM\"},\"kind\":\"collect_triage\",\"started_at\":\"2026-01-01T23:00:00Z\",\"finished_at\":\"2026-01-01T23:20:00Z\",\"format\":\"zip\",\"size\":13421772801,\"part_size\":68157440,\"sha256\":\"nair-tZ24GeG8MwZy7T6iRtAlPvHUQIvDkuiNBCjvgQ\",\"parts_sha256_digest\":\"7a-eKgZ9RqwhWrofesbwCeY2Ji0f88iDGI5Bn2SygGo\",\"manifest_sha256\":\"nXot1cKVgyf0qat2eWKWqbVwFjOI3Xx_rwR70fgPX0c\",\"memory\":null,\"senta_version\":\"1.2.0\"}",
+        "expected_typ": "senta-evidence",
+        "expected_spki_sha256": "WEt8AQF4LqZLBSlgZ5Hr9BUn7yPWz_ZWmtQHYcarDDg",
+        "trusted_keys": [],
+        "revoked_kids": []
+      },
+      "expected": "bad_signature"
     },
     {
       "name": "senta-evidence:sha256_altered",

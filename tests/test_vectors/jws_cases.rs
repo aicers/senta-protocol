@@ -7,10 +7,10 @@ use senta_protocol::auth::tls::{
 };
 
 use crate::fixtures::{
-    self, CommandSpec, ENDPOINT, EPOCH, EnrollResultSpec, EvidenceSpec, INSTALL_ID, KeyRing,
-    KeysetSpec, LINUX_DEB, MAX_INTEGER, MIB, OTHER_ENDPOINT, TOKEN, VENDOR_RELEASE, WINDOWS_MSI,
-    agent_kid, b64, b64_decode, bytes32, customer_kid, install_kid, recovery_kid, sha256,
-    sysmon_config, update_package,
+    self, CommandSpec, ENDPOINT, EPOCH, EnrollResultSpec, EvidenceSpec, FOREIGN_ENDPOINT,
+    INSTALL_ID, KeyRing, KeysetSpec, LINUX_DEB, MAX_INTEGER, MIB, OTHER_ENDPOINT, TOKEN,
+    VENDOR_RELEASE, WINDOWS_MSI, agent_kid, b64, b64_decode, bytes32, customer_kid, install_kid,
+    recovery_kid, sha256, sysmon_config, update_package,
 };
 use crate::json::J;
 use crate::model::{Category, FORMAT_VERSION, JwsCase, JwsInput, TrustedKey, VectorFile};
@@ -1129,6 +1129,12 @@ fn evidence_cases(ring: &mut KeyRing) -> Vec<JwsCase> {
     let verified = |payload: &str| jws_verified(&b64(&sha256(payload.as_bytes())));
     let ed_header_for_ml = header("EdDSA", typ.as_str(), &ml_kid, "");
     let kid_2 = format!("agent-{ENDPOINT}:2");
+    let foreign_kid = agent_kid(FOREIGN_ENDPOINT);
+    let foreign_signature = ring.sign_raw(
+        &foreign_kid,
+        header("EdDSA", typ.as_str(), &ed_kid, "").as_bytes(),
+        ed_payload.as_bytes(),
+    );
     let altered = ed_content.with("sha256", J::str(b64(&bytes32("another file"))));
     let (valid_header, _, valid_signature) = segments(&ed_valid);
     let altered_jws = format!(
@@ -1208,6 +1214,15 @@ fn evidence_cases(ring: &mut KeyRing) -> Vec<JwsCase> {
             ),
             Some(ed_kid.clone()),
             tag("schema_error"),
+        ),
+        case(
+            typ,
+            "other_key_signature",
+            "The valid header and payload, signed by another Ed25519 key than the endpoint_key."
+                .to_owned(),
+            foreign_signature,
+            Some(foreign_kid),
+            tag("bad_signature"),
         ),
         case(
             typ,

@@ -27,6 +27,10 @@ pub const OTHER_CUSTOMER: &str = "1b4e28ba-2fa1-4d2e-a9c4-6f8e0f6a7c11";
 pub const ENDPOINT: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 /// Another endpoint of the same customer.
 pub const OTHER_ENDPOINT: &str = "9b2f3c44-1d5e-4f60-8a71-b2c3d4e5f601";
+/// An endpoint whose Ed25519 agent key signs a statement in another
+/// endpoint's name, so that the signature is genuine but not by the
+/// statement's own key.
+pub const FOREIGN_ENDPOINT: &str = "3d5e7f90-1a2b-4c3d-9e8f-0a1b2c3d4e5f";
 /// The group the endpoint is assigned to.
 pub const GROUP: &str = "16fd2706-8baf-433b-82eb-8c7fada847da";
 /// The `token_id` of the installation's enrollment token.

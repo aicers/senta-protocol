@@ -360,6 +360,9 @@ against it unless it says otherwise.
 - `endpoint_id_mismatch`: a kid naming another endpoint than
   `endpoint_id`: `endpoint_id_mismatch`.
 - `kid_version_2`: the kid `agent-<endpoint id>:2`: `schema_error`.
+- `other_key_signature`: the `valid` header and payload, signed by
+  another Ed25519 key, `signed_by` `agent-<another endpoint id>:1`, than
+  the `endpoint_key`: `bad_signature`.
 - `sha256_altered`: the `valid` signature over a payload whose `sha256`
   was changed: `bad_signature`.
 - `kind_format_mismatch`, `manifest_sha256_null_for_zip`,
