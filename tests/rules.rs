@@ -548,3 +548,36 @@ fn verbose_patterns_with_trailing_comments_compile_in_sets() {
     p.case = Case::Insensitive;
     assert!(matched(p, &input(&["A"])));
 }
+
+#[test]
+fn right_context_accepts_a_match_before_the_boundary_despite_greediness() {
+    let mut event = input(&[&format!("evil {}", "x".repeat(4091))]);
+    event.fields.get_mut("a").unwrap()[0].original_len = 9000;
+    // A greedy preferred match reaches the cutoff, but the same regex also
+    // matches "evil " before it, establishing a confirmed match.
+    let mut p = predicate(Op::Regex, vec![text("evil .*\\b")]);
+    p.right_context = Some(true);
+    assert!(matched(p, &event));
+}
+
+#[test]
+fn pack_roundtrips_shared_source_provenance() {
+    let mut p = pack(predicate(Op::Equals, vec![text("hello")]));
+    p.sources.push(
+        serde_json::from_value(serde_json::json!({
+            "source": "sigma_hq",
+            "source_version": "upstream-revision",
+            "converter_version": "converter-revision",
+            "applied_at": "2026-01-01T00:00:00.123Z"
+        }))
+        .unwrap(),
+    );
+    let encoded = p.to_bytes().unwrap();
+    assert_eq!(p.to_bytes().unwrap(), encoded);
+    assert_eq!(EndpointRulePack::from_bytes(&encoded).unwrap(), p);
+    // The first source spelling belongs to provenance, before the rule header.
+    let mut invalid = encoded;
+    let offset = invalid.windows(8).position(|w| w == b"sigma_hq").unwrap();
+    invalid[offset..offset + 8].copy_from_slice(b"unknown!");
+    assert!(EndpointRulePack::from_bytes(&invalid).is_err());
+}

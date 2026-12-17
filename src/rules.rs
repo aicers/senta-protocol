@@ -606,10 +606,12 @@ impl Search {
                 if let Some(flags) = regexes.get_mut(index) {
                     flags.0 = true;
                     if value.truncated() {
-                        flags.1 = self
-                            .regexes
-                            .get(index)
-                            .is_some_and(|r| r.find(&bytes).is_some_and(|m| m.end() < bytes.len()));
+                        // Any match ending before the cutoff proves truth, even
+                        // when a greedy preferred match consumes the whole prefix.
+                        flags.1 = self.regexes.get(index).is_some_and(|r| {
+                            r.shortest_match(&bytes)
+                                .is_some_and(|end| end < bytes.len())
+                        });
                         check(deadline)?;
                     }
                 }
