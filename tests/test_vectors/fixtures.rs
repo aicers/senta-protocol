@@ -793,6 +793,8 @@ pub fn response_actions() -> Vec<(&'static str, &'static str, J)> {
             J::obj([("evidence_id", J::str(EVIDENCE))]),
         ),
         ("run_script", "run_script", run_script_args()),
+        ("open_shell", "open_shell", open_shell_args()),
+        ("run_query", "run_query", run_query_args()),
     ]
 }
 
@@ -884,4 +886,50 @@ pub fn memory_evidence(spec: &EvidenceSpec<'_>) -> J {
                 ("avml_version", J::str("0.14.0")),
             ]),
         )
+}
+
+/// Required shell arguments in signed order.
+pub fn open_shell_args() -> J {
+    J::obj([
+        ("session_id", J::str(EVIDENCE)),
+        ("shell", J::str("sh")),
+        ("kem", J::str("x25519mlkem768")),
+        ("client_share", J::str(b64(&[7; 1216]))),
+        ("cols", J::Int(80)),
+        ("rows", J::Int(24)),
+        ("requester", J::str("조사자")),
+    ])
+}
+/// Required query arguments in signed order.
+pub fn run_query_args() -> J {
+    J::obj([
+        ("sql", J::str("SELECT * FROM processes")),
+        ("max_rows", J::Int(1000)),
+        ("timeout_secs", J::Int(30)),
+        ("sensitive_tables", J::Bool(false)),
+    ])
+}
+/// A shell handshake transcript or closure statement in signed order.
+pub fn shell_document(ring: &mut KeyRing, open: bool, endpoint: &str) -> J {
+    let base = J::obj([
+        ("session_id", J::str(EVIDENCE)),
+        ("command_id", J::str(command_id(1))),
+        ("endpoint_id", J::str(endpoint)),
+        ("endpoint_key", ring.jwk(&agent_kid(endpoint))),
+    ]);
+    if open {
+        base.with("kem", J::str("x25519mlkem768"))
+            .with("client_share_sha256", J::str(b64(&sha256(&[7; 1216]))))
+            .with("server_share_sha256", J::str(b64(&sha256(&[8; 1120]))))
+            .with("started_at", J::str("2026-01-01T23:00:00Z"))
+    } else {
+        base.with("started_at", J::str("2026-01-01T23:00:00Z"))
+            .with("closed_at", J::str("2026-01-01T23:01:00Z"))
+            .with("reason", J::str("exited"))
+            .with("input_bytes", J::Int(0))
+            .with("input_sha256", J::str(b64(&sha256(&[]))))
+            .with("output_bytes", J::Int(0))
+            .with("output_sha256", J::str(b64(&sha256(&[]))))
+            .with("exit_code", J::Int(0))
+    }
 }

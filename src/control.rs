@@ -38,7 +38,7 @@
 //! [`QuarantineId`]. [`StatusReport::addresses`] and [`PinnedIngress::ip`]
 //! are IP address text. An output is embedded as a map, never a byte string.
 //!
-//! Every enum here is a snake_case text tag decoded by the rules of
+//! Result and status enums use snake_case text tags decoded by the rules of
 //! [`crate::results`]: a variant without content is its tag as text, and
 //! one with content the one-entry map `{tag: content}`. A tag this crate
 //! does not know becomes `Other(tag)`, whether it comes as text or as a
@@ -49,6 +49,11 @@
 //! field the receiver does not know is ignored in a content's field map
 //! too. `Other(s)` encodes as the text `s`, so it survives a round trip
 //! only when `s` is not one of the enum's tags.
+//!
+//! Shell directions, close reasons and query column types are closed text
+//! enums and reject unknown tags. [`ClientFrame`] and [`ServerFrame`] use
+//! external tagging with text for unit variants and one-entry maps for
+//! variants with fields; unknown variants are rejected.
 //!
 //! ```
 //! use senta_protocol::connection::Envelope;
@@ -72,6 +77,10 @@
 mod hardware;
 mod messages;
 mod output;
+mod shell;
+pub use self::shell::{
+    ClientFrame, ServerFrame, ShellClosed, ShellClosedAck, ShellData, ShellDirection,
+};
 mod status;
 mod tags;
 #[cfg(test)]
@@ -88,9 +97,10 @@ pub use self::messages::{
 pub use self::output::{
     CancelEvidenceOutput, CommandOutput, EvidenceId, EvidenceMemoryOutput, EvidenceOutput,
     EvidenceStateBefore, IsolateOutput, KillProcessOutput, KilledProcess, ListProcessesOutput,
-    OUTPUT_LIMIT, OutputHash, OutputTimestamp, PinnedIngress, ProcessRow, QuarantineFileOutput,
-    QuarantineId, ReleaseIsolationOutput, RestoreFileOutput, RunScriptOutput, ScriptStream,
-    SkippedProcess, UploadEvidenceOutput, UploadedPart,
+    OUTPUT_LIMIT, OpenShellOutput, OutputHash, OutputTimestamp, PinnedIngress, ProcessRow,
+    QuarantineFileOutput, QuarantineId, QueryColumn, QueryColumnType, QueryValue,
+    ReleaseIsolationOutput, RestoreFileOutput, RunQueryOutput, RunScriptOutput, ScriptStream,
+    ShellSessionId, SkippedProcess, UploadEvidenceOutput, UploadedPart,
 };
 pub use self::status::{
     ClockStatus, CollectionStatus, DocumentSlot, EndpointStatus, EntryStatus, InUseDocument,
@@ -104,6 +114,12 @@ pub use self::tags::{
 pub use crate::evidence::{
     EvidenceFormat, MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,
     MAX_EVIDENCE_SIZE, MAX_PART_SIZE, MAX_UPLOAD_PARTS, MIN_PART_SIZE, part_count, part_size,
+};
+pub use crate::investigation::{
+    CLIENT_SHARE_BYTES, DEFAULT_QUERY_MAX_ROWS, DEFAULT_QUERY_TIMEOUT_SECS, MAX_QUERY_ROWS,
+    MAX_QUERY_SQL_BYTES, MAX_QUERY_TIMEOUT_SECS, MAX_SHELL_PLAINTEXT_BYTES,
+    MAX_SHELL_REQUESTER_CHARS, MAX_SHELL_TERMINAL_SIZE, SERVER_SHARE_BYTES,
+    SHELL_FLOW_WINDOW_BYTES, SHELL_IDLE_SECS, SHELL_MAX_DURATION_SECS, ShellCloseReason, ShellKem,
 };
 pub use crate::response::{AllowEntry, AllowProtocol, Cidr};
 pub use crate::script::{

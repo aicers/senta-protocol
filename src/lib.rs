@@ -6,21 +6,24 @@
 //!
 //! - `auth` turns on the `auth` module.
 //! - `control` turns on the `control` module.
+//! - `shell` enables hybrid shell handshakes and frame protection, plus
+//!   `auth` and `control`.
 //! - `telemetry` turns on the `telemetry` module.
 //! - `test-util`, together with `auth`, turns on `auth::jws::test_util`:
 //!   deterministic Ed25519 and ML-DSA-87 keys for tests that build signed
 //!   documents. Selecting `test-util` alone still adds the `ml-dsa`
-//!   dependency. The signer helpers require `auth`.
+//!   dependency. The signer helpers require `auth`. Together with `shell`,
+//!   it also exposes `shell::test_util` for fixed-key shell vectors.
 //!
 //! Outside that test signer, which needs both `auth` and `test-util`, the
 //! crate signs two things under `auth` alone, both with the endpoint's own
 //! identity key. One is the endpoint's certificate, which
 //! `auth::tls::endpoint_certificate` self-signs with its Ed25519 key and
 //! `auth::tls::endpoint_ml_dsa_87_certificate` with its ML-DSA-87 key. The
-//! other is the one signed document the crate makes, the `senta-evidence`
-//! statement, which `auth::evidence::sign_evidence` signs with the same
-//! key. Every other signed document is made by whoever holds its signing
-//! key, outside this crate.
+//! other is the set of endpoint key documents: `senta-evidence`,
+//! `senta-shell-open` and `senta-shell-close`, signed by `auth::evidence`
+//! with the same key. Every other signed document is made by whoever holds
+//! its signing key, outside this crate.
 //!
 //! Whatever the features, the `connection` module is always public: the
 //! framing, envelope, CBOR rules, version negotiation, liveness and clock
@@ -52,10 +55,14 @@ pub mod control;
 mod evidence;
 pub mod host;
 #[cfg(any(feature = "auth", feature = "control"))]
+mod investigation;
+#[cfg(any(feature = "auth", feature = "control"))]
 mod response;
 pub mod results;
 #[cfg(any(feature = "auth", feature = "control"))]
 mod script;
+#[cfg(feature = "shell")]
+pub mod shell;
 pub mod standing;
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
@@ -101,6 +108,12 @@ mod feature_gates {
     #[doc = "use senta_protocol::control;"]
     #[doc = "```"]
     struct Control;
+
+    #[cfg_attr(feature = "shell", doc = "```")]
+    #[cfg_attr(not(feature = "shell"), doc = "```compile_fail,E0432")]
+    #[doc = "use senta_protocol::shell;"]
+    #[doc = "```"]
+    struct Shell;
 
     #[cfg_attr(feature = "telemetry", doc = "```")]
     #[cfg_attr(not(feature = "telemetry"), doc = "```compile_fail,E0432")]

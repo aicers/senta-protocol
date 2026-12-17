@@ -5,13 +5,14 @@
 //! `tests/vectors/README.md` describes the files. To write them again:
 //!
 //! ```sh
-//! cargo test --no-default-features --features auth,control,telemetry,test-util \
+//! cargo test --no-default-features --features auth,control,shell,telemetry,test-util \
 //!   --test test_vectors -- --ignored regenerate_vectors
 //! ```
 #![cfg(all(
     feature = "auth",
     feature = "control",
     feature = "test-util",
+    feature = "shell",
     feature = "telemetry"
 ))]
 
@@ -28,6 +29,8 @@ mod model;
 mod notation;
 mod reproduce;
 mod sequence_cases;
+mod shell_cases;
+mod shell_inputs;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -47,7 +50,7 @@ use crate::model::{
 use crate::reproduce::reproduce;
 
 /// The command that writes the vector files again.
-const REGENERATE: &str = "cargo test --no-default-features --features auth,control,telemetry,test-util \
+const REGENERATE: &str = "cargo test --no-default-features --features auth,control,shell,telemetry,test-util \
      --test test_vectors -- --ignored regenerate_vectors";
 
 fn vectors_dir() -> PathBuf {
@@ -328,7 +331,7 @@ fn control_cbor_cases_decode_to_the_values_they_stand_for() {
     let reports = cbor_cases::status_reports();
     assert_eq!(
         file.cases.len(),
-        requests.len() + reports.len() + cbor_cases::command_results().len()
+        requests.len() + reports.len() + cbor_cases::command_results().len() + 3
     );
     for case in &requests {
         let name = format!("enroll_request:{}", case.variant);
@@ -574,6 +577,16 @@ fn command_output_vectors_decode_as_their_kind() {
         assert_eq!(result, case.value);
         let output = result.output.as_ref().unwrap();
         match case.variant {
+            "open_shell" => {
+                output
+                    .decode::<senta_protocol::control::OpenShellOutput>()
+                    .unwrap();
+            }
+            "run_query" => {
+                output
+                    .decode::<senta_protocol::control::RunQueryOutput>()
+                    .unwrap();
+            }
             "isolate" => {
                 output.decode::<IsolateOutput>().unwrap();
             }

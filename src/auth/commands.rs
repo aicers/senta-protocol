@@ -62,6 +62,8 @@ const RETENTION_AFTER_EXPIRY: SignedDuration = CLOCK_SKEW;
 
 /// What receiving one `senta-command` comes to.
 #[derive(Clone, Debug, PartialEq, Eq)]
+// Preserve the existing by-value Execute API; open_shell carries a fixed 1,216-byte share.
+#[allow(clippy::large_enum_variant)]
 pub enum CommandVerdict {
     /// The command was accepted and is to be run now. The caller runs it and
     /// writes its result with [`CommandStateMachine::finish`].

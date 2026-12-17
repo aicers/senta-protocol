@@ -5,7 +5,10 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{DocumentTarget, EnrollOutcome, Hardware, KeyStorage, KeysetPosition, StatusReport};
+use super::{
+    DocumentTarget, EnrollOutcome, Hardware, KeyStorage, KeysetPosition, ShellClosed,
+    ShellClosedAck, ShellData, StatusReport,
+};
 use crate::connection::{Body, DecodeError, EncodeError, Frame, Message, cbor};
 use crate::host::OsInfo;
 use crate::results::{CommandResultKind, DocumentResult};
@@ -18,7 +21,7 @@ pub const BUNDLE_LIMIT: usize = 1024 * 1024;
 /// connection helper as the kinds it handles
 /// ([`ServerConfig::with_known_kinds`](crate::connection::ServerConfig::with_known_kinds),
 /// [`EndpointConfig::with_known_kinds`](crate::connection::EndpointConfig::with_known_kinds)).
-pub const MESSAGE_KINDS: [&str; 10] = [
+pub const MESSAGE_KINDS: [&str; 13] = [
     EnrollRequest::T,
     EnrollResultPoll::T,
     Unenroll::T,
@@ -29,6 +32,9 @@ pub const MESSAGE_KINDS: [&str; 10] = [
     Command::T,
     CommandResult::T,
     SuspendNotice::T,
+    ShellData::T,
+    ShellClosed::T,
+    ShellClosedAck::T,
 ];
 
 /// An endpoint's request to enroll, to REview.
@@ -415,6 +421,9 @@ control_messages! {
     Command => "command",
     CommandResult => "command_result",
     SuspendNotice => "suspend_notice",
+    ShellData => "shell_data",
+    ShellClosed => "shell_closed",
+    ShellClosedAck => "shell_closed_ack",
 }
 
 /// Why a received envelope is not a control message.

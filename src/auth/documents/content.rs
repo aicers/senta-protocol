@@ -1,4 +1,4 @@
-//! The content types of the twelve signed document `typ`s.
+//! The content types of the fourteen signed document `typ`s.
 //!
 //! A content type whose fields stand alone has public fields. One with a
 //! rule across fields, or a list that may not be empty, keeps them private
@@ -19,6 +19,10 @@ use sha2::{Digest as _, Sha256};
 use super::forms::{
     AbsoluteUrl, Address, CertificatePem, CustomerKeyName, CustomerKid, DnsName, EvidenceStoreHost,
     HttpsUrl, InstallId, Integer, JwsText, KindNumber, NonEmptyString, PositiveInteger, SemVer,
+};
+use super::{
+    MAX_QUERY_ROWS, MAX_QUERY_SQL_BYTES, MAX_QUERY_TIMEOUT_SECS, MAX_SHELL_REQUESTER_CHARS,
+    MAX_SHELL_TERMINAL_SIZE, ShellCloseReason, ShellKem,
 };
 use crate::auth::jws::strict::{Base64UrlArray, Base64UrlBytes, LowerUuid, Nullable, UtcTimestamp};
 use crate::auth::jws::{Jwk, KeyKind, Kid};
@@ -1545,6 +1549,10 @@ pub enum CommandKind {
     CancelEvidence,
     /// `run_script`.
     RunScript,
+    /// `open_shell`.
+    OpenShell,
+    /// `run_query`.
+    RunQuery,
 }
 
 string_enum!(CommandKind, "a command kind", {
@@ -1561,6 +1569,8 @@ string_enum!(CommandKind, "a command kind", {
     UploadEvidence => "upload_evidence",
     CancelEvidence => "cancel_evidence",
     RunScript => "run_script",
+    OpenShell => "open_shell",
+    RunQuery => "run_query",
 });
 
 /// The `args` of a `diagnose` command: the empty object `{}`.
@@ -1844,8 +1854,54 @@ pub struct RunScriptArgs {
     pub timeout_secs: u32,
 }
 
+/// The interpreter of an interactive shell. OS pairing is the endpoint's responsibility.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ShellInterpreter {
+    /// PowerShell.
+    PowerShell,
+    /// Windows command interpreter.
+    Cmd,
+    /// POSIX shell.
+    Sh,
+}
+string_enum!(ShellInterpreter, "a shell interpreter", { PowerShell => "powershell", Cmd => "cmd", Sh => "sh" });
+
+/// The arguments for opening an interactive shell, checked by [`CommandContent::new`].
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OpenShellArgs {
+    /// A version 4 session UUID.
+    pub session_id: LowerUuid,
+    /// The interpreter to run.
+    pub shell: ShellInterpreter,
+    /// The hybrid group.
+    pub kem: ShellKem,
+    /// The encapsulation key followed by the classical public key.
+    pub client_share: Base64UrlArray<1216>,
+    /// Terminal columns, from 1 through 1,000.
+    pub cols: u16,
+    /// Terminal rows, from 1 through 1,000.
+    pub rows: u16,
+    /// Display name: 1–64 scalar values, without Cc controls.
+    pub requester: String,
+}
+
+/// The required query arguments, checked by [`CommandContent::new`]. No defaults are filled in.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunQueryArgs {
+    /// SQL: 1–16,384 UTF-8 bytes, without NUL.
+    pub sql: String,
+    /// Row limit: 1–10,000.
+    pub max_rows: u32,
+    /// Timeout: 1–120 seconds.
+    pub timeout_secs: u32,
+    /// Whether access to sensitive tables is authorized.
+    pub sensitive_tables: bool,
+}
+
 /// What a command does: its `kind` with the `args` of that kind.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+// Keep the specified by-value argument API; the fixed hybrid share dominates its size.
+#[allow(clippy::large_enum_variant)]
 pub enum CommandAction {
     /// `kind` `isolate`.
     Isolate(IsolateArgs),
@@ -1873,6 +1929,10 @@ pub enum CommandAction {
     CancelEvidence(CancelEvidenceArgs),
     /// `kind` `run_script`.
     RunScript(RunScriptArgs),
+    /// `kind` `open_shell`.
+    OpenShell(OpenShellArgs),
+    /// `kind` `run_query`.
+    RunQuery(RunQueryArgs),
 }
 
 impl CommandAction {
@@ -1893,10 +1953,12 @@ impl CommandAction {
             Self::UploadEvidence(_) => CommandKind::UploadEvidence,
             Self::CancelEvidence(_) => CommandKind::CancelEvidence,
             Self::RunScript(_) => CommandKind::RunScript,
+            Self::OpenShell(_) => CommandKind::OpenShell,
+            Self::RunQuery(_) => CommandKind::RunQuery,
         }
     }
 
-    /// Checks the evidence and script commands' argument rules.
+    /// Checks the argument rules of each command kind.
     fn check_args(&self) -> Result<(), ContentError> {
         let valid = match self {
             Self::CollectFile(args) => (1..=MAX_COLLECT_FILE_BYTES).contains(&args.max_bytes),
@@ -1912,6 +1974,19 @@ impl CommandAction {
                         last = part.number;
                         increasing
                     })
+            }
+            Self::OpenShell(args) => {
+                args.session_id.get().get_version_num() == 4
+                    && (1..=MAX_SHELL_TERMINAL_SIZE).contains(&args.cols)
+                    && (1..=MAX_SHELL_TERMINAL_SIZE).contains(&args.rows)
+                    && (1..=MAX_SHELL_REQUESTER_CHARS).contains(&args.requester.chars().count())
+                    && !args.requester.chars().any(char::is_control)
+            }
+            Self::RunQuery(args) => {
+                (1..=MAX_QUERY_SQL_BYTES).contains(&args.sql.len())
+                    && !args.sql.contains('\0')
+                    && (1..=MAX_QUERY_ROWS).contains(&args.max_rows)
+                    && (1..=MAX_QUERY_TIMEOUT_SECS).contains(&args.timeout_secs)
             }
             Self::RunScript(args) => {
                 args.body.len() <= MAX_SCRIPT_BODY_BYTES
@@ -1957,7 +2032,8 @@ impl CommandAction {
 /// `expires_at` is not before `issued_at`; response kinds, every kind but
 /// `diagnose`, live at most fifteen minutes. Evidence arguments keep to
 /// their bounds; `run_script` checks its body hash, leading BOM, parameter
-/// names and values, and execution timeout.
+/// names and values, and execution timeout. Shell and query arguments enforce
+/// the bounds documented on [`OpenShellArgs`] and [`RunQueryArgs`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawCommand", into = "RawCommand")]
 pub struct CommandContent {
@@ -1987,7 +2063,8 @@ impl CommandContent {
     /// 65,536 UTF-8 bytes, a leading U+FEFF, a mismatched SHA-256, more than
     /// 16 parameters, a name outside `^[A-Z][A-Z0-9_]{0,31}$`, a value above
     /// 1,024 UTF-8 bytes or containing NUL, or a timeout outside 60–3,600
-    /// seconds.
+    /// seconds. Also returns it for invalid shell or query arguments as documented
+    /// on [`OpenShellArgs`] and [`RunQueryArgs`].
     pub fn new(
         command_id: LowerUuid,
         endpoint_id: LowerUuid,
@@ -2123,7 +2200,27 @@ struct RawCommandArgs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     params: Option<BTreeMap<String, String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    session_id: Option<LowerUuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shell: Option<ShellInterpreter>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kem: Option<ShellKem>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    client_share: Option<Base64UrlArray<1216>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cols: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rows: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    requester: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sql: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    max_rows: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     timeout_secs: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sensitive_tables: Option<bool>,
 }
 
 impl RawCommandArgs {
@@ -2175,6 +2272,24 @@ impl RawCommandArgs {
                 evidence_id: self.evidence_id.take().ok_or(ContentError::CommandArgs)?,
                 part_size: self.part_size.take().ok_or(ContentError::CommandArgs)?,
                 parts: self.parts.take().ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::OpenShell => CommandAction::OpenShell(OpenShellArgs {
+                session_id: self.session_id.take().ok_or(ContentError::CommandArgs)?,
+                shell: self.shell.take().ok_or(ContentError::CommandArgs)?,
+                kem: self.kem.take().ok_or(ContentError::CommandArgs)?,
+                client_share: self.client_share.take().ok_or(ContentError::CommandArgs)?,
+                cols: self.cols.take().ok_or(ContentError::CommandArgs)?,
+                rows: self.rows.take().ok_or(ContentError::CommandArgs)?,
+                requester: self.requester.take().ok_or(ContentError::CommandArgs)?,
+            }),
+            CommandKind::RunQuery => CommandAction::RunQuery(RunQueryArgs {
+                sql: self.sql.take().ok_or(ContentError::CommandArgs)?,
+                max_rows: self.max_rows.take().ok_or(ContentError::CommandArgs)?,
+                timeout_secs: self.timeout_secs.take().ok_or(ContentError::CommandArgs)?,
+                sensitive_tables: self
+                    .sensitive_tables
+                    .take()
+                    .ok_or(ContentError::CommandArgs)?,
             }),
             CommandKind::RunScript => CommandAction::RunScript(RunScriptArgs {
                 script_id: self.script_id.take().ok_or(ContentError::CommandArgs)?,
@@ -2244,6 +2359,23 @@ impl From<CommandAction> for RawCommandArgs {
                 evidence_id: Some(args.evidence_id),
                 part_size: Some(args.part_size),
                 parts: Some(args.parts),
+                ..Self::default()
+            },
+            CommandAction::OpenShell(args) => Self {
+                session_id: Some(args.session_id),
+                shell: Some(args.shell),
+                kem: Some(args.kem),
+                client_share: Some(args.client_share),
+                cols: Some(args.cols),
+                rows: Some(args.rows),
+                requester: Some(args.requester),
+                ..Self::default()
+            },
+            CommandAction::RunQuery(args) => Self {
+                sql: Some(args.sql),
+                max_rows: Some(args.max_rows),
+                timeout_secs: Some(args.timeout_secs),
+                sensitive_tables: Some(args.sensitive_tables),
                 ..Self::default()
             },
             CommandAction::RunScript(args) => Self {
@@ -2608,4 +2740,55 @@ impl From<EvidenceContent> for RawEvidence {
             senta_version: fields.senta_version,
         }
     }
+}
+
+/// The signed transcript binding of an endpoint's shell handshake.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShellOpenContent {
+    /// The session identifier.
+    pub session_id: LowerUuid,
+    /// The authorizing command.
+    pub command_id: LowerUuid,
+    /// The endpoint identity.
+    pub endpoint_id: LowerUuid,
+    /// The endpoint's signing public key.
+    pub endpoint_key: Jwk,
+    /// The hybrid group.
+    pub kem: ShellKem,
+    /// SHA-256 of the client share.
+    pub client_share_sha256: Hash32,
+    /// SHA-256 of the server share actually sent.
+    pub server_share_sha256: Hash32,
+    /// The endpoint's start time.
+    pub started_at: UtcTimestamp,
+}
+
+/// The endpoint's signed shell closure statement. Clock order is not checked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShellCloseContent {
+    /// The session identifier.
+    pub session_id: LowerUuid,
+    /// The authorizing command.
+    pub command_id: LowerUuid,
+    /// The endpoint identity.
+    pub endpoint_id: LowerUuid,
+    /// The endpoint's signing public key.
+    pub endpoint_key: Jwk,
+    /// The endpoint's start time.
+    pub started_at: UtcTimestamp,
+    /// The endpoint's close time.
+    pub closed_at: UtcTimestamp,
+    /// The authenticated reason for closure.
+    pub reason: ShellCloseReason,
+    /// Number of Input bytes passed to the shell.
+    pub input_bytes: Integer,
+    /// SHA-256 of concatenated Input bytes passed to the shell.
+    pub input_sha256: Hash32,
+    /// Number of Output bytes read from the shell.
+    pub output_bytes: Integer,
+    /// SHA-256 of concatenated Output bytes read from the shell.
+    pub output_sha256: Hash32,
+    /// The shell's exit code, omitted when unavailable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<u32>,
 }

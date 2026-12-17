@@ -3,7 +3,7 @@
 senta-protocol holds the protocol, record formats and trust contracts
 shared by Clumit Endpoint (senta, a private repository), REview and the
 event store. It is one Rust crate whose features select the
-part a consumer needs: `auth`, `control`, `telemetry` and `test-util`.
+part a consumer needs: `auth`, `control`, `shell`, `telemetry` and `test-util`.
 
 ## Status
 
@@ -33,6 +33,15 @@ the record kind registry, and the bodies of the Windows event log,
 journald and auditd kinds, Sysmon events, AMSI scans and Windows ETW
 events, and host-state snapshot envelopes, field definitions and
 deterministic content hashes.
+
+`auth` also defines the `open_shell` and `run_query` commands and signs
+and verifies endpoint evidence, shell-open and shell-close statements.
+`control` exposes their typed outputs, shell relay messages and directional
+CBOR plaintexts. `shell` implies `auth` and `control` and adds the hybrid
+handshake, transcript binding and ordered AES-256-GCM frames. Relays can
+use `control` without pulling in the shell key exchange and frame API.
+The language-neutral vectors in `tests/vectors` include fixed shell keys,
+shares, derived keys, frames and rejection cases for other implementations.
 
 Isolation allow entries in signed command arguments and CBOR outputs use
 IPv4 or IPv6 CIDR text. Prefix lengths are decimal without leading zeroes

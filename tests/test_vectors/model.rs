@@ -49,10 +49,11 @@ pub enum Category {
     ActiveList,
     HostState,
     EndpointDepth,
+    Shell,
 }
 
 impl Category {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Jws,
         Self::TrustChain,
         Self::Keyset,
@@ -65,6 +66,7 @@ impl Category {
         Self::ActiveList,
         Self::HostState,
         Self::EndpointDepth,
+        Self::Shell,
     ];
 
     /// Returns the category's name, which is also its file's name without
@@ -83,6 +85,7 @@ impl Category {
             Self::ActiveList => "active_list",
             Self::HostState => "host_state",
             Self::EndpointDepth => "endpoint_depth",
+            Self::Shell => "shell",
         }
     }
 
@@ -122,6 +125,9 @@ pub enum ControlMessageType {
     CommandResult,
     EnrollRequest,
     StatusReport,
+    ShellData,
+    ShellClosed,
+    ShellClosedAck,
 }
 
 /// A case of the `control_cbor` file: one control message body, as its
@@ -176,8 +182,8 @@ pub struct JwsInput {
     pub payload_json: Option<String>,
     pub expected_typ: String,
     /// The SHA-256 of the endpoint's SubjectPublicKeyInfo a
-    /// `senta-evidence` statement is verified against, unpadded base64url;
-    /// present exactly for that `typ`.
+    /// endpoint key document is verified against, unpadded base64url;
+    /// present for evidence, shell-open and shell-close documents.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_spki_sha256: Option<String>,
     pub trusted_keys: Vec<TrustedKey>,

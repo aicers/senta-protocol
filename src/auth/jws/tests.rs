@@ -296,7 +296,7 @@ fn a_typ_other_than_the_expected_one_is_a_mismatch() {
     assert_eq!(error.header().unwrap().kid(), customer_kid());
     assert_eq!(inspect(&jws, Typ::Command).unwrap_err(), error);
 
-    // A typ that is none of the twelve.
+    // A typ that is none of the fourteen.
     let signer = key(1);
     for typ in ["senta-other", "SENTA-POLICY", "JWT", ""] {
         let header = format!(

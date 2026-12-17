@@ -1,13 +1,13 @@
 //! Signed documents: the content of each `typ`, its verification, and the
 //! validity window of commands and updates.
 //!
-//! Each of the twelve [`Typ`]s has a content type, whose JSON schema is
+//! Each of the fourteen [`Typ`]s has a content type, whose JSON schema is
 //! fixed, and a verification function: `verify_<typ>` runs
 //! [`jws::verify`] with that `typ` and, only once the signature has
 //! verified, parses the content with [`strict::from_slice`]. Every rule of
 //! the schema, the cross-field ones included, is checked inside that parse,
 //! so every violation is a [`strict::SchemaError`] naming where it is.
-//! [`verify_evidence`] is the one exception to that order; see below.
+//! Endpoint key documents are exceptions to that order; see below.
 //!
 //! A failure is a [`DocumentError`], which gives the [`DocumentResult`] to
 //! report, the original cause, and the header's diagnostic `typ` and `kid`:
@@ -38,6 +38,8 @@
 //! before the signature is checked, to pick the key and compare it with the
 //! expected hash. That parsed content is never returned: what comes back is
 //! the content parsed again once the signature has verified.
+//! [`verify_shell_open`] and [`verify_shell_close`] use the same verification
+//! order for the endpoint-signed shell handshake and closure documents.
 //!
 //! Three `typ`s, `senta-keyset`, `senta-recovery-key` and
 //! `senta-install-config`, can also be read before their signature is
@@ -61,9 +63,10 @@ pub use self::content::{
     DiagnoseArgs, EnrollContent, EnrollResultContent, EvidenceContent, EvidenceFields,
     EvidenceKind, EvidenceMemory, EvidenceStore, ExistingSysmon, Hash32, HostStatePolicy,
     HostStateTable, InstallConfigContent, IsolateArgs, KeysetContent, KeysetEntry, KillProcessArgs,
-    ListProcessesArgs, PolicyCollectionMode, PolicyContent, ProcessTarget, QuarantineFileArgs,
-    RecoveryKeyContent, ReleaseIsolationArgs, RestoreFileArgs, RunScriptArgs, ScriptInterpreter,
-    SelfProtectionPolicy, StatusUi, SysmonConfig, SysmonConfigs, TelemetryEntry, TriageProfile,
+    ListProcessesArgs, OpenShellArgs, PolicyCollectionMode, PolicyContent, ProcessTarget,
+    QuarantineFileArgs, RecoveryKeyContent, ReleaseIsolationArgs, RestoreFileArgs, RunQueryArgs,
+    RunScriptArgs, ScriptInterpreter, SelfProtectionPolicy, ShellCloseContent, ShellInterpreter,
+    ShellOpenContent, StatusUi, SysmonConfig, SysmonConfigs, TelemetryEntry, TriageProfile,
     UpdateContent, UpdatePackage, UpdateRelease, UpdateTarget, UploadEvidenceArgs, UploadPart,
     WindowsSysmonPackage,
 };
@@ -86,6 +89,12 @@ use super::tls;
 pub use crate::evidence::{
     EvidenceFormat, MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,
     MAX_EVIDENCE_SIZE, MAX_PART_SIZE, MAX_UPLOAD_PARTS, MIN_PART_SIZE, part_count, part_size,
+};
+pub use crate::investigation::{
+    CLIENT_SHARE_BYTES, DEFAULT_QUERY_MAX_ROWS, DEFAULT_QUERY_TIMEOUT_SECS, MAX_QUERY_ROWS,
+    MAX_QUERY_SQL_BYTES, MAX_QUERY_TIMEOUT_SECS, MAX_SHELL_PLAINTEXT_BYTES,
+    MAX_SHELL_REQUESTER_CHARS, MAX_SHELL_TERMINAL_SIZE, SERVER_SHARE_BYTES,
+    SHELL_FLOW_WINDOW_BYTES, SHELL_IDLE_SECS, SHELL_MAX_DURATION_SECS, ShellCloseReason, ShellKem,
 };
 pub use crate::response::{AllowEntry, AllowProtocol, Cidr};
 use crate::results::DocumentResult;
@@ -485,11 +494,13 @@ pub fn verify_self_signed_keyset(
     )
 }
 
-/// Why a `senta-evidence` statement was rejected by [`verify_evidence`].
+/// Why an endpoint key document was rejected.
+///
+/// Shared by [`verify_evidence`], [`verify_shell_open`] and [`verify_shell_close`].
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EvidenceError {
     /// The JWS failed a check of [`jws::inspect`] or [`jws::verify`], or its
-    /// content does not match the schema of [`EvidenceContent`].
+    /// content does not match the schema of the endpoint key document.
     #[error(transparent)]
     Document(#[from] DocumentError),
     /// The header kid's endpoint id is not the content's `endpoint_id`.
@@ -600,6 +611,68 @@ pub fn verify_evidence(
     Ok(verify_as(jws, Typ::Evidence, &EndpointKeySource { key })?)
 }
 
+/// Verifies a `senta-shell-open` endpoint key document against the expected SPKI hash.
+///
+/// Uses the five checks of [`verify_evidence`] in exactly the same order.
+/// The body key is never trusted on its own.
+///
+/// # Errors
+///
+/// Returns [`EvidenceError`] at the first failed check, as [`verify_evidence`] does.
+pub fn verify_shell_open(
+    jws: &str,
+    expected_spki_sha256: &[u8; 32],
+) -> Result<VerifiedDocument<ShellOpenContent>, EvidenceError> {
+    // Read only to pick the key and check it against the expected hash.
+    let inspected: InspectedDocument<ShellOpenContent> = inspect_as(jws, Typ::ShellOpen)?;
+    let header = inspected.header();
+    let content = inspected.content();
+    if inspected.kid().agent_endpoint_id() != Some(content.endpoint_id.get()) {
+        return Err(EvidenceError::EndpointIdMismatch {
+            header: header.clone(),
+        });
+    }
+    let key = content.endpoint_key.public_key();
+    let matches = spki_hash(&key).is_some_and(|spki| bool::from(spki.ct_eq(expected_spki_sha256)));
+    if !matches {
+        return Err(EvidenceError::SpkiMismatch {
+            header: header.clone(),
+        });
+    }
+    Ok(verify_as(jws, Typ::ShellOpen, &EndpointKeySource { key })?)
+}
+
+/// Verifies a `senta-shell-close` endpoint key document against the expected SPKI hash.
+///
+/// Uses the five checks of [`verify_evidence`] in exactly the same order.
+/// The body key is never trusted on its own.
+///
+/// # Errors
+///
+/// Returns [`EvidenceError`] at the first failed check, as [`verify_evidence`] does.
+pub fn verify_shell_close(
+    jws: &str,
+    expected_spki_sha256: &[u8; 32],
+) -> Result<VerifiedDocument<ShellCloseContent>, EvidenceError> {
+    // Read only to pick the key and check it against the expected hash.
+    let inspected: InspectedDocument<ShellCloseContent> = inspect_as(jws, Typ::ShellClose)?;
+    let header = inspected.header();
+    let content = inspected.content();
+    if inspected.kid().agent_endpoint_id() != Some(content.endpoint_id.get()) {
+        return Err(EvidenceError::EndpointIdMismatch {
+            header: header.clone(),
+        });
+    }
+    let key = content.endpoint_key.public_key();
+    let matches = spki_hash(&key).is_some_and(|spki| bool::from(spki.ct_eq(expected_spki_sha256)));
+    if !matches {
+        return Err(EvidenceError::SpkiMismatch {
+            header: header.clone(),
+        });
+    }
+    Ok(verify_as(jws, Typ::ShellClose, &EndpointKeySource { key })?)
+}
+
 inspect_fn!(
     /// Reads a `senta-keyset` document without verifying its signature, for
     /// its version and keys: to skip a key set already held, and to check a
@@ -654,5 +727,7 @@ mod inspection_scope {
         Update: "inspect_update"
         Command: "inspect_command"
         Evidence: "inspect_evidence"
+        ShellOpen: "inspect_shell_open"
+        ShellClose: "inspect_shell_close"
     }
 }

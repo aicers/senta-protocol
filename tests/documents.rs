@@ -1,5 +1,5 @@
 //! Tests of `senta_protocol::auth::documents`: the content types of the
-//! twelve `typ`s, their verification and pre-verification reading, and the
+//! fourteen `typ`s, their verification and pre-verification reading, and the
 //! validity window.
 #![cfg(all(feature = "auth", feature = "test-util"))]
 
@@ -20,13 +20,13 @@ use senta_protocol::auth::documents::{
     MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,
     MAX_COMMAND_LIFETIME, MAX_EVIDENCE_SIZE, MAX_RESPONSE_COMMAND_LIFETIME, MAX_UPDATE_LIFETIME,
     NonEmptyString, PolicyCollectionMode, PolicyContent, PositiveInteger, RecoveryKeyContent,
-    SemVer, StatusUi, SysmonConfig, SysmonConfigs, TelemetryEntry, TriageProfile, UpdateContent,
-    UpdatePackage, UpdateRelease, UpdateTarget, UploadEvidenceArgs, UploadPart,
-    WindowsSysmonPackage, check_validity_window, inspect_install_config, inspect_keyset,
-    inspect_recovery_key, part_size, verify_addresses, verify_assign, verify_command,
-    verify_deployment_cert, verify_enroll, verify_enroll_result, verify_evidence,
-    verify_install_config, verify_keyset, verify_policy, verify_recovery_key,
-    verify_self_signed_keyset, verify_update,
+    SemVer, ShellCloseContent, ShellOpenContent, StatusUi, SysmonConfig, SysmonConfigs,
+    TelemetryEntry, TriageProfile, UpdateContent, UpdatePackage, UpdateRelease, UpdateTarget,
+    UploadEvidenceArgs, UploadPart, WindowsSysmonPackage, check_validity_window,
+    inspect_install_config, inspect_keyset, inspect_recovery_key, part_size, verify_addresses,
+    verify_assign, verify_command, verify_deployment_cert, verify_enroll, verify_enroll_result,
+    verify_evidence, verify_install_config, verify_keyset, verify_policy, verify_recovery_key,
+    verify_self_signed_keyset, verify_shell_close, verify_shell_open, verify_update,
 };
 use senta_protocol::auth::evidence::{EndpointKey, SignEvidenceError, sign_evidence};
 use senta_protocol::auth::jws::strict::{
@@ -172,7 +172,7 @@ fn signer(typ: Typ) -> (TestKey, String) {
         Typ::DeploymentCert => (vendor_key(), VENDOR_KID.to_owned()),
         Typ::InstallConfig => (install_key(), INSTALL_KID.to_owned()),
         Typ::RecoveryKey => (recovery_key(), RECOVERY_KID.to_owned()),
-        Typ::Evidence => (agent_key(), agent_kid()),
+        Typ::Evidence | Typ::ShellOpen | Typ::ShellClose => (agent_key(), agent_kid()),
         _ => (customer_key(), customer_kid(1)),
     }
 }
@@ -195,7 +195,7 @@ fn break_signature(jws: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Dispatch over the twelve typs
+// Dispatch over the fourteen typs
 // ---------------------------------------------------------------------------
 
 /// What a successful verification gives, with the content as JSON.
@@ -233,6 +233,12 @@ fn verify_typ(typ: Typ, jws: &str, source: &Source) -> Result<Outcome, DocumentE
         Typ::Command => outcome!(verify_command(jws, source)),
         // A statement verifies against the agent key's SPKI hash, with no
         // key source.
+        Typ::ShellOpen => {
+            outcome!(verify_shell_open(jws, &agent_spki()).map_err(evidence_document_error))
+        }
+        Typ::ShellClose => {
+            outcome!(verify_shell_close(jws, &agent_spki()).map_err(evidence_document_error))
+        }
         Typ::Evidence => {
             outcome!(verify_evidence(jws, &agent_spki()).map_err(evidence_document_error))
         }
@@ -432,6 +438,17 @@ fn valid(typ: Typ) -> Value {
             "recovery_epoch": 2,
             "kind": "diagnose",
             "args": {},
+        }),
+        Typ::ShellOpen => json!({
+            "session_id": EVIDENCE, "command_id": COMMAND, "endpoint_id": OTHER_ENDPOINT,
+            "endpoint_key": jwk_value(&agent_key()), "kem": "x25519mlkem768",
+            "client_share_sha256": b64(&[1;32]), "server_share_sha256": b64(&[2;32]), "started_at": T0,
+        }),
+        Typ::ShellClose => json!({
+            "session_id": EVIDENCE, "command_id": COMMAND, "endpoint_id": OTHER_ENDPOINT,
+            "endpoint_key": jwk_value(&agent_key()), "started_at": T0, "closed_at": T0_PLUS_HOUR,
+            "reason": "exited", "input_bytes": 0, "input_sha256": b64(&[1;32]),
+            "output_bytes": 0, "output_sha256": b64(&[2;32]),
         }),
         Typ::Evidence => json!({
             "evidence_id": EVIDENCE,
@@ -825,6 +842,14 @@ fn typed(typ: Typ) -> Value {
         Typ::Update => to_value(&update_content()),
         Typ::Command => to_value(&command_content()),
         Typ::Evidence => to_value(&evidence_content()),
+        Typ::ShellOpen => to_value(
+            &strict::from_slice::<ShellOpenContent>(&serde_json::to_vec(&valid(typ)).unwrap())
+                .unwrap(),
+        ),
+        Typ::ShellClose => to_value(
+            &strict::from_slice::<ShellCloseContent>(&serde_json::to_vec(&valid(typ)).unwrap())
+                .unwrap(),
+        ),
     }
 }
 

@@ -1015,6 +1015,18 @@ fn command_cases(ring: &mut KeyRing) -> Vec<SequenceCase> {
             rejected("schema_error"),
         ),
         (
+            "open_shell_lifetime_exceeded",
+            "open_shell",
+            SignedDuration::from_secs(901),
+            rejected("schema_error"),
+        ),
+        (
+            "run_query_lifetime_exceeded",
+            "run_query",
+            SignedDuration::from_secs(901),
+            rejected("schema_error"),
+        ),
+        (
             "run_script_lifetime_exceeded",
             "run_script",
             SignedDuration::from_secs(901),
@@ -1041,10 +1053,11 @@ fn command_cases(ring: &mut KeyRing) -> Vec<SequenceCase> {
         })
         .with("expires_at", J::str(rfc3339(at + lifetime)))
         .with("kind", J::str(kind));
-        let content = if kind == "run_script" {
-            content.with("args", fixtures::run_script_args())
-        } else {
-            content
+        let content = match kind {
+            "run_script" => content.with("args", fixtures::run_script_args()),
+            "open_shell" => content.with("args", fixtures::open_shell_args()),
+            "run_query" => content.with("args", fixtures::run_query_args()),
+            _ => content,
         };
         let signed = seq.sign(Typ::Command, &kid, &content);
         seq.push(receive_command(

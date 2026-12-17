@@ -7,7 +7,7 @@ license = "Apache-2.0"
 repository = "https://github.com/aicers/senta-protocol"
 
 # No feature is on by default: each consumer turns on only the parts it
-# uses. Any combination of the four is supported.
+# uses. Any combination of the five is supported.
 [features]
 default = []
 auth = [
@@ -26,6 +26,7 @@ auth = [
   "dep:url",
 ]
 control = ["dep:hmac", "dep:sha2"]
+shell = ["auth", "control"]
 telemetry = ["dep:sha2"]
 # Keep the deterministic signer dependency out of auth-only builds.
 # This also enables it when test-util is selected without auth.

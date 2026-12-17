@@ -191,6 +191,12 @@ pub enum CommandResultKind {
         ///   `store_unpinned`, `store_unreachable`, `store_rejected`
         ///   (followed by `: <HTTP status>`), `url_expired`.
         /// - `run_script`: `interpreter_missing`, `queue_expired`, as well as the codes of every kind.
+        /// - `open_shell`: `unsupported_os`, `session_busy`, `interpreter_missing`, as well as the codes of every kind.
+        /// - `run_query`: `sql_error` (followed by `: <the SQLite message>`), `denied` (followed by `: <what was denied>`), `constraint_required` (followed by `: <the table>`), `memory_limit`, `busy`, `queue_expired`, as well as the codes of every kind.
+        ///
+        /// Codes with a suffix use `<code>: <description>`. Query `busy` means
+        /// the ten-entry queue is full; `queue_expired` means no start within
+        /// ten minutes. Query `timeout` and `interrupted` are common codes.
         reason: String,
     },
     /// The signed command was rejected, for the reason given.
