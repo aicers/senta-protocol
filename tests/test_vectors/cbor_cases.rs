@@ -20,10 +20,12 @@ use senta_protocol::control::{
     DocumentTarget, EndpointStatus, EnrollRequest, EnrollToken, EntryStatus, EvidenceFormat,
     EvidenceId, EvidenceMemoryOutput, EvidenceOutput, EvidenceStateBefore, Hardware, InUseDocument,
     IsolateOutput, IsolationState, KeyStorage, KeysetPosition, KillProcessOutput, KilledProcess,
-    ListProcessesOutput, MachineId, OutputHash, OutputTimestamp, PinnedIngress, Problem,
-    ProcessRow, QuarantineFileOutput, QuarantineId, ReleaseIsolationOutput, ResponseStatus,
-    RestoreFileOutput, RunScriptOutput, ScriptStream, SkippedProcess, StatusReport, SysmonState,
-    SysmonStatus, TransportStatus, UploadEvidenceOutput, UploadedPart, machine_id_hash,
+    ListProcessesOutput, MachineId, OpenShellOutput, OutputHash, OutputTimestamp, PinnedIngress,
+    Problem, ProcessRow, QuarantineFileOutput, QuarantineId, QueryColumn, QueryColumnType,
+    QueryValue, ReleaseIsolationOutput, ResponseStatus, RestoreFileOutput, RunQueryOutput,
+    RunScriptOutput, ScriptStream, ShellCloseReason, ShellClosed, ShellClosedAck, ShellData,
+    ShellDirection, ShellSessionId, SkippedProcess, StatusReport, SysmonState, SysmonStatus,
+    TransportStatus, UploadEvidenceOutput, UploadedPart, machine_id_hash,
 };
 use senta_protocol::host::{CollectionMode, OsFamily, OsInfo};
 use senta_protocol::results::{CommandResultKind, DocumentResult};
@@ -90,7 +92,16 @@ pub const STATUS_REPORT: Schema = Schema {
 pub const COMMAND_RESULT: Schema = Schema {
     uuids: &[&["command_id"]],
     times: &[],
-    bytes: &[&["output", "processes", "[]", "process_key"]],
+    bytes: &[
+        &["output", "processes", "[]", "process_key"],
+        &["output", "server_share"],
+    ],
+};
+
+pub const SHELL_MESSAGE: Schema = Schema {
+    uuids: &[&["session_id"]],
+    times: &[],
+    bytes: &[&["ct"]],
 };
 
 pub const LIST_UPDATE: Schema = Schema {
@@ -113,6 +124,9 @@ pub fn schema_of(message_type: ControlMessageType) -> &'static Schema {
         ControlMessageType::CommandResult => &COMMAND_RESULT,
         ControlMessageType::EnrollRequest => &ENROLL_REQUEST,
         ControlMessageType::StatusReport => &STATUS_REPORT,
+        ControlMessageType::ShellData
+        | ControlMessageType::ShellClosed
+        | ControlMessageType::ShellClosedAck => &SHELL_MESSAGE,
     }
 }
 
@@ -176,6 +190,18 @@ pub fn view(bytes: &[u8], schema: &Schema) -> Result<J, String> {
 
 fn view_value(value: &Value, schema: &Schema, path: &mut Vec<Step>) -> Result<J, String> {
     let kind = schema.kind_at(path);
+    if query_value_path(path) {
+        match value {
+            Value::Bytes(bytes) => return Ok(J::obj([("$bytes", J::str(STANDARD.encode(bytes)))])),
+            Value::Float(value) => {
+                return Ok(J::obj([(
+                    "$float64",
+                    J::str(format!("{:016x}", value.to_bits())),
+                )]));
+            }
+            _ => {}
+        }
+    }
     match (value, kind) {
         (Value::Bytes(bytes), Kind::Uuid) => {
             let bytes: [u8; 16] = bytes
@@ -239,7 +265,23 @@ pub fn rebuild(view: &J, schema: &Schema) -> Result<Value, String> {
     rebuild_value(view, schema, &mut path)
 }
 
+fn query_value_path(path: &[Step]) -> bool {
+    matches!(path, [Step::Key(output), Step::Key(rows), Step::Index, Step::Index] if output == "output" && rows == "rows")
+}
 fn rebuild_value(view: &J, schema: &Schema, path: &mut Vec<Step>) -> Result<Value, String> {
+    if query_value_path(path) {
+        if let Some(J::Str(text)) = view.get("$bytes") {
+            return STANDARD
+                .decode(text)
+                .map(Value::Bytes)
+                .map_err(|e| e.to_string());
+        }
+        if let Some(J::Str(text)) = view.get("$float64") {
+            return u64::from_str_radix(text, 16)
+                .map(|bits| Value::Float(f64::from_bits(bits)))
+                .map_err(|e| e.to_string());
+        }
+    }
     let kind = schema.kind_at(path);
     match (view, kind) {
         (J::Str(text), Kind::Uuid) => {
@@ -859,6 +901,9 @@ fn control_case<T: Serialize>(
         ControlMessageType::CommandResult => "command_result",
         ControlMessageType::EnrollRequest => "enroll_request",
         ControlMessageType::StatusReport => "status_report",
+        ControlMessageType::ShellData => "shell_data",
+        ControlMessageType::ShellClosed => "shell_closed",
+        ControlMessageType::ShellClosedAck => "shell_closed_ack",
     };
     ControlCborCase {
         name: format!("{prefix}:{variant}"),
@@ -895,6 +940,34 @@ pub fn control_file() -> VectorFile<ControlCborCase> {
             &case.value,
         ));
     }
+    let id = uuid(EVIDENCE);
+    cases.push(control_case(
+        ControlMessageType::ShellData,
+        "s2c",
+        "Opaque relay body, without envelope or length prefix.",
+        &ShellData {
+            session_id: id,
+            dir: ShellDirection::S2c,
+            seq: 0,
+            ct: vec![7; 24],
+        },
+    ));
+    cases.push(control_case(
+        ControlMessageType::ShellClosed,
+        "exited",
+        "The copied reason is unauthenticated.",
+        &ShellClosed {
+            session_id: id,
+            reason: ShellCloseReason::Exited,
+            statement_jws: shell_statement(false),
+        },
+    ));
+    cases.push(control_case(
+        ControlMessageType::ShellClosedAck,
+        "ack",
+        "REview acknowledges the closure.",
+        &ShellClosedAck { session_id: id },
+    ));
     VectorFile {
         format_version: FORMAT_VERSION,
         category: Category::ControlCbor,
@@ -942,6 +1015,45 @@ pub fn command_results() -> Vec<CommandResultCase> {
     }
     let at = OutputTimestamp::new(now()).unwrap();
     let mut cases = vec![
+        result(
+            "open_shell",
+            &OpenShellOutput {
+                session_id: ShellSessionId::new(uuid(EVIDENCE)),
+                server_share: vec![8; 1120],
+                handshake_jws: shell_statement(true),
+                started_at: at,
+            },
+        ),
+        result(
+            "run_query",
+            &RunQueryOutput {
+                columns: [
+                    QueryColumnType::Null,
+                    QueryColumnType::Integer,
+                    QueryColumnType::Real,
+                    QueryColumnType::Text,
+                    QueryColumnType::Blob,
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(i, ty)| QueryColumn {
+                    name: format!("c{i}"),
+                    r#type: ty,
+                })
+                .collect(),
+                rows: vec![vec![
+                    QueryValue::Null,
+                    QueryValue::Integer(-42),
+                    QueryValue::Real(1.5),
+                    QueryValue::Text("hello".into()),
+                    QueryValue::Blob(vec![0, 255]),
+                ]],
+                row_count: 1,
+                truncated: true,
+                duration_ms: 12,
+                warnings: vec!["row limit".into()],
+            },
+        ),
         result(
             "isolate",
             &IsolateOutput {
@@ -1171,4 +1283,18 @@ fn evidence_results() -> Vec<CommandResultCase> {
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn shell_statement(open: bool) -> String {
+    let mut ring = KeyRing::default();
+    let content = fixtures::shell_document(&mut ring, open, ENDPOINT);
+    ring.sign(
+        if open {
+            Typ::ShellOpen
+        } else {
+            Typ::ShellClose
+        },
+        &agent_kid(ENDPOINT),
+        &content,
+    )
 }

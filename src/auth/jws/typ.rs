@@ -16,7 +16,7 @@ pub enum KeyKind {
     /// An installation's recovery key, `recovery-<install id>:<version>`.
     Recovery,
     /// An endpoint's own identity key, the key of its TLS certificate,
-    /// `agent-<endpoint id>:1`, which signs evidence statements.
+    /// `agent-<endpoint id>:1`, which signs evidence and shell open/close documents.
     Agent,
 }
 
@@ -78,11 +78,15 @@ pub enum Typ {
     /// `senta-evidence`, an evidence statement, signed by an endpoint's own
     /// agent key.
     Evidence,
+    /// `senta-shell-open`, signed by an endpoint key.
+    ShellOpen,
+    /// `senta-shell-close`, signed by an endpoint key.
+    ShellClose,
 }
 
 impl Typ {
     /// Every `typ`.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::DeploymentCert,
         Self::InstallConfig,
         Self::Keyset,
@@ -95,6 +99,8 @@ impl Typ {
         Self::Update,
         Self::Command,
         Self::Evidence,
+        Self::ShellOpen,
+        Self::ShellClose,
     ];
 
     /// Returns the `typ` string carried in the JWS header.
@@ -113,6 +119,8 @@ impl Typ {
             Self::Update => "senta-update",
             Self::Command => "senta-command",
             Self::Evidence => "senta-evidence",
+            Self::ShellOpen => "senta-shell-open",
+            Self::ShellClose => "senta-shell-close",
         }
     }
 
@@ -131,7 +139,7 @@ impl Typ {
             | Self::Addresses
             | Self::Update
             | Self::Command => &[KeyKind::Customer],
-            Self::Evidence => &[KeyKind::Agent],
+            Self::Evidence | Self::ShellOpen | Self::ShellClose => &[KeyKind::Agent],
         }
     }
 
@@ -170,6 +178,8 @@ mod tests {
                 "senta-update",
                 "senta-command",
                 "senta-evidence",
+                "senta-shell-open",
+                "senta-shell-close",
             ]
         );
     }
@@ -177,7 +187,7 @@ mod tests {
     #[test]
     fn allowed_kinds_match_the_table() {
         use KeyKind::{Agent, Customer, InstallSigning, Recovery, Vendor};
-        let expected: [(Typ, &[KeyKind]); 12] = [
+        let expected: [(Typ, &[KeyKind]); 14] = [
             (Typ::DeploymentCert, &[Vendor]),
             (Typ::InstallConfig, &[InstallSigning]),
             (Typ::Keyset, &[Customer, Recovery]),
@@ -190,6 +200,8 @@ mod tests {
             (Typ::Update, &[Customer]),
             (Typ::Command, &[Customer]),
             (Typ::Evidence, &[Agent]),
+            (Typ::ShellOpen, &[Agent]),
+            (Typ::ShellClose, &[Agent]),
         ];
         for (typ, allowed) in expected {
             for kind in KeyKind::ALL {

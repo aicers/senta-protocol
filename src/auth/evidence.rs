@@ -1,12 +1,12 @@
-//! Signing `senta-evidence` statements with the endpoint's own identity
-//! key.
+//! Signing evidence, shell handshake and shell closure documents with
+//! the endpoint's own identity key.
 //!
 //! An endpoint states what evidence it collected — its size, its hashes,
 //! how it was collected — in a `senta-evidence` document signed with the
 //! key of its TLS certificate, so that whoever holds the endpoint's
 //! SubjectPublicKeyInfo hash can check the statement with
-//! [`verify_evidence`](super::documents::verify_evidence). This is the one
-//! signed document the crate makes outside the test signer.
+//! [`verify_evidence`](super::documents::verify_evidence). The same key also
+//! signs shell handshake and closure documents.
 //!
 //! [`EndpointKey`] is that key, derived from the same 32-byte seed and in
 //! the same way as the certificate's: Ed25519 by `ed25519-dalek`, ML-DSA-87
@@ -19,7 +19,7 @@ use std::fmt;
 use aws_lc_rs::signature::{KeyPair as _, ML_DSA_87_SIGNING, PqdsaKeyPair};
 use ed25519_dalek::{Signer as _, SigningKey};
 
-use super::documents::EvidenceContent;
+use super::documents::{EvidenceContent, ShellCloseContent, ShellOpenContent};
 use super::jws::{Algorithm, PublicKey, Typ, b64};
 
 /// The prefix of the kid an evidence statement is signed under, before the
@@ -117,14 +117,14 @@ impl fmt::Debug for EndpointKey {
     }
 }
 
-/// Why [`sign_evidence`] made no statement.
+/// Why signing an endpoint key document failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SignEvidenceError {
     /// The content's `endpoint_key` is not the signing key's public key.
     #[error("the statement's endpoint_key is not the signing key")]
     KeyMismatch,
     /// The ML-DSA-87 signature could not be made.
-    #[error("signing the evidence statement with ML-DSA-87")]
+    #[error("signing the endpoint key document with ML-DSA-87")]
     Signing,
 }
 
@@ -147,17 +147,75 @@ pub fn sign_evidence(
     key: &EndpointKey,
     content: &EvidenceContent,
 ) -> Result<String, SignEvidenceError> {
-    if content.endpoint_key().public_key() != key.public_key() {
+    sign_document(
+        key,
+        &content.endpoint_key().public_key(),
+        content.endpoint_id().get(),
+        Typ::Evidence,
+        content,
+    )
+}
+
+/// Signs a `senta-shell-open` document with the endpoint identity key.
+///
+/// Header order and algorithms are those of [`sign_evidence`].
+///
+/// # Errors
+///
+/// Returns [`SignEvidenceError::KeyMismatch`] for a different body key,
+/// or [`SignEvidenceError::Signing`] if signing fails.
+pub fn sign_shell_open(
+    key: &EndpointKey,
+    content: &ShellOpenContent,
+) -> Result<String, SignEvidenceError> {
+    sign_document(
+        key,
+        &content.endpoint_key.public_key(),
+        content.endpoint_id.get(),
+        Typ::ShellOpen,
+        content,
+    )
+}
+
+/// Signs a `senta-shell-close` document with the endpoint identity key.
+///
+/// Header order and algorithms are those of [`sign_evidence`].
+///
+/// # Errors
+///
+/// Returns [`SignEvidenceError::KeyMismatch`] for a different body key,
+/// or [`SignEvidenceError::Signing`] if signing fails.
+pub fn sign_shell_close(
+    key: &EndpointKey,
+    content: &ShellCloseContent,
+) -> Result<String, SignEvidenceError> {
+    sign_document(
+        key,
+        &content.endpoint_key.public_key(),
+        content.endpoint_id.get(),
+        Typ::ShellClose,
+        content,
+    )
+}
+
+fn sign_document<T: serde::Serialize>(
+    key: &EndpointKey,
+    public_key: &PublicKey,
+    endpoint_id: uuid::Uuid,
+    typ: Typ,
+    content: &T,
+) -> Result<String, SignEvidenceError> {
+    if *public_key != key.public_key() {
         return Err(SignEvidenceError::KeyMismatch);
     }
     let header = format!(
         r#"{{"alg":"{}","typ":"{}","kid":"{AGENT_KID_PREFIX}{}{AGENT_KID_SUFFIX}"}}"#,
         key.algorithm().as_str(),
-        Typ::Evidence.as_str(),
-        content.endpoint_id().get().hyphenated(),
+        typ.as_str(),
+        endpoint_id.hyphenated(),
     );
     let payload = serde_json::to_vec(content)
-        .expect("the evidence content holds only strings, numbers and objects with string keys");
+        .expect("endpoint key documents hold only strings, numbers and objects with string keys");
     let signing_input = format!(
         "{}.{}",
         b64::encode(header.as_bytes()),

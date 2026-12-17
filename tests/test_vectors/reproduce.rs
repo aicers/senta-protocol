@@ -114,6 +114,13 @@ fn reproduce_file(name: &str, bytes: &[u8], report: &mut Report<'_>) {
                 }
             }
         }
+        Category::Shell => {
+            if let Some(file) = parse::<crate::shell_cases::File>(bytes, report) {
+                for error in crate::shell_cases::check(&file) {
+                    report.fail("shell", error);
+                }
+            }
+        }
         Category::HostState => {
             if let Some(file) = parse::<VectorFile<crate::host_state_cases::Case>>(bytes, report) {
                 for error in crate::host_state_cases::check(&file) {
@@ -267,15 +274,25 @@ fn verify_typ<K: KeySource>(typ: Typ, jws: &str, keys: &K) -> Result<[u8; 32], D
         Typ::Addresses => hash_of(verify_addresses(jws, keys)),
         Typ::Update => hash_of(verify_update(jws, keys)),
         Typ::Command => hash_of(verify_command(jws, keys)),
-        Typ::Evidence => unreachable!("a statement is verified against an SPKI hash"),
+        Typ::Evidence | Typ::ShellOpen | Typ::ShellClose => {
+            unreachable!("a statement is verified against an SPKI hash")
+        }
     }
 }
 
 /// Verifies a `senta-evidence` statement against `spki` and gives its
 /// result in the vector notation.
-fn verify_evidence_case(jws: &str, spki: &[u8; 32]) -> J {
-    match verify_evidence(jws, spki) {
-        Ok(document) => jws_verified(&b64(document.payload_hash())),
+fn verify_evidence_case(typ: Typ, jws: &str, spki: &[u8; 32]) -> J {
+    let result = match typ {
+        Typ::ShellOpen => {
+            senta_protocol::auth::documents::verify_shell_open(jws, spki).map(|d| *d.payload_hash())
+        }
+        Typ::ShellClose => senta_protocol::auth::documents::verify_shell_close(jws, spki)
+            .map(|d| *d.payload_hash()),
+        _ => verify_evidence(jws, spki).map(|d| *d.payload_hash()),
+    };
+    match result {
+        Ok(hash) => jws_verified(&b64(&hash)),
         Err(EvidenceError::Document(error)) => J::of(&error.result()),
         Err(EvidenceError::EndpointIdMismatch { .. }) => J::str("endpoint_id_mismatch"),
         Err(EvidenceError::SpkiMismatch { .. }) => J::str("spki_mismatch"),
@@ -301,6 +318,12 @@ fn reserialized<K: KeySource>(
         Typ::Command => verify_command(jws, keys).ok().and_then(to_json),
         Typ::Addresses => verify_addresses(jws, keys).ok().and_then(to_json),
         Typ::Evidence => verify_evidence(jws, spki?).ok().and_then(to_json),
+        Typ::ShellOpen => senta_protocol::auth::documents::verify_shell_open(jws, spki?)
+            .ok()
+            .and_then(to_json),
+        Typ::ShellClose => senta_protocol::auth::documents::verify_shell_close(jws, spki?)
+            .ok()
+            .and_then(to_json),
         _ => None,
     }
 }
@@ -362,7 +385,7 @@ fn run_jws(case: &JwsCase, keys: &BTreeMap<String, Key>, report: &mut Report<'_>
 
     let keys_of_case = CaseKeys(lookups);
     let spki = match (typ, &input.expected_spki_sha256) {
-        (Typ::Evidence, Some(spki)) => {
+        (Typ::Evidence | Typ::ShellOpen | Typ::ShellClose, Some(spki)) => {
             let Some(spki) = b64_decode(spki).and_then(|spki| <[u8; 32]>::try_from(spki).ok())
             else {
                 report.fail(at, "expected_spki_sha256 is not 32 bytes of base64url");
@@ -370,7 +393,7 @@ fn run_jws(case: &JwsCase, keys: &BTreeMap<String, Key>, report: &mut Report<'_>
             };
             Some(spki)
         }
-        (Typ::Evidence, None) => {
+        (Typ::Evidence | Typ::ShellOpen | Typ::ShellClose, None) => {
             report.fail(at, "a senta-evidence case has no expected_spki_sha256");
             return;
         }
@@ -385,7 +408,7 @@ fn run_jws(case: &JwsCase, keys: &BTreeMap<String, Key>, report: &mut Report<'_>
             if !input.trusted_keys.is_empty() || !input.revoked_kids.is_empty() {
                 report.fail(at, "a senta-evidence case has no trusted or revoked keys");
             }
-            verify_evidence_case(&input.jws, spki)
+            verify_evidence_case(typ, &input.jws, spki)
         }
         None => match verify_typ(typ, &input.jws, &keys_of_case) {
             Ok(hash) => jws_verified(&b64(&hash)),
@@ -562,6 +585,9 @@ fn run_control_cbor(case: &ControlCborCase, report: &mut Report<'_>) {
         ControlMessageType::CommandResult => "command_result:",
         ControlMessageType::EnrollRequest => "enroll_request:",
         ControlMessageType::StatusReport => "status_report:",
+        ControlMessageType::ShellData => "shell_data:",
+        ControlMessageType::ShellClosed => "shell_closed:",
+        ControlMessageType::ShellClosedAck => "shell_closed_ack:",
     };
     if !at.starts_with(prefix) {
         report.fail(at, "the name does not start with the case's type");
@@ -576,6 +602,13 @@ fn run_control_cbor(case: &ControlCborCase, report: &mut Report<'_>) {
         }
         ControlMessageType::EnrollRequest => decode_again::<EnrollRequest>(&bytes),
         ControlMessageType::StatusReport => decode_again::<StatusReport>(&bytes),
+        ControlMessageType::ShellData => decode_again::<senta_protocol::control::ShellData>(&bytes),
+        ControlMessageType::ShellClosed => {
+            decode_again::<senta_protocol::control::ShellClosed>(&bytes)
+        }
+        ControlMessageType::ShellClosedAck => {
+            decode_again::<senta_protocol::control::ShellClosedAck>(&bytes)
+        }
     };
     check_decodes(at, &bytes, again, report);
 }

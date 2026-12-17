@@ -718,6 +718,16 @@ Where the crate handles key material or secrets:
     built from the address document's trust roots and used unchanged:
     no hand-written `ServerCertVerifier`, and nothing that weakens it.
 
+## TLS key exchange settings
+
+- `src/auth/tls.rs` configures TLS 1.3 in its `ServerConfig` and
+  `ClientConfig` helpers. Key-exchange groups come from the caller's
+  `CryptoProvider`; this crate does not select TLS groups.
+- `src/investigation.rs` is the single shell handshake group selection:
+  `ShellKem` binds `x25519mlkem768` to `ML_KEM_768` and `X25519`
+  when the `shell` feature is enabled. The wire name and both algorithm
+  selections live together there.
+
 ## Validation
 
 - CI runs these jobs. `Markdown` runs `markdownlint-cli2` with no glob
@@ -736,17 +746,26 @@ Where the crate handles key material or secrets:
   cargo fmt -- --check --config group_imports=StdExternalCrate
   ```
 
-- The features `auth`, `control`, `telemetry` and `test-util` exclude
-  none of one another, so the crate is checked in all sixteen feature
-  configurations: every subset of the four. For each subset, `<config>`
-  below is `--no-default-features --features <subset>`, the subset's
-  features joined with commas, or `--no-default-features` alone for the
-  empty subset. The subsets are: none; `auth`; `control`; `telemetry`;
-  `test-util`; `auth,control`; `auth,telemetry`; `auth,test-util`;
-  `control,telemetry`; `control,test-util`; `telemetry,test-util`;
-  `auth,control,telemetry`; `auth,control,test-util`;
-  `auth,telemetry,test-util`; `control,telemetry,test-util`; and
-  `auth,control,telemetry,test-util`. `Rust (...)` runs, for each:
+- The features `auth`, `control`, `shell`, `telemetry` and `test-util`
+  support all thirty-two subsets of the five. `shell` implies `auth` and
+  `control`, so some subsets enable the same underlying features. For each
+  subset, `<config>` is `--no-default-features --features <subset>`, or
+  `--no-default-features` for the empty subset. The subsets are:
+  `none`; `auth`; `control`;
+  `shell`; `telemetry`; `test-util`;
+  `auth,control`; `auth,shell`; `auth,telemetry`;
+  `auth,test-util`; `control,shell`; `control,telemetry`;
+  `control,test-util`; `shell,telemetry`; `shell,test-util`;
+  `telemetry,test-util`; `auth,control,shell`; `auth,control,telemetry`;
+  `auth,control,test-util`; `auth,shell,telemetry`; `auth,shell,test-util`;
+  `auth,telemetry,test-util`; `control,shell,telemetry`;
+  `control,shell,test-util`;
+  `control,telemetry,test-util`; `shell,telemetry,test-util`;
+  `auth,control,shell,telemetry`;
+  `auth,control,shell,test-util`; `auth,control,telemetry,test-util`;
+  `auth,shell,telemetry,test-util`;
+  `control,shell,telemetry,test-util`; `auth,control,shell,telemetry,test-util`.
+  `Rust (...)` runs, for each:
 
   ```sh
   cargo build <config>
@@ -755,17 +774,43 @@ Where the crate handles key material or secrets:
   ```
 
   `cargo build` builds the library alone, without dev-dependencies, as
-  a consumer does. To run all sixteen locally, in bash or zsh:
+  a consumer does. To run all thirty-two locally, in bash or zsh:
 
   ```sh
   (
     set -e
-    for f in "" auth control telemetry test-util \
-        auth,control auth,telemetry auth,test-util \
-        control,telemetry control,test-util telemetry,test-util \
-        auth,control,telemetry auth,control,test-util \
-        auth,telemetry,test-util control,telemetry,test-util \
-        auth,control,telemetry,test-util; do
+    for f in "" \
+        auth \
+        control \
+        shell \
+        telemetry \
+        test-util \
+        auth,control \
+        auth,shell \
+        auth,telemetry \
+        auth,test-util \
+        control,shell \
+        control,telemetry \
+        control,test-util \
+        shell,telemetry \
+        shell,test-util \
+        telemetry,test-util \
+        auth,control,shell \
+        auth,control,telemetry \
+        auth,control,test-util \
+        auth,shell,telemetry \
+        auth,shell,test-util \
+        auth,telemetry,test-util \
+        control,shell,telemetry \
+        control,shell,test-util \
+        control,telemetry,test-util \
+        shell,telemetry,test-util \
+        auth,control,shell,telemetry \
+        auth,control,shell,test-util \
+        auth,control,telemetry,test-util \
+        auth,shell,telemetry,test-util \
+        control,shell,telemetry,test-util \
+        auth,control,shell,telemetry,test-util; do
       cargo build --no-default-features ${f:+--features} $f
       cargo clippy --all-targets --no-default-features \
         ${f:+--features} $f -- -D warnings
@@ -779,7 +824,7 @@ Where the crate handles key material or secrets:
   that feature on itself, but Cargo does wherever another crate in a
   consumer's build asks for it, and it changes how a number reaches the
   strict JSON parser. It is named on the command line, so none of the
-  sixteen configurations above has it. The job has no build step,
+  thirty-two configurations above has it. The job has no build step,
   since clippy already compiles the library with the feature on:
 
   ```sh

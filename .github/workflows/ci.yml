@@ -60,7 +60,7 @@ jobs:
       - name: Check formatting
         run: cargo fmt -- --check --config group_imports=StdExternalCrate
 
-  # Every subset of the four features, since none excludes another and a
+  # Every subset of the five features, since none excludes another and a
   # consumer may turn on any combination. `features` is the subset joined
   # with commas, empty for the build with no feature at all.
   rust:
@@ -73,19 +73,35 @@ jobs:
           - ""
           - auth
           - control
+          - shell
           - telemetry
           - test-util
           - auth,control
+          - auth,shell
           - auth,telemetry
           - auth,test-util
+          - control,shell
           - control,telemetry
           - control,test-util
+          - shell,telemetry
+          - shell,test-util
           - telemetry,test-util
+          - auth,control,shell
           - auth,control,telemetry
           - auth,control,test-util
+          - auth,shell,telemetry
+          - auth,shell,test-util
           - auth,telemetry,test-util
+          - control,shell,telemetry
+          - control,shell,test-util
           - control,telemetry,test-util
+          - shell,telemetry,test-util
+          - auth,control,shell,telemetry
+          - auth,control,shell,test-util
           - auth,control,telemetry,test-util
+          - auth,shell,telemetry,test-util
+          - control,shell,telemetry,test-util
+          - auth,control,shell,telemetry,test-util
     env:
       FEATURES: ${{ matrix.features }}
     steps:
@@ -111,7 +127,7 @@ jobs:
   # the strict JSON parser of `auth`. This crate never turns it on, but
   # Cargo does wherever another crate in a consumer's build asks for it, so
   # `auth` is checked with it on too. It is named on the command line, not
-  # in Cargo.toml, so the sixteen configurations above keep it off. No
+  # in Cargo.toml, so the thirty-two configurations above keep it off. No
   # build step: clippy already compiles the library with the feature on.
   rust-arbitrary-precision:
     name: Rust (auth, serde_json/arbitrary_precision)

@@ -7,7 +7,8 @@ results and the hardware identifier hash; and for the CBOR encoding of
 control messages, the active list's updates, host-state snapshots
 and endpoint collection-depth bodies.
 A signer, a verifier, an encoder or a decoder written in another language
-reads them to check that it follows the same rules as the crate: it builds the same
+reads them to check that it follows the same rules as the crate: it builds the
+same
 bytes from the same inputs, and reaches the same result for each case.
 
 Everything a reader needs is in the JSON files and this README; nothing
@@ -37,7 +38,7 @@ Each file holds one category, named by the file name without `.json`:
 
 | File | Category |
 | --- | --- |
-| `jws.json` | JWS verification of the twelve `typ`s |
+| `jws.json` | JWS verification of the fourteen `typ`s |
 | `trust_chain.json` | install configuration trust chain |
 | `keyset.json` | key set rotation, recovery and catch-up |
 | `leak.json` | a leaked customer key, before and after recovery |
@@ -45,10 +46,11 @@ Each file holds one category, named by the file name without `.json`:
 | `enroll_result.json` | enrollment result checks |
 | `commands.json` | command targets, scripts, lifetimes and retention |
 | `hardware_hash.json` | hardware identifier hash |
-| `control_cbor.json` | CBOR of enrollment, status and command results |
+| `control_cbor.json` | CBOR control bodies and shell relay messages |
 | `active_list.json` | CBOR of the active list's updates |
 | `host_state.json` | host-state snapshot bodies and content hashes |
 | `endpoint_depth.json` | Sysmon, AMSI and ETW collection-depth bodies |
+| `shell.json` | hybrid handshake, directional keys and protected shell frames |
 
 There are no subdirectories, and no file here other than the JSON
 vector files and this README.
@@ -59,7 +61,8 @@ The files are the output of a generator, in
 `tests/test_vectors/` of this repository. To write them again:
 
 ```sh
-cargo test --no-default-features --features auth,control,telemetry,test-util \
+cargo test --no-default-features \
+  --features auth,control,shell,telemetry,test-util \
   --test test_vectors -- --ignored regenerate_vectors
 ```
 
@@ -73,8 +76,9 @@ a file.
 
 The generator writes each file as JSON indented by two spaces, with the
 members of each object in a fixed order, ending in one newline. Nothing
-in the output is random: every key comes from a fixed seed, and every
-UUID and time is fixed, so generating again gives the same bytes.
+in the output is random: signing keys come from fixed seeds, shell KEM
+inputs are fixed constants, and every UUID and time is fixed, so generating
+again gives the same bytes.
 
 ## Notation
 
@@ -93,7 +97,8 @@ UUID and time is fixed, so generating again gives the same bytes.
 
 ## The top level of a file
 
-Every file is one JSON object with these members, in this order:
+Every file except `shell.json` is one JSON object with these members, in
+this order:
 
 - `format_version`: the format version, an integer (see Versions).
 - `category`: the file's category, as in the table above.
@@ -102,6 +107,10 @@ Every file is one JSON object with these members, in this order:
   `host_state.json` and `endpoint_depth.json`, which use none.
 - `cases`: the cases. Each has a `name`, unique within the file, and a
   `description` for people to read.
+
+`shell.json` instead writes `format_version`, `category`, `inputs`,
+`handshake` and `cases`, in that order. Its case fields and shared inputs
+are described under Shell handshake and frames.
 
 ### Keys
 
@@ -112,7 +121,7 @@ Each entry of `keys` has:
   `recovery` or `agent`. `vendor-other-1` is listed as a `vendor` key: it
   is meant as one, though its kid follows neither vendor prefix. An
   `agent` key is an endpoint's own identity key, `agent-<endpoint id>:1`,
-  which signs its `senta-evidence` statements.
+  which signs its evidence, shell handshake and shell closure documents.
 - `seed` is the 32-byte key-generation seed for the algorithm in `jwk`.
 - `jwk` is the public key in one of these forms, shown in serialization
   order below.
@@ -195,10 +204,11 @@ Each case verifies one JWS as a document of one `typ`.
   nested JSON, so a repeated key or a number such as 2^53 stays as it
   was signed.
 - `input.expected_typ`: the `typ` the document is verified as.
-- `input.expected_spki_sha256` (`senta-evidence` only): the SHA-256 of
+- `input.expected_spki_sha256` (endpoint key documents only): the SHA-256 of
   the endpoint's SubjectPublicKeyInfo DER the statement is verified
   against, as unpadded base64url. It is present exactly in the
-  `senta-evidence` cases, whose `trusted_keys` and `revoked_kids` are
+  `senta-evidence`, `senta-shell-open` and `senta-shell-close` cases, whose
+  `trusted_keys` and `revoked_kids` are
   empty: a statement is never verified with a key source. See
   [`senta-evidence`](#senta-evidence).
 - `input.trusted_keys`: the keys the verifier's key source holds, each a
@@ -244,7 +254,7 @@ of one JSON object.
 
 ### Cases
 
-Each of the twelve `typ`s has these cases, named `<typ>:<case>`:
+Each of the fourteen `typ`s has these cases, named `<typ>:<case>`:
 
 | Case | Expected |
 | --- | --- |
@@ -263,12 +273,13 @@ Each of the twelve `typ`s has these cases, named `<typ>:<case>`:
 
 `signature_bit_flipped` flips the lowest bit of the first signature
 byte of the `valid` case. `wrong_key_class` is signed by a key of a
-kind the `typ` does not allow; for `senta-evidence`, a customer key.
+kind the `typ` does not allow; for endpoint key documents, a customer key.
 `typ_mismatch` gives the header the `typ` after the case's own in this
 order, the first again after the last: `senta-deployment-cert`,
 `senta-install-config`, `senta-keyset`, `senta-recovery-key`,
 `senta-enroll`, `senta-enroll-result`, `senta-policy`, `senta-assign`,
-`senta-addresses`, `senta-update`, `senta-command`, `senta-evidence`.
+`senta-addresses`, `senta-update`, `senta-command`, `senta-evidence`,
+`senta-shell-open`, `senta-shell-close`.
 
 `integer_2_pow_53` sets an integer field to 2^53, one above the largest
 integer a content accepts. The field is `recovery_key_version` for
@@ -276,8 +287,9 @@ integer a content accepts. The field is `recovery_key_version` for
 `senta-keyset`, `recovery_epoch` for `senta-enroll-result`, `version`
 for `senta-policy`, `senta-assign`, `senta-addresses` and
 `senta-update`, `seq` for `senta-command`, and `size` for
-`senta-evidence`. `senta-deployment-cert`
-and `senta-enroll` have no such case: their contents have no integer
+`senta-evidence`, and `input_bytes` for `senta-shell-close`.
+`senta-deployment-cert`, `senta-enroll` and `senta-shell-open` have no such
+case: their contents have no integer
 field, and a number added to them would be an unknown field instead.
 
 The ML-DSA-87 cases accept an assignment and a keyset containing both
@@ -286,6 +298,13 @@ an `ML-DSA-87` header, an AKP JWK with `priv`, and an ML-DSA-87 JWS
 whose kid is registered with an Ed25519 key.
 
 ### `senta-evidence`
+
+The verification order in this section also applies to `senta-shell-open`
+and `senta-shell-close`, each with its own expected `typ` and strict schema.
+The same endpoint identity key signs all three. The shell cases include
+Ed25519 and ML-DSA-87 identities, a different expected SPKI, a wrong key
+class, and a header/body endpoint mismatch. Unknown close reasons are
+schema errors. Shell statements never have a public inspection function.
 
 An evidence statement is signed by the endpoint's own identity key, the
 key of its TLS certificate, under the kid `agent-<endpoint id>:1`, with
@@ -405,7 +424,9 @@ same bytes. The order is:
   `include_command_line`, `target`, `tree`, `evidence_id`, `path`,
   `sha256`, `quarantine_id`, `profile`, `max_bytes`, `part_size`,
   `parts`, `script_id`, `revision`, `interpreter`, `body`, `body_sha256`,
-  `params`, `timeout_secs`, each written only when the kind has it;
+  `params`, `session_id`, `shell`, `kem`, `client_share`, `cols`, `rows`,
+  `requester`, `sql`, `max_rows`, `timeout_secs`, `sensitive_tables`, each
+  written only when the kind has it;
   an entry of `parts` writes `number`, `url`. Script parameter names are
   written in byte order; a reader accepts any order.
 - `senta-addresses`: `recovery_epoch`, `version`, `control_entries`,
@@ -494,11 +515,13 @@ encoder encodes the value `value` shows and compares its bytes with
 Each case has:
 
 - `name`: `<type>:<case>`, where `<type>` is `enroll_request` or
-  `status_report` or `command_result` in `control_cbor.json`, and
+  `status_report`, `command_result`, `shell_data`, `shell_closed` or
+  `shell_closed_ack` in `control_cbor.json`, and
   `list_update` in `active_list.json`.
 - `description`: for people to read.
 - `type` (`control_cbor.json` only): `enroll_request` or
-  `status_report` or `command_result`, the message whose body the bytes encode.
+  `status_report`, `command_result`, `shell_data`, `shell_closed` or
+  `shell_closed_ack`, the message whose body the bytes encode.
 - `value`: the JSON view of the value (below).
 - `cbor`: the CBOR bytes, in **standard base64 with padding** (RFC 4648
   section 4: the alphabet with `+` and `/`, padded with `=`). This is not
@@ -554,7 +577,11 @@ Any other byte string is standard base64 with padding, as `cbor` is.
 - `CommandResult`:
   - UUIDs: `command_id`.
   - Times: none in integer form.
-  - Other byte strings: `output.processes[].process_key`.
+  - Other byte strings: `output.processes[].process_key`, `output.server_share`.
+- `ShellData`, `ShellClosed`, `ShellClosedAck`:
+  - UUIDs: `session_id`, with RFC 9562 byte order.
+  - Times: none.
+  - Other byte strings: `ct` in `ShellData`.
 - `ListUpdate`:
   - UUIDs: `full.entries[].endpoint_id`,
     `full.entries[].customer_endpoint_id`,
@@ -573,6 +600,13 @@ status-report `addresses` are IP text, including IPv6 in compressed form.
 Missing `response` means none; missing `addresses` means an empty list.
 Both are omitted when empty.
 
+In `output.rows[][]` only, `{"$bytes":"<standard base64>"}` denotes a
+CBOR byte string and `{"$float64":"<16 lowercase hex digits>"}` denotes
+the IEEE 754 binary64 bits of a real value. Encode the latter using the
+shortest lossless half-, single- or double-precision CBOR float. Null,
+integers and text retain their ordinary JSON form. Column types describe
+columns and need not match each value's actual SQLite type.
+
 Every other string of a view is a CBOR text string, and every number a
 CBOR integer. The `enroll_token` of an `EnrollRequest` is a fixed test
 value in the form of a compact JWS; nothing verifies it.
@@ -581,6 +615,15 @@ value in the form of a compact JWS; nothing verifies it.
 
 `control_cbor.json`:
 
+- `command_result:open_shell`: session UUID text, the 1,120-byte server
+  share, the signed handshake and the endpoint's millisecond timestamp.
+- `command_result:run_query`: all five SQLite value types, with `truncated`
+  true; row width and row count are checked on both encoding and decoding.
+- `shell_data:s2c`: the opaque CBOR body to forward, without an envelope
+  or length prefix. The ciphertext includes the GCM tag.
+- `shell_closed:exited`: a closure statement with an unauthenticated reason
+  copy. Use the verified statement's reason.
+- `shell_closed_ack:ack`: REview's acknowledgement of the closure.
 - `enroll_request:with_smbios`: a Windows endpoint's request whose
   hardware has `smbios_uuid` and `smbios_serial`.
 - `enroll_request:without_smbios`: a Linux endpoint's request in VDI
@@ -705,11 +748,13 @@ state, then steps taken in order, each with its own expected result.
 
 The command cases also include every response kind, the evidence kinds
 `collect_file`, `collect_triage`, `collect_memory`, `upload_evidence` and
-`cancel_evidence` among them, as well as `run_script`, both `kill_process`
+`cancel_evidence` among them, as well as `run_script`, `open_shell` and
+`run_query`, both `kill_process`
 target forms and mixed
 isolation allow entries. Each valid response command
 lives exactly fifteen minutes. `response_lifetime_exceeded` and
-`run_script_lifetime_exceeded` live fifteen minutes and one second:
+`run_script_lifetime_exceeded`, `open_shell_lifetime_exceeded` and
+`run_query_lifetime_exceeded` live fifteen minutes and one second:
 verification rejects them as schema errors, without
 raising the sequence floor. `diagnose_24_hours` retains the existing
 24-hour lifetime. In `jws.json`, the response command cases check member
@@ -723,6 +768,14 @@ out-of-range values, leading BOMs, mismatched body hashes, invalid names,
 NUL values, duplicate parameter names, unknown interpreters, revision 0
 and uppercase script UUIDs. The 1,024- and 1,025-byte values include Korean
 to distinguish UTF-8 byte length from character count.
+
+The `open_shell_…` cases accept terminal sizes 1 and 1,000, requester
+names of 1 and 64 scalar values, and all three interpreters. They reject
+non-v4 session UUIDs, 1,215/1,217-byte shares, unknown groups/interpreters,
+terminal sizes 0/1,001, empty or 65-character names and Cc controls.
+The `run_query_…` cases accept SQL of 1 and 16,384 UTF-8 bytes, row limits
+1/10,000 and timeouts 1/120. They reject SQL of 0/16,385 bytes or with NUL,
+row limits 0/10,001, timeouts 0/121 and a missing required argument.
 
 CIDR prefix lengths must not have leading zeroes, except `0` itself.
 The `senta-command:invalid_cidr_prefix_…` cases reject zero-padded IPv4 and
@@ -911,3 +964,70 @@ The `jws.json` collection-depth cases show policy member order and strict
 rejections. `control_cbor.json` adds a separate status report containing
 `tamper_repaired` with known and unknown targets and `maintenance_mode`
 with its `until` timestamp. Earlier cases retain their existing bytes.
+
+## Shell handshake and frames
+
+`shell.json` uses category `shell`, format version 1. All bytes in this
+file are unpadded base64url. `inputs` holds the client's expanded 2,400-byte
+ML-KEM-768 decapsulation key, 1,184-byte encapsulation key and 32-byte
+X25519 private key; the server's 32-byte X25519 private key; and its
+1,088-byte ML-KEM ciphertext. The ML-KEM key and ciphertext were generated
+once with aws-lc-rs `DecapsulationKey::generate` and `encapsulate` and then
+committed as generator constants. Regeneration decapsulates the fixed
+ciphertext; it does not encapsulate again. The classical private inputs
+are respectively 32 bytes of `0x11` and `0x22`. These are public test keys.
+
+`handshake` gives `client_share`, `server_share`, `ss` (ML-KEM shared
+secret followed by X25519 shared secret), `th` (SHA-256 of the shares
+concatenated client first), and the `c2s` and `s2c` AES keys. It also gives
+the endpoint seed, expected SPKI hash, signed-command content and the
+endpoint-signed `handshake_jws`, so clients can reproduce verification
+and finish using only this file.
+
+The client share is the encapsulation key followed by the X25519 public
+key; the server share is the fixed ciphertext followed by its X25519
+public key. Reject an all-zero X25519 shared secret. Derive 32 bytes for
+each direction with HKDF-SHA256: IKM `ss`, salt the session UUID's 16 RFC
+9562 bytes, info ASCII `senta-shell/1` followed by one space,
+ASCII `c2s` or `s2c`, then `th`. Before deriving keys, verify the shell-open
+JWS against the expected SPKI, then compare its session/command/endpoint/
+group to the signed command, its client hash to the sent share, and its
+server hash to the share actually received.
+
+Shell-open content order is `session_id`, `command_id`, `endpoint_id`,
+`endpoint_key`, `kem`, `client_share_sha256`, `server_share_sha256`,
+`started_at`. Shell-close order is `session_id`, `command_id`,
+`endpoint_id`, `endpoint_key`, `started_at`, `closed_at`, `reason`,
+`input_bytes`, `input_sha256`, `output_bytes`, `output_sha256`, then
+`exit_code` when present. Byte counts are nonnegative integers through
+2^53 − 1; exit codes are u32. Clock order is not checked.
+
+Each frame case gives `dir`, `seq`, encoded CBOR `plaintext`, ciphertext
+`ct` including the 16-byte AES-256-GCM tag, and `expected` (`opened` or
+`rejected`). Process successful frames in file order, maintaining a
+separate sequence in each direction starting at zero. For each rejection,
+reset the session: `skipped_seq` starts with sequence 1; `replayed_seq`
+uses `received_before` to open that sequence once and then repeats it;
+`ct_altered` flips the first
+ciphertext bit; `server_share_altered` flips the first received server
+share byte while preserving the signed handshake, with the altered bytes
+in `received_server_share`. Each must be rejected.
+
+The nonce is four zero bytes followed by the eight-byte big-endian
+sequence. AAD is the 16-byte session UUID, the three ASCII direction bytes,
+and the eight-byte big-endian sequence. Refuse missing, reordered or
+repeated sequence numbers, authentication failures and wrong-direction
+plaintexts; close the session with `error`. Stop sealing at `u64::MAX`.
+
+Plaintexts are externally tagged CBOR enums. Unit c2s variants are text
+`"close"` and `"keep_alive"`. The other c2s forms are
+`{"input":{"bytes":<byte string>}}`,
+`{"resize":{"cols":<integer>,"rows":<integer>}}` and
+`{"ack":{"seq":<u64>}}`. The s2c forms are
+`{"output":{"bytes":<byte string>}}`, `{"ack":{"seq":<u64>}}` and
+`{"exit":{"code":<u32>}}`. Every map has the member order shown and a
+definite length. Resize dimensions are 1–1,000. A plaintext is at most
+16,384 encoded bytes; ciphertext is at most 16,400 bytes. The unacknowledged
+s2c plaintext window is 262,144 bytes. Idle timeout is 600 seconds and the
+maximum session duration is 3,600 seconds; callers enforce these timers
+and the flow window. Suggested query defaults are 1,000 rows and 30 seconds.

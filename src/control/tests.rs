@@ -488,6 +488,23 @@ fn every_message() -> Vec<ControlMessage> {
             reason: SuspendReason::License,
         }
         .into(),
+        ShellData {
+            session_id: Uuid::nil(),
+            dir: ShellDirection::C2s,
+            seq: 0,
+            ct: vec![7; 16],
+        }
+        .into(),
+        ShellClosed {
+            session_id: Uuid::nil(),
+            reason: ShellCloseReason::Exited,
+            statement_jws: "jws".into(),
+        }
+        .into(),
+        ShellClosedAck {
+            session_id: Uuid::nil(),
+        }
+        .into(),
     ]
 }
 
@@ -517,6 +534,9 @@ fn message_kinds_are_the_table() {
             "command",
             "command_result",
             "suspend_notice",
+            "shell_data",
+            "shell_closed",
+            "shell_closed_ack",
         ]
     );
     let kinds: Vec<&str> = every_message().iter().map(ControlMessage::t).collect();
@@ -597,7 +617,7 @@ fn the_connection_helper_delivers_known_kinds() {
 
 #[test]
 fn every_message_round_trips_under_its_field_names() {
-    let expected: [&[&str]; 10] = [
+    let expected: [&[&str]; 13] = [
         &[
             "attempt_id",
             "trusted_keyset",
@@ -627,6 +647,9 @@ fn every_message_round_trips_under_its_field_names() {
         &["command"],
         &["command_id", "result", "bundle"],
         &["reason"],
+        &["session_id", "dir", "seq", "ct"],
+        &["session_id", "reason", "statement_jws"],
+        &["session_id"],
     ];
     for (message, expected) in every_message().iter().zip(expected) {
         let (_, body) = round_trip(message);

@@ -305,6 +305,38 @@ impl From<EvidenceId> for String {
     }
 }
 
+/// A shell session identifier written as a lowercase hyphenated UUID.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct ShellSessionId(Uuid);
+impl ShellSessionId {
+    /// Creates an identifier without imposing a UUID version.
+    #[must_use]
+    pub fn new(value: Uuid) -> Self {
+        Self(value)
+    }
+    /// Returns the UUID.
+    #[must_use]
+    pub fn get(self) -> Uuid {
+        self.0
+    }
+}
+impl TryFrom<String> for ShellSessionId {
+    type Error = &'static str;
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let id = Uuid::parse_str(&text).map_err(|_| "invalid shell session UUID")?;
+        if id.hyphenated().to_string() != text {
+            return Err("expected a lowercase hyphenated UUID");
+        }
+        Ok(Self(id))
+    }
+}
+impl From<ShellSessionId> for String {
+    fn from(value: ShellSessionId) -> Self {
+        value.0.hyphenated().to_string()
+    }
+}
+
 /// A control ingress pinned during network isolation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PinnedIngress {
@@ -1058,5 +1090,247 @@ mod tests {
         assert!(OutputTimestamp::new(Timestamp::from_nanosecond(1).unwrap()).is_none());
         assert!(cbor::from_slice::<OutputHash>(&cbor::to_vec(&[7u8; 32]).unwrap()).is_err());
         assert!(cbor::from_slice::<QuarantineId>(&cbor::to_vec(&vec![7u8; 16]).unwrap()).is_err());
+    }
+}
+
+/// The successful output of `open_shell`. Failures carry a reason without output.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenShellOutput {
+    /// The session requested in the signed command, without a UUID version restriction here.
+    pub session_id: ShellSessionId,
+    /// The hybrid server share: exactly 1,120 bytes.
+    #[serde(with = "server_share")]
+    pub server_share: Vec<u8>,
+    /// The endpoint-signed `senta-shell-open` transcript binding.
+    pub handshake_jws: String,
+    /// The endpoint's start time.
+    pub started_at: OutputTimestamp,
+}
+
+mod server_share {
+    use serde::{Deserialize, Deserializer, Serializer, de, ser};
+
+    use crate::connection::cbor;
+    use crate::investigation::SERVER_SHARE_BYTES;
+    pub(super) fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+        if bytes.len() != SERVER_SHARE_BYTES {
+            return Err(ser::Error::custom("server_share must be 1120 bytes"));
+        }
+        serializer.serialize_bytes(bytes)
+    }
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<u8>, D::Error> {
+        #[derive(Deserialize)]
+        struct Bytes(#[serde(with = "cbor::bytes")] Vec<u8>);
+        let bytes = Bytes::deserialize(deserializer)?.0;
+        if bytes.len() != SERVER_SHARE_BYTES {
+            return Err(de::Error::custom("server_share must be 1120 bytes"));
+        }
+        Ok(bytes)
+    }
+}
+
+/// The declared SQLite column type. Individual values may have another type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum QueryColumnType {
+    /// Text.
+    Text,
+    /// Signed 64-bit integer.
+    Integer,
+    /// Floating point.
+    Real,
+    /// Bytes.
+    Blob,
+    /// Null.
+    Null,
+}
+closed_string_enum!(QueryColumnType, "a SQLite column type", {
+    Text => "text", Integer => "integer", Real => "real", Blob => "blob", Null => "null",
+});
+
+/// One column of a query result.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QueryColumn {
+    /// The column name.
+    pub name: String,
+    /// The declared type, independent of the type of each row value.
+    #[serde(rename = "type")]
+    pub r#type: QueryColumnType,
+}
+
+/// A SQLite value encoded directly in CBOR, without a variant tag.
+///
+/// Real values use the shortest lossless CBOR float encoding. Integers remain
+/// integers; decoding never converts an integer to a real value.
+#[derive(Clone, Debug, PartialEq)]
+pub enum QueryValue {
+    /// SQL NULL.
+    Null,
+    /// A signed 64-bit integer.
+    Integer(i64),
+    /// A floating-point value.
+    Real(f64),
+    /// UTF-8 text.
+    Text(String),
+    /// Arbitrary bytes.
+    Blob(Vec<u8>),
+}
+impl Serialize for QueryValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Null => serializer.serialize_unit(),
+            Self::Integer(value) => serializer.serialize_i64(*value),
+            Self::Real(value) => serializer.serialize_f64(*value),
+            Self::Text(value) => serializer.serialize_str(value),
+            Self::Blob(value) => serializer.serialize_bytes(value),
+        }
+    }
+}
+impl<'de> Deserialize<'de> for QueryValue {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ValueVisitor;
+        impl Visitor<'_> for ValueVisitor {
+            type Value = QueryValue;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a SQLite CBOR value")
+            }
+            fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+                Ok(QueryValue::Null)
+            }
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
+                Ok(QueryValue::Integer(v))
+            }
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
+                i64::try_from(v).map(QueryValue::Integer).map_err(E::custom)
+            }
+            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
+                Ok(QueryValue::Real(v))
+            }
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
+                Ok(QueryValue::Text(v.into()))
+            }
+            fn visit_string<E: de::Error>(self, v: String) -> Result<Self::Value, E> {
+                Ok(QueryValue::Text(v))
+            }
+            fn visit_bytes<E: de::Error>(self, v: &[u8]) -> Result<Self::Value, E> {
+                Ok(QueryValue::Blob(v.into()))
+            }
+            fn visit_byte_buf<E: de::Error>(self, v: Vec<u8>) -> Result<Self::Value, E> {
+                Ok(QueryValue::Blob(v))
+            }
+        }
+        deserializer.deserialize_any(ValueVisitor)
+    }
+}
+
+/// The successful output of `run_query`. Failures, including timeout, carry no output.
+///
+/// Each row has exactly one value per column, and `row_count` equals `rows.len()`.
+/// The endpoint must also set `truncated` when stopping at the requested `max_rows`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(try_from = "RawRunQueryOutput")]
+pub struct RunQueryOutput {
+    /// The result columns.
+    pub columns: Vec<QueryColumn>,
+    /// The result rows, each of the same width as `columns`.
+    pub rows: Vec<Vec<QueryValue>>,
+    /// The number of rows actually present.
+    pub row_count: u64,
+    /// Whether rows were omitted for any limit.
+    pub truncated: bool,
+    /// Monotonic execution duration in milliseconds.
+    pub duration_ms: u64,
+    /// Query warnings.
+    pub warnings: Vec<String>,
+}
+#[derive(Deserialize)]
+struct RawRunQueryOutput {
+    columns: Vec<QueryColumn>,
+    rows: Vec<Vec<QueryValue>>,
+    row_count: u64,
+    truncated: bool,
+    duration_ms: u64,
+    warnings: Vec<String>,
+}
+impl TryFrom<RawRunQueryOutput> for RunQueryOutput {
+    type Error = &'static str;
+    fn try_from(raw: RawRunQueryOutput) -> Result<Self, Self::Error> {
+        let out = Self {
+            columns: raw.columns,
+            rows: raw.rows,
+            row_count: raw.row_count,
+            truncated: raw.truncated,
+            duration_ms: raw.duration_ms,
+            warnings: raw.warnings,
+        };
+        out.check()?;
+        Ok(out)
+    }
+}
+impl RunQueryOutput {
+    fn check(&self) -> Result<(), &'static str> {
+        if u64::try_from(self.rows.len()).ok() != Some(self.row_count) {
+            return Err("row_count differs from rows length");
+        }
+        if self.rows.iter().any(|row| row.len() != self.columns.len()) {
+            return Err("query row width differs from columns");
+        }
+        Ok(())
+    }
+
+    /// Keeps the longest row prefix whose encoded output fits [`OUTPUT_LIMIT`].
+    ///
+    /// Sets `truncated` when rows are dropped, preserving a preexisting true value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid row widths/counts, encoding failures, or metadata
+    /// that exceeds the limit even without rows.
+    pub fn truncate_to_limit(mut self) -> Result<Self, EncodeError> {
+        self.check().map_err(EncodeError::new)?;
+        if cbor::to_vec(&self)?.len() <= OUTPUT_LIMIT {
+            return Ok(self);
+        }
+        self.truncated = true;
+        let (mut lo, mut hi) = (0, self.rows.len());
+        while lo < hi {
+            let mid = lo + (hi - lo).div_ceil(2);
+            if cbor::to_vec(&self.prefix(mid))?.len() <= OUTPUT_LIMIT {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        self.rows.truncate(lo);
+        self.row_count = u64::try_from(lo).map_err(|e| EncodeError::new(e.to_string()))?;
+        CommandOutput::encode(&self)?;
+        Ok(self)
+    }
+    fn prefix(&self, len: usize) -> QueryPrefix<'_> {
+        // Binary search only asks for prefixes within the existing row count.
+        QueryPrefix {
+            columns: &self.columns,
+            rows: &self.rows[..len],
+            row_count: len,
+            truncated: self.truncated,
+            duration_ms: self.duration_ms,
+            warnings: &self.warnings,
+        }
+    }
+}
+#[derive(Serialize)]
+struct QueryPrefix<'a> {
+    columns: &'a [QueryColumn],
+    rows: &'a [Vec<QueryValue>],
+    row_count: usize,
+    truncated: bool,
+    duration_ms: u64,
+    warnings: &'a [String],
+}
+impl Serialize for RunQueryOutput {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.check().map_err(serde::ser::Error::custom)?;
+        self.prefix(self.rows.len()).serialize(serializer)
     }
 }

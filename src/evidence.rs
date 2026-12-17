@@ -135,7 +135,6 @@ macro_rules! closed_string_enum {
     };
 }
 
-#[cfg(feature = "control")]
 pub(crate) use closed_string_enum;
 
 /// The format of an evidence file.

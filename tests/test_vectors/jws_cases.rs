@@ -20,13 +20,14 @@ use crate::notation::{jws_verified, tag};
 /// `senta-deployment-cert` and a `senta-enroll` have no integer field.
 fn integer_field(typ: Typ) -> Option<&'static str> {
     match typ {
-        Typ::DeploymentCert | Typ::Enroll => None,
+        Typ::DeploymentCert | Typ::Enroll | Typ::ShellOpen => None,
         Typ::InstallConfig | Typ::RecoveryKey => Some("recovery_key_version"),
         Typ::Keyset => Some("keyset_version"),
         Typ::EnrollResult => Some("recovery_epoch"),
         Typ::Policy | Typ::Assign | Typ::Addresses | Typ::Update => Some("version"),
         Typ::Command => Some("seq"),
         Typ::Evidence => Some("size"),
+        Typ::ShellClose => Some("input_bytes"),
     }
 }
 
@@ -36,7 +37,7 @@ fn signer(typ: Typ) -> String {
         Typ::DeploymentCert => VENDOR_RELEASE.to_owned(),
         Typ::InstallConfig => install_kid(INSTALL_ID),
         Typ::RecoveryKey => recovery_kid(INSTALL_ID, 1),
-        Typ::Evidence => agent_kid(ENDPOINT),
+        Typ::Evidence | Typ::ShellOpen | Typ::ShellClose => agent_kid(ENDPOINT),
         _ => customer_kid(1),
     }
 }
@@ -44,9 +45,12 @@ fn signer(typ: Typ) -> String {
 /// A kid of a kind `typ` does not allow.
 fn wrong_class_signer(typ: Typ) -> String {
     match typ {
-        Typ::DeploymentCert | Typ::InstallConfig | Typ::RecoveryKey | Typ::Evidence => {
-            customer_kid(1)
-        }
+        Typ::DeploymentCert
+        | Typ::InstallConfig
+        | Typ::RecoveryKey
+        | Typ::Evidence
+        | Typ::ShellOpen
+        | Typ::ShellClose => customer_kid(1),
         _ => install_kid(INSTALL_ID),
     }
 }
@@ -113,6 +117,9 @@ fn valid_content(ring: &mut KeyRing, typ: Typ) -> J {
                 issued_at: at,
                 epoch: EPOCH,
             })
+        }
+        Typ::ShellOpen | Typ::ShellClose => {
+            fixtures::shell_document(ring, typ == Typ::ShellOpen, ENDPOINT)
         }
         Typ::Evidence => fixtures::evidence(&EvidenceSpec {
             endpoint_id: ENDPOINT,
@@ -559,12 +566,13 @@ fn case(
     signed_by: Option<String>,
     expected: J,
 ) -> JwsCase {
-    let (trusted_keys, expected_spki_sha256) = if typ == Typ::Evidence {
-        let spki = agent_spki(&mut KeyRing::default());
-        (Vec::new(), Some(b64(&spki)))
-    } else {
-        (trusted_keys(), None)
-    };
+    let (trusted_keys, expected_spki_sha256) =
+        if matches!(typ, Typ::Evidence | Typ::ShellOpen | Typ::ShellClose) {
+            let spki = agent_spki(&mut KeyRing::default());
+            (Vec::new(), Some(b64(&spki)))
+        } else {
+            (trusted_keys(), None)
+        };
     let (header_json, payload_json) = if jws.starts_with('{') {
         let parsed: serde_json::Value =
             serde_json::from_str(&jws).expect("the JSON serialization is JSON");
@@ -628,7 +636,7 @@ fn cases_of(ring: &mut KeyRing, typ: Typ, index: usize) -> Vec<JwsCase> {
     let other = Typ::ALL
         .get((index + 1) % Typ::ALL.len())
         .copied()
-        .expect("the index is within the twelve typs");
+        .expect("the index is within the fourteen typs");
     cases.push(case(
         typ,
         "typ_mismatch",
@@ -835,6 +843,7 @@ pub fn file() -> VectorFile<JwsCase> {
     }
     cases.extend(ml_dsa_87_cases(&mut ring));
     cases.extend(evidence_cases(&mut ring));
+    cases.extend(shell_document_cases(&mut ring));
     VectorFile {
         format_version: FORMAT_VERSION,
         category: Category::Jws,
@@ -889,6 +898,7 @@ fn command_variants(content: &J) -> Vec<FieldVariant> {
         ));
     }
     cases.extend(run_script_variants(&content));
+    cases.extend(investigation_variants(&content));
     let kill = content.with("kind", J::str("kill_process"));
     let target = J::obj([
         ("process_key", J::str("AQIDBA")),
@@ -1334,4 +1344,299 @@ fn evidence_cases(ring: &mut KeyRing) -> Vec<JwsCase> {
             tag("bad_signature"),
         ),
     ]
+}
+
+fn shell_document_cases(ring: &mut KeyRing) -> Vec<JwsCase> {
+    let mut cases = Vec::new();
+    for typ in [Typ::ShellOpen, Typ::ShellClose] {
+        let ed_kid = agent_kid(ENDPOINT);
+        let ed = fixtures::shell_document(ring, typ == Typ::ShellOpen, ENDPOINT);
+        let ml_kid = agent_kid(OTHER_ENDPOINT);
+        let ml_key = ring.ml_dsa_87_key(&ml_kid);
+        let ml = fixtures::shell_document(ring, typ == Typ::ShellOpen, OTHER_ENDPOINT);
+        let mut valid_ml = case(
+            typ,
+            "valid_ml_dsa_87",
+            "An ML-DSA-87 endpoint key document.".into(),
+            ml_key.sign(typ, &ml_kid, ml.to_text().as_bytes()),
+            Some(ml_kid.clone()),
+            jws_verified(&b64(&sha256(ml.to_text().as_bytes()))),
+        );
+        valid_ml.input.expected_spki_sha256 = Some(b64(&ml_dsa_87_agent_spki(ring)));
+        cases.push(valid_ml);
+        for (name, signed, expected, spki) in [
+            (
+                "other_spki_ml_dsa_87",
+                ml_key.sign(typ, &ml_kid, ml.to_text().as_bytes()),
+                "spki_mismatch",
+                b64(&[0; 32]),
+            ),
+            (
+                "endpoint_id_mismatch_ml_dsa_87",
+                ml_key.sign(
+                    typ,
+                    &ml_kid,
+                    ml.with("endpoint_id", J::str(ENDPOINT))
+                        .to_text()
+                        .as_bytes(),
+                ),
+                "endpoint_id_mismatch",
+                b64(&ml_dsa_87_agent_spki(ring)),
+            ),
+            (
+                "wrong_key_class_ml_dsa_87",
+                ml_key.sign(typ, &customer_kid(1), ml.to_text().as_bytes()),
+                "wrong_key_class",
+                b64(&ml_dsa_87_agent_spki(ring)),
+            ),
+        ] {
+            let mut variant = case(
+                typ,
+                name,
+                "ML-DSA-87 endpoint verification rejection.".into(),
+                signed,
+                Some(ml_kid.clone()),
+                tag(expected),
+            );
+            variant.input.expected_spki_sha256 = Some(spki);
+            cases.push(variant);
+        }
+        let mut other_spki = case(
+            typ,
+            "other_spki",
+            "The expected endpoint SPKI differs.".into(),
+            ring.sign(typ, &ed_kid, &ed),
+            Some(ed_kid.clone()),
+            tag("spki_mismatch"),
+        );
+        other_spki.input.expected_spki_sha256 = Some(b64(&[0; 32]));
+        cases.push(other_spki);
+        cases.push(case(
+            typ,
+            "endpoint_id_mismatch",
+            "The header and body name different endpoints.".into(),
+            ring.sign_raw(
+                &ed_kid,
+                header("EdDSA", typ.as_str(), &ml_kid, "").as_bytes(),
+                ed.to_text().as_bytes(),
+            ),
+            Some(ed_kid.clone()),
+            tag("endpoint_id_mismatch"),
+        ));
+        if typ == Typ::ShellClose {
+            cases.push(case(
+                typ,
+                "unknown_reason",
+                "Unknown closure reasons are rejected.".into(),
+                ring.sign(typ, &ed_kid, &ed.with("reason", J::str("future"))),
+                Some(ed_kid.clone()),
+                tag("schema_error"),
+            ));
+            for (name, value) in [
+                ("valid_exit_max", J::Int(u64::from(u32::MAX))),
+                ("exit_overflow", J::Int(u64::from(u32::MAX) + 1)),
+            ] {
+                let content = ed.with("exit_code", value);
+                let expected = if name.starts_with("valid") {
+                    jws_verified(&b64(&sha256(content.to_text().as_bytes())))
+                } else {
+                    tag("schema_error")
+                };
+                cases.push(case(
+                    typ,
+                    name,
+                    "Exit code boundary.".into(),
+                    ring.sign(typ, &ed_kid, &content),
+                    Some(ed_kid.clone()),
+                    expected,
+                ));
+            }
+        }
+    }
+    cases
+}
+
+fn investigation_variants(content: &J) -> Vec<FieldVariant> {
+    let mut out = Vec::new();
+    let shell = fixtures::open_shell_args();
+    let query = fixtures::run_query_args();
+    for (name, kind, args, valid) in [
+        (
+            "open_shell_valid_min",
+            "open_shell",
+            shell
+                .with("cols", J::Int(1))
+                .with("rows", J::Int(1))
+                .with("requester", J::str("a")),
+            true,
+        ),
+        (
+            "open_shell_valid_max",
+            "open_shell",
+            shell
+                .with("cols", J::Int(1000))
+                .with("rows", J::Int(1000))
+                .with("requester", J::str("한".repeat(64))),
+            true,
+        ),
+        (
+            "open_shell_valid_powershell",
+            "open_shell",
+            shell.with("shell", J::str("powershell")),
+            true,
+        ),
+        (
+            "open_shell_valid_cmd",
+            "open_shell",
+            shell.with("shell", J::str("cmd")),
+            true,
+        ),
+        (
+            "open_shell_uuid_not_v4",
+            "open_shell",
+            shell.with("session_id", J::str(TOKEN)),
+            false,
+        ),
+        (
+            "open_shell_client_share_1215",
+            "open_shell",
+            shell.with("client_share", J::str(b64(&[7; 1215]))),
+            false,
+        ),
+        (
+            "open_shell_client_share_1217",
+            "open_shell",
+            shell.with("client_share", J::str(b64(&[7; 1217]))),
+            false,
+        ),
+        (
+            "open_shell_unknown_kem",
+            "open_shell",
+            shell.with("kem", J::str("unknown")),
+            false,
+        ),
+        (
+            "open_shell_unknown_shell",
+            "open_shell",
+            shell.with("shell", J::str("bash")),
+            false,
+        ),
+        (
+            "open_shell_cols_0",
+            "open_shell",
+            shell.with("cols", J::Int(0)),
+            false,
+        ),
+        (
+            "open_shell_cols_1001",
+            "open_shell",
+            shell.with("cols", J::Int(1001)),
+            false,
+        ),
+        (
+            "open_shell_rows_0",
+            "open_shell",
+            shell.with("rows", J::Int(0)),
+            false,
+        ),
+        (
+            "open_shell_rows_1001",
+            "open_shell",
+            shell.with("rows", J::Int(1001)),
+            false,
+        ),
+        (
+            "open_shell_requester_empty",
+            "open_shell",
+            shell.with("requester", J::str("")),
+            false,
+        ),
+        (
+            "open_shell_requester_65",
+            "open_shell",
+            shell.with("requester", J::str("한".repeat(65))),
+            false,
+        ),
+        (
+            "open_shell_requester_control",
+            "open_shell",
+            shell.with("requester", J::str("a\u{85}")),
+            false,
+        ),
+        (
+            "run_query_valid_min",
+            "run_query",
+            query
+                .with("sql", J::str("x"))
+                .with("max_rows", J::Int(1))
+                .with("timeout_secs", J::Int(1)),
+            true,
+        ),
+        (
+            "run_query_valid_max",
+            "run_query",
+            query
+                .with("sql", J::str("x".repeat(16384)))
+                .with("max_rows", J::Int(10000))
+                .with("timeout_secs", J::Int(120))
+                .with("sensitive_tables", J::Bool(true)),
+            true,
+        ),
+        (
+            "run_query_sql_empty",
+            "run_query",
+            query.with("sql", J::str("")),
+            false,
+        ),
+        (
+            "run_query_sql_16385",
+            "run_query",
+            query.with("sql", J::str("x".repeat(16385))),
+            false,
+        ),
+        (
+            "run_query_sql_nul",
+            "run_query",
+            query.with("sql", J::str("x\0")),
+            false,
+        ),
+        (
+            "run_query_max_rows_0",
+            "run_query",
+            query.with("max_rows", J::Int(0)),
+            false,
+        ),
+        (
+            "run_query_max_rows_10001",
+            "run_query",
+            query.with("max_rows", J::Int(10001)),
+            false,
+        ),
+        (
+            "run_query_timeout_0",
+            "run_query",
+            query.with("timeout_secs", J::Int(0)),
+            false,
+        ),
+        (
+            "run_query_timeout_121",
+            "run_query",
+            query.with("timeout_secs", J::Int(121)),
+            false,
+        ),
+        (
+            "run_query_missing_field",
+            "run_query",
+            query.without("sensitive_tables"),
+            false,
+        ),
+    ] {
+        out.push(FieldVariant {
+            name,
+            description: "Investigation argument boundary.",
+            content: content.with("kind", J::str(kind)).with("args", args),
+            valid,
+        });
+    }
+    out
 }

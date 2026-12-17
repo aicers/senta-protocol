@@ -17,6 +17,7 @@ pub fn generate() -> BTreeMap<String, Vec<u8>> {
         .map(|category| {
             let bytes = match category {
                 Category::EndpointDepth => to_file_bytes(&crate::endpoint_depth_cases::file()),
+                Category::Shell => to_file_bytes(&crate::shell_cases::file()),
                 Category::HostState => to_file_bytes(&crate::host_state_cases::file()),
                 Category::Jws => to_file_bytes(&jws_cases::file()),
                 Category::TrustChain => to_file_bytes(&chain_cases::file()),
