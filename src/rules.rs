@@ -1,6 +1,7 @@
 //! Byte-oriented endpoint evaluation with conservative truncation semantics.
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet, HashMap},
     net::IpAddr,
     time::Instant,
 };
@@ -98,12 +99,28 @@ fn combine(
     }
     Ok(Proof { truth, fields })
 }
+struct PreparedValue<'a> {
+    bytes: Cow<'a, [u8]>,
+    original_len: usize,
+}
+impl PreparedValue<'_> {
+    fn truncated(&self) -> bool {
+        self.original_len > self.bytes.len()
+    }
+}
 struct Scanned {
     literals: Vec<[[bool; 4]; 2]>,
     regexes: Vec<(bool, bool)>,
 }
-type ScanCache = BTreeMap<(String, usize), Scanned>;
+type ScanCache = BTreeMap<(usize, usize), Scanned>;
+struct CompiledPredicate {
+    search: usize,
+    operands: Vec<usize>,
+}
 struct Search {
+    id: usize,
+    literal_indices: HashMap<String, usize>,
+    pattern_indices: HashMap<(String, Case), usize>,
     literals: Vec<String>,
     ac: Option<AhoCorasick>,
     patterns: Vec<(String, Case)>,
@@ -115,21 +132,25 @@ pub struct Engine {
     pack: EndpointRulePack,
     kinds: BTreeMap<u16, Vec<usize>>,
     searches: BTreeMap<(u16, String), Search>,
+    predicates: Vec<Vec<CompiledPredicate>>,
     memory: usize,
     fields: BTreeSet<String>,
 }
 impl Engine {
     /// Validates and compiles every pattern, failing the entire pack on error.
+    /// Patterns must not enable Unicode through inline flags such as `(?u)`.
     /// # Errors
     /// Returns validation errors or a pattern compilation error naming its rule.
     pub fn compile(pack: EndpointRulePack) -> Result<Self, PackError> {
-        pack.validate()?;
+        let encoded_len = pack.to_bytes()?.len();
         let mut fields = BTreeSet::new();
         let mut kinds: BTreeMap<u16, Vec<usize>> = BTreeMap::new();
         let mut searches: BTreeMap<(u16, String), Search> = BTreeMap::new();
         let mut owners = BTreeMap::new();
+        let mut predicates = Vec::new();
         for (i, r) in pack.rules.iter().enumerate() {
             kinds.entry(r.kind).or_default().push(i);
+            let mut compiled = Vec::new();
             for p in r.detection.selections.values().flatten().flatten() {
                 fields.insert(p.field.clone());
                 if p.op == Op::Fieldref {
@@ -141,17 +162,26 @@ impl Engine {
                 }
                 let key = (r.kind, p.field.clone());
 
+                let id = searches.len();
                 let s = searches.entry(key).or_insert_with(|| Search {
+                    id,
+                    literal_indices: HashMap::new(),
+                    pattern_indices: HashMap::new(),
                     literals: Vec::new(),
                     ac: None,
                     patterns: Vec::new(),
                     set: None,
                     regexes: Vec::new(),
                 });
+                let mut operands = Vec::new();
                 for v in &p.values {
                     let Value::Text(v) = v else { continue };
                     if p.op == Op::Regex {
                         owners.insert((r.kind, p.field.clone()), i);
+                        if let Some(&index) = s.pattern_indices.get(&(v.clone(), p.case)) {
+                            operands.push(index);
+                            continue;
+                        }
                         if enables_unicode(v) {
                             return Err(PackError::new(Some(i), "regex must not enable Unicode"));
                         }
@@ -162,22 +192,46 @@ impl Engine {
                             .dfa_size_limit(REGEX_DFA_SIZE_LIMIT)
                             .build()
                             .map_err(|e| PackError::new(Some(i), format!("regex {v:?}: {e}")))?;
-                        if !s.patterns.contains(&(v.clone(), p.case)) {
-                            s.patterns.push((v.clone(), p.case));
-                            s.regexes.push(regex);
-                        }
+                        let index = s.patterns.len();
+                        s.pattern_indices.insert((v.clone(), p.case), index);
+                        s.patterns.push((v.clone(), p.case));
+                        s.regexes.push(regex);
+                        operands.push(index);
                     } else if matches!(
                         p.op,
                         Op::Equals | Op::Neq | Op::Contains | Op::Startswith | Op::Endswith
-                    ) && !s.literals.contains(v)
-                    {
-                        s.literals.push(v.clone());
+                    ) {
+                        let index = *s.literal_indices.entry(v.clone()).or_insert_with(|| {
+                            let index = s.literals.len();
+                            s.literals.push(v.clone());
+                            index
+                        });
+                        operands.push(index);
                     }
                 }
+                compiled.push(CompiledPredicate {
+                    search: s.id,
+                    operands,
+                });
             }
+            predicates.push(compiled);
         }
-        let mut memory = pack.to_bytes()?.len() + std::mem::size_of::<Self>();
+        let mut memory = encoded_len
+            + std::mem::size_of::<Self>()
+            + predicates
+                .iter()
+                .map(|ps| {
+                    ps.capacity() * std::mem::size_of::<CompiledPredicate>()
+                        + ps.iter()
+                            .map(|p| p.operands.capacity() * std::mem::size_of::<usize>())
+                            .sum::<usize>()
+                })
+                .sum::<usize>();
         for (key, s) in &mut searches {
+            s.literal_indices.clear();
+            s.literal_indices.shrink_to_fit();
+            s.pattern_indices.clear();
+            s.pattern_indices.shrink_to_fit();
             let owner = owners.get(key).copied();
             if !s.literals.is_empty() {
                 let ac = AhoCorasickBuilder::new()
@@ -220,9 +274,14 @@ impl Engine {
             searches,
             memory,
             fields,
+            predicates,
         })
     }
-    /// Returns an approximate memory footprint; regex allocations are estimated from patterns.
+    /// Returns a static memory estimate based on pack bytes, automata and pattern sizes.
+    ///
+    /// This is not an allocation counter or an upper bound. Lazy DFA caches can grow
+    /// during evaluation (up to 16 MiB per regex and regex set); their actual runtime
+    /// growth is not measured by this estimate.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> usize {
         self.memory
@@ -277,6 +336,11 @@ impl Engine {
             if r.os != os {
                 continue;
             }
+            let mut compiled = self
+                .predicates
+                .get(i)
+                .expect("compiled predicates correspond to pack rules")
+                .iter();
             let mut selections = BTreeMap::new();
             let mut all_fields = BTreeSet::new();
             for (name, groups) in &r.detection.selections {
@@ -293,7 +357,15 @@ impl Engine {
                                 }
                             }
                         }
-                        let truth = self.predicate(event, p, deadline, &mut cache)?;
+                        let truth = self.predicate(
+                            event,
+                            p,
+                            compiled
+                                .next()
+                                .expect("predicates compiled in selection order"),
+                            deadline,
+                            &mut cache,
+                        )?;
                         let mut fields = BTreeSet::new();
                         if truth == Truth::True {
                             fields.insert(p.field.clone());
@@ -339,6 +411,7 @@ impl Engine {
         &self,
         event: &impl Event,
         p: &Predicate,
+        compiled: &CompiledPredicate,
         deadline: Option<Instant>,
         cache: &mut ScanCache,
     ) -> Result<Truth, EvaluationError> {
@@ -353,7 +426,7 @@ impl Engine {
         }
         let mut result = Truth::False;
         for (index, a) in values.iter().enumerate() {
-            let key = (p.field.clone(), index);
+            let key = (compiled.search, index);
             if matches!(
                 p.op,
                 Op::Equals | Op::Neq | Op::Contains | Op::Startswith | Op::Endswith | Op::Regex
@@ -363,16 +436,28 @@ impl Engine {
                     .searches
                     .get(&(event.kind(), p.field.clone()))
                     .expect("field search compiled from predicates");
-                cache.insert(key.clone(), search.scan(a, deadline)?);
+                cache.insert(key, search.scan(a, deadline)?);
             }
+            let prepared = PreparedValue {
+                bytes: a.data.bytes(),
+                original_len: a.original_len,
+            };
             let mut value_result = if p.op == Op::Neq {
                 Truth::True
             } else {
                 Truth::False
             };
-            for b in &p.values {
+            for (operand, b) in p.values.iter().enumerate() {
                 check(deadline)?;
-                let pair = self.pair(event, p, a, b, deadline, cache.get(&key))?;
+                let pair = Self::pair(
+                    event,
+                    p,
+                    &prepared,
+                    b,
+                    compiled.operands.get(operand).copied(),
+                    deadline,
+                    cache.get(&key),
+                )?;
                 value_result = if p.op == Op::Neq {
                     value_result.and(pair.not())
                 } else {
@@ -384,15 +469,15 @@ impl Engine {
         Ok(result)
     }
     fn pair(
-        &self,
         event: &impl Event,
         p: &Predicate,
-        a: &FieldValue,
+        a: &PreparedValue<'_>,
         b: &Value,
+        operand: Option<usize>,
         deadline: Option<Instant>,
         scanned: Option<&Scanned>,
     ) -> Result<Truth, EvaluationError> {
-        let bytes = a.data.bytes();
+        let bytes = &a.bytes;
         let truncated = a.truncated();
         if matches!(
             p.op,
@@ -412,7 +497,7 @@ impl Engine {
                 t = t.or(if truncated || other.truncated() {
                     Truth::Unknown
                 } else {
-                    truth(equal(&bytes, &other.data.bytes(), p.case))
+                    truth(equal(bytes, &other.data.bytes(), p.case))
                 });
             }
             return Ok(t);
@@ -426,17 +511,8 @@ impl Engine {
         let matched = match (p.op, b) {
             (
                 Op::Equals | Op::Neq | Op::Contains | Op::Startswith | Op::Endswith,
-                Value::Text(s),
+                Value::Text(_),
             ) => {
-                let search = self
-                    .searches
-                    .get(&(event.kind(), p.field.clone()))
-                    .expect("predicates have a compiled field search");
-                let index = search
-                    .literals
-                    .iter()
-                    .position(|v| v == s)
-                    .expect("literal compiled from operand");
                 let case_index = usize::from(p.case == Case::Insensitive);
                 let op_index = match p.op {
                     Op::Startswith => 1,
@@ -445,7 +521,7 @@ impl Engine {
                     _ => 0,
                 };
                 scanned
-                    .and_then(|s| s.literals.get(index))
+                    .and_then(|s| operand.and_then(|index| s.literals.get(index)))
                     .is_some_and(|flags| {
                         flags
                             .get(case_index)
@@ -454,32 +530,21 @@ impl Engine {
                             .unwrap_or(false)
                     })
             }
-            (Op::Regex, Value::Text(s)) => {
-                let search = self
-                    .searches
-                    .get(&(event.kind(), p.field.clone()))
-                    .expect("regex field compiled");
-                let index = search
-                    .patterns
-                    .iter()
-                    .position(|(pattern, case)| pattern == s && *case == p.case)
-                    .expect("regex compiled from operand");
-                scanned
-                    .and_then(|s| s.regexes.get(index))
-                    .is_some_and(|&(matched, before_end)| {
-                        if truncated && p.right_context == Some(true) {
-                            before_end
-                        } else {
-                            matched
-                        }
-                    })
-            }
-            (Op::Cidr, Value::Text(s)) => std::str::from_utf8(&bytes)
+            (Op::Regex, Value::Text(_)) => scanned
+                .and_then(|s| operand.and_then(|index| s.regexes.get(index)))
+                .is_some_and(|&(matched, before_end)| {
+                    if truncated && p.right_context == Some(true) {
+                        before_end
+                    } else {
+                        matched
+                    }
+                }),
+            (Op::Cidr, Value::Text(s)) => std::str::from_utf8(bytes)
                 .ok()
                 .and_then(|s| s.parse::<IpAddr>().ok())
                 .zip(parse_cidr(s))
                 .is_some_and(|(ip, (network, bits))| cidr(ip, network, bits)),
-            (Op::Lt | Op::Le | Op::Gt | Op::Ge, Value::Integer(n)) => std::str::from_utf8(&bytes)
+            (Op::Lt | Op::Le | Op::Gt | Op::Ge, Value::Integer(n)) => std::str::from_utf8(bytes)
                 .ok()
                 .and_then(|s| s.parse::<i64>().ok())
                 .is_some_and(|a| compare(p.op, i128::from(a), i128::from(*n))),

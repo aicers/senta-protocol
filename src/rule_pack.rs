@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::documents::{
-    MAX_RULE_COUNT, MAX_RULE_PACK_BYTES, RULE_PACK_FORMAT, RulePackSource,
+    MAX_RULE_COUNT, MAX_RULE_PACK_BYTES, RULE_PACK_FORMAT, RulePackSource, RuleSource,
 };
 use crate::connection::cbor;
 use crate::telemetry::verdict::RuleHeader;
@@ -28,7 +28,7 @@ pub enum RuleOs {
     Linux,
 }
 /// ASCII case comparison policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Case {
     /// Exact bytes.
@@ -170,12 +170,19 @@ pub struct EndpointRulePack {
 }
 /// A pack validation or encoding failure with rule context where available.
 #[derive(Debug, thiserror::Error)]
-#[error("endpoint pack rule {rule:?}: {reason}")]
 pub struct PackError {
     /// Zero-based rule index, or none for envelope errors.
     pub rule: Option<usize>,
     /// Failed constraint.
     pub reason: String,
+}
+impl std::fmt::Display for PackError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.rule {
+            Some(rule) => write!(f, "endpoint pack rule {rule}: {}", self.reason),
+            None => write!(f, "endpoint pack: {}", self.reason),
+        }
+    }
 }
 impl PackError {
     pub(crate) fn new(rule: Option<usize>, reason: impl Into<String>) -> Self {
@@ -238,6 +245,9 @@ impl EndpointRulePack {
         Ok(bytes)
     }
     /// Checks all structural and operand constraints without compiling patterns.
+    ///
+    /// Selections, groups, Boolean argument lists and field names must be nonempty;
+    /// expression depth must not exceed [`MAX_EXPRESSION_DEPTH`].
     /// # Errors
     /// Returns the rule index and failed constraint.
     pub fn validate(&self) -> Result<(), PackError> {
@@ -255,10 +265,13 @@ impl EndpointRulePack {
                 return Err(fail("rules not strictly ordered"));
             }
             previous = Some(key);
-            if !matches!(
-                rule.header.source.as_str(),
-                "sigma_hq" | "sigma_hq_emerging"
-            ) {
+            if RuleSource::deserialize(
+                serde::de::value::StrDeserializer::<serde::de::value::Error>::new(
+                    &rule.header.source,
+                ),
+            )
+            .is_err()
+            {
                 return Err(fail("unknown source"));
             }
             if !crate::telemetry::fields::supported_kind(rule.kind) {

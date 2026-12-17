@@ -130,6 +130,14 @@ jobs:
       # The library alone, without dev-dependencies, as a consumer builds it.
       - name: Build
         run: cargo build --no-default-features ${FEATURES:+--features "${FEATURES}"}
+      - name: Check matching dependency isolation
+        if: ${{ !contains(matrix.features, 'rules') }}
+        run: |
+          cargo tree --no-default-features ${FEATURES:+--features "${FEATURES}"} -e normal --prefix none > dependency-tree.txt
+          if grep -E '^(regex|aho-corasick) v' dependency-tree.txt; then
+            echo "Matching dependencies require the rules feature" >&2
+            exit 1
+          fi
       - name: Clippy
         run: cargo clippy --all-targets --no-default-features ${FEATURES:+--features "${FEATURES}"} -- -D warnings
       - name: Test

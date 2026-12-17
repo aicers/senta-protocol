@@ -306,10 +306,17 @@ fn validation_roundtrip_bounds_and_compilation() {
     let bytes = p.to_bytes().unwrap();
     assert_eq!(bytes, p.to_bytes().unwrap());
     assert_eq!(EndpointRulePack::from_bytes(&bytes).unwrap(), p);
-    assert!(EndpointRulePack::from_bytes(&vec![0; 8_388_609]).is_err());
+    // Invalid CBOR must be rejected by the byte bound before attempting decoding.
+    let error = EndpointRulePack::from_bytes(&vec![0; 8_388_609]).unwrap_err();
+    assert_eq!(error.rule, None);
+    assert_eq!(error.reason, "MAX_RULE_PACK_BYTES exceeded");
     let mut bad = p.clone();
     bad.format = 2;
-    assert!(bad.validate().is_err());
+    let error =
+        EndpointRulePack::from_bytes(&senta_protocol::connection::cbor::to_vec(&bad).unwrap())
+            .unwrap_err();
+    assert_eq!(error.rule, None);
+    assert_eq!(error.reason, "unsupported format");
     for kind in [1002, 1400] {
         let mut bad = p.clone();
         bad.rules[0].kind = kind;
@@ -325,7 +332,11 @@ fn validation_roundtrip_bounds_and_compilation() {
     }
     assert!(many.to_bytes().is_ok());
     many.rules.push(p.rules[0].clone());
-    assert!(many.validate().is_err());
+    let error =
+        EndpointRulePack::from_bytes(&senta_protocol::connection::cbor::to_vec(&many).unwrap())
+            .unwrap_err();
+    assert_eq!(error.rule, None);
+    assert_eq!(error.reason, "MAX_RULE_COUNT exceeded");
     let mut ordered = p.clone();
     let mut second = ordered.rules[0].clone();
     second.kind = 2;
@@ -377,12 +388,15 @@ fn validation_roundtrip_bounds_and_compilation() {
             .rule,
         Some(0)
     );
-    assert!(
+    assert_eq!(
         Engine::compile(pack(predicate(
             Op::Regex,
             vec![text("(?:a{10000}){10000}")]
         )))
-        .is_err()
+        .err()
+        .unwrap()
+        .rule,
+        Some(0)
     );
     let one = pack(predicate(Op::Regex, vec![text("abc")]));
     let small = Engine::compile(one.clone())
@@ -580,4 +594,55 @@ fn pack_roundtrips_shared_source_provenance() {
     let offset = invalid.windows(8).position(|w| w == b"sigma_hq").unwrap();
     invalid[offset..offset + 8].copy_from_slice(b"unknown!");
     assert!(EndpointRulePack::from_bytes(&invalid).is_err());
+}
+
+// Many operands sharing a field must preserve their compiled indices, including
+// duplicates and case variants, without searching the pattern lists at runtime.
+#[test]
+fn shared_operand_indices() {
+    let mut p = pack(predicate(Op::Contains, vec![text("unused")]));
+    p.rules.clear();
+    for i in 0..4000 {
+        let mut r = pack(predicate(
+            Op::Contains,
+            (0..20)
+                .map(|j| text(&format!("needle-{i:04}-{j}!")))
+                .collect(),
+        ))
+        .rules
+        .remove(0);
+        r.header.source_rule_id = format!("{i:04}");
+        p.rules.push(r);
+    }
+    let event = input(&["needle-3999-19!"]);
+    let start = Instant::now();
+    let engine = Engine::compile(p).unwrap();
+    let compiled_in = start.elapsed();
+    let start = Instant::now();
+    let hits = engine.evaluate(&event, None).unwrap();
+    eprintln!(
+        "4,000 rules x 20 literals: compile {compiled_in:?}, evaluate {:?}",
+        start.elapsed()
+    );
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].rule_index, 3999);
+
+    let mut p = pack(predicate(Op::Regex, vec![text("abc"), text("abc")]));
+    let mut insensitive = predicate(Op::Regex, vec![text("abc")]);
+    insensitive.case = Case::Insensitive;
+    p.rules[0]
+        .detection
+        .selections
+        .insert("s".into(), vec![vec![insensitive]]);
+    let mut r = pack(predicate(Op::Regex, vec![text("abc"), text("abc")]))
+        .rules
+        .remove(0);
+    r.header.source_rule_id = "second".into();
+    p.rules.push(r);
+    let hits = Engine::compile(p)
+        .unwrap()
+        .evaluate(&input(&["ABC"]), None)
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].rule_index, 0);
 }

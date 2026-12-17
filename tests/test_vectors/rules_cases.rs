@@ -27,9 +27,10 @@ pub struct Case {
 }
 pub fn file() -> VectorFile<Case> {
     let mut cases = Vec::new();
-    for (name, op, value, image, expected, truncated, right) in [
+    for (name, description, op, value, image, expected, truncated, right) in [
         (
             "literal",
+            "A contains operand found within a complete image proves a match.",
             "contains",
             json!(["evil"]),
             "evil.exe".to_owned(),
@@ -39,6 +40,7 @@ pub fn file() -> VectorFile<Case> {
         ),
         (
             "empty_is_present",
+            "An empty image is still one value, so exists true matches.",
             "exists",
             json!([true]),
             String::new(),
@@ -48,6 +50,7 @@ pub fn file() -> VectorFile<Case> {
         ),
         (
             "truncated_contains",
+            "A contains match within the retained prefix proves truth and reports truncation.",
             "contains",
             json!(["evil"]),
             format!("evil{}", "x".repeat(5000)),
@@ -57,6 +60,7 @@ pub fn file() -> VectorFile<Case> {
         ),
         (
             "truncated_suffix",
+            "A truncated prefix cannot prove endswith, even when its last byte matches.",
             "endswith",
             json!(["x"]),
             "x".repeat(5000),
@@ -66,6 +70,7 @@ pub fn file() -> VectorFile<Case> {
         ),
         (
             "right_context_boundary",
+            "A right-context regex ending at the cutoff is unknown and yields no match.",
             "regex",
             json!(["evil\\b"]),
             format!("{}evil hidden", "x".repeat(4092)),
@@ -75,6 +80,7 @@ pub fn file() -> VectorFile<Case> {
         ),
         (
             "right_context_before_boundary",
+            "A right-context regex ending before the cutoff proves truth and reports truncation.",
             "regex",
             json!(["evil\\b"]),
             format!("evil {}", "x".repeat(5000)),
@@ -98,7 +104,7 @@ pub fn file() -> VectorFile<Case> {
         let record = fixtures::record(1, body);
         cases.push(Case {
             name: name.into(),
-            description: format!("Checks {name} with a hand-written expected verdict."),
+            description: description.into(),
             record_cbor: b64_standard(&record.to_bytes().unwrap()),
             pack_cbor: b64_standard(&cbor::to_vec(&pack).unwrap()),
             prefix_bytes: 4096,
