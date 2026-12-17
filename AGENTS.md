@@ -819,14 +819,6 @@ Where the crate handles key material or secrets:
   )
   ```
 
-  When reporting a local matrix run in a pull request, record the toolchain,
-  build settings (including `CARGO_BUILD_JOBS`, `CARGO_PROFILE_DEV_DEBUG`
-  and `CARGO_PROFILE_TEST_DEBUG`) and the result for all thirty-two subsets.
-  If a run is interrupted or settings change, record the interrupted step
-  and the old and new settings. Restart the entire matrix with the final
-  settings before claiming a complete pass; do not combine partial runs
-  under different settings into that result.
-
 - `Rust (auth, serde_json/arbitrary_precision)` checks `auth` with
   serde_json's `arbitrary_precision` feature on. The crate never turns
   that feature on itself, but Cargo does wherever another crate in a
