@@ -94,3 +94,5 @@ pub use self::receiver::{
 pub use self::record::{
     NetStateSource, ProcessKey, Record, RecordBody, RecordEncodeError, RecordHeader, record_hash,
 };
+
+pub mod fields;

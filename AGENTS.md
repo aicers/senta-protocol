@@ -819,6 +819,14 @@ Where the crate handles key material or secrets:
   )
   ```
 
+- The `rule-pack` and `rules` features each imply `auth,telemetry`.
+  CI additionally runs the same build, clippy and test commands for each
+  of those two features alone and combined with `control`, `shell`,
+  `test-util`, `control,test-util` and `shell,test-util`. These twelve
+  configurations cover every additional effective feature combination.
+  Neither matching dependency may appear in a normal dependency tree
+  unless `rules` is enabled.
+
 - `Rust (auth, serde_json/arbitrary_precision)` checks `auth` with
   serde_json's `arbitrary_precision` feature on. The crate never turns
   that feature on itself, but Cargo does wherever another crate in a

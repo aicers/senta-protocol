@@ -7,9 +7,11 @@ license = "Apache-2.0"
 repository = "https://github.com/aicers/senta-protocol"
 
 # No feature is on by default: each consumer turns on only the parts it
-# uses. Any combination of the five is supported.
+# uses. Any combination of the seven is supported.
 [features]
 default = []
+rule-pack = ["auth", "telemetry"]
+rules = ["rule-pack", "dep:regex", "dep:aho-corasick"]
 auth = [
   "dep:aws-lc-rs",
   "dep:base64",
@@ -33,6 +35,9 @@ telemetry = ["dep:sha2"]
 test-util = ["dep:ml-dsa"]
 
 [dependencies]
+# Byte-mode pattern sets and shared literal automatons for endpoint rules.
+regex = { version = "1", optional = true, default-features = false, features = ["std", "perf"] }
+aho-corasick = { version = "1", optional = true }
 # Parses ML-DSA-87 public keys and verifies pure ML-DSA-87 JWS signatures,
 # and derives, signs with and encodes the endpoint's ML-DSA-87 key.
 aws-lc-rs = { version = "1.19", optional = true }

@@ -1093,3 +1093,33 @@ encoding must fit the 4 MiB receive limit.
 Admission inputs specify `standing` and `message`. Each of the three
 blob messages is accepted for `active` and answered with `unsupported`
 for `not_listed`, `license_pending` and `suspended`.
+
+## Endpoint evaluation
+
+`rule_evaluation.json` has category `rule_evaluation` and the common
+`format_version`, `keys` and `cases` envelope. Each case includes a
+`name`, `description`, standard-base64 `record_cbor` and `pack_cbor`,
+`prefix_bytes`, and `expected`. Expected matches contain `rule_index`
+(zero-based pack position), sorted unique `matched_fields`, and
+`truncated`. An empty expected list means no confirmed match.
+
+These cases are hand-authored, including expected verdicts. Future
+rulec/Hog differential fixtures use the same case shape and append to
+this file. Evaluation runs every case, without a hard-coded case count.
+The existing generator reproduces the pack and record bytes independently
+of the engine. To regenerate and evaluate all vectors with matching:
+
+```sh
+cargo test --all-features --test test_vectors -- --ignored regenerate_vectors
+cargo test --all-features --test test_vectors
+```
+
+The endpoint engine accepts a `telemetry::fields::Event`, including one
+implemented outside this crate. `FieldView::new` converts a parsed senta
+record to Giganto fields and truncates individual values at a caller's
+prefix limit (at least 4,096 bytes). Evaluation validates original lengths,
+uses three-valued logic for truncated data and returns only confirmed
+matches. Regex flags must not enable Unicode: matching and case folding
+are byte-oriented, with ASCII case folding only. Condition expressions
+have a maximum depth of 64 to bound validation and evaluation stacks;
+empty selections, groups and Boolean argument lists are invalid.

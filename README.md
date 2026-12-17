@@ -3,7 +3,8 @@
 senta-protocol holds the protocol, record formats and trust contracts
 shared by Clumit Endpoint (senta, a private repository), REview and the
 event store. It is one Rust crate whose features select the
-part a consumer needs: `auth`, `control`, `shell`, `telemetry` and `test-util`.
+part a consumer needs: `auth`, `control`, `shell`, `telemetry`, `rule-pack`,
+`rules` and `test-util`.
 
 ## Status
 
@@ -46,6 +47,22 @@ shares, derived keys, frames and rejection cases for other implementations.
 Isolation allow entries in signed command arguments and CBOR outputs use
 IPv4 or IPv6 CIDR text. Prefix lengths are decimal without leading zeroes
 (except `0` itself); host bits may be set and are preserved without masking.
+
+## Endpoint rules
+
+`rule-pack` enables the deterministic CBOR `EndpointRulePack` schema and
+validation, reusing `auth` source provenance and `telemetry` rule headers.
+`rules` adds the compiled evaluator with shared literal automatons and
+byte-mode regex sets. The engine accepts the public
+`telemetry::fields::Event` trait, reports confirmed matches and evidence
+fields, and supports per-record deadlines. Truncated values use
+three-valued logic; unknown results never produce a match.
+
+`telemetry::fields::FieldView` supplies Giganto field names and conversion
+without matching dependencies. Callers choose the per-value prefix limit
+(at least 4,096 bytes). The conversion helpers are also public for storage
+consumers. Hand-written evaluation fixtures and their format live in
+[tests/vectors](tests/vectors/README.md#endpoint-evaluation).
 
 ## License
 
