@@ -220,8 +220,8 @@ Each case verifies one JWS as a document of one `typ`.
 - `input.revoked_kids`: kids the key source reports as revoked. Any kid
   in neither list is unknown.
 - `expected`: `{"verified": …}`, or the `DocumentResult` of the failure.
-  A `senta-evidence` case may also expect `"endpoint_id_mismatch"` or
-  `"spki_mismatch"`.
+  A `senta-evidence`, `senta-shell-open` or `senta-shell-close` case may
+  also expect `"endpoint_id_mismatch"` or `"spki_mismatch"`.
 
 The `payload_sha256` of a valid case is the SHA-256 of the payload
 segment base64url-decoded: the exact bytes signed, never the JSON of

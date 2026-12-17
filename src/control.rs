@@ -38,7 +38,7 @@
 //! [`QuarantineId`]. [`StatusReport::addresses`] and [`PinnedIngress::ip`]
 //! are IP address text. An output is embedded as a map, never a byte string.
 //!
-//! Every enum here is a snake_case text tag decoded by the rules of
+//! Result and status enums use snake_case text tags decoded by the rules of
 //! [`crate::results`]: a variant without content is its tag as text, and
 //! one with content the one-entry map `{tag: content}`. A tag this crate
 //! does not know becomes `Other(tag)`, whether it comes as text or as a
@@ -49,6 +49,11 @@
 //! field the receiver does not know is ignored in a content's field map
 //! too. `Other(s)` encodes as the text `s`, so it survives a round trip
 //! only when `s` is not one of the enum's tags.
+//!
+//! Shell directions, close reasons and query column types are closed text
+//! enums and reject unknown tags. [`ClientFrame`] and [`ServerFrame`] use
+//! external tagging with text for unit variants and one-entry maps for
+//! variants with fields; unknown variants are rejected.
 //!
 //! ```
 //! use senta_protocol::connection::Envelope;

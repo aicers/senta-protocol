@@ -1289,14 +1289,17 @@ impl RunQueryOutput {
     /// that exceeds the limit even without rows.
     pub fn truncate_to_limit(mut self) -> Result<Self, EncodeError> {
         self.check().map_err(EncodeError::new)?;
-        if cbor::to_vec(&self)?.len() <= OUTPUT_LIMIT {
+        if self.prefix(self.rows.len()).fits_limit()? {
             return Ok(self);
         }
         self.truncated = true;
+        if !self.prefix(0).fits_limit()? {
+            return Err(EncodeError::new("query output metadata exceeds 1 MiB"));
+        }
         let (mut lo, mut hi) = (0, self.rows.len());
         while lo < hi {
             let mid = lo + (hi - lo).div_ceil(2);
-            if cbor::to_vec(&self.prefix(mid))?.len() <= OUTPUT_LIMIT {
+            if self.prefix(mid).fits_limit()? {
                 lo = mid;
             } else {
                 hi = mid - 1;
@@ -1327,6 +1330,30 @@ struct QueryPrefix<'a> {
     truncated: bool,
     duration_ms: u64,
     warnings: &'a [String],
+}
+impl QueryPrefix<'_> {
+    fn fits_limit(&self) -> Result<bool, EncodeError> {
+        // Count without copying potentially large query values, stopping at the limit.
+        let mut budget = OutputBudget(OUTPUT_LIMIT);
+        match ciborium::ser::into_writer(self, &mut budget) {
+            Ok(()) => Ok(true),
+            Err(ciborium::ser::Error::Io(_)) => Ok(false),
+            Err(error) => Err(EncodeError::new(error.to_string())),
+        }
+    }
+}
+struct OutputBudget(usize);
+impl std::io::Write for OutputBudget {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0 = self
+            .0
+            .checked_sub(bytes.len())
+            .ok_or_else(|| std::io::Error::other("query output exceeds limit"))?;
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 impl Serialize for RunQueryOutput {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

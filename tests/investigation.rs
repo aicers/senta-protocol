@@ -498,6 +498,33 @@ mod control {
         );
     }
     #[test]
+    fn query_truncation_can_drop_every_row_and_preserves_existing_truncation() {
+        for value in [
+            QueryValue::Text("x".repeat(OUTPUT_LIMIT * 2)),
+            QueryValue::Blob(vec![0; OUTPUT_LIMIT * 2]),
+        ] {
+            let result = RunQueryOutput {
+                rows: vec![vec![value], vec![QueryValue::Null]],
+                row_count: 2,
+                ..query()
+            }
+            .truncate_to_limit()
+            .unwrap();
+            assert!(result.rows.is_empty());
+            assert_eq!(result.row_count, 0);
+            assert!(result.truncated);
+            assert!(CommandOutput::encode(&result).is_ok());
+        }
+        let already_truncated = RunQueryOutput {
+            truncated: true,
+            ..query()
+        };
+        assert_eq!(
+            already_truncated.clone().truncate_to_limit().unwrap(),
+            already_truncated
+        );
+    }
+    #[test]
     fn shell_messages_enums_and_plaintexts_round_trip_and_refuse_bad_shapes() {
         let id = uuid::Uuid::nil();
         let data = ShellData {

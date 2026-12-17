@@ -227,3 +227,71 @@ fn plaintext_limit_and_sequence_exhaustion_do_not_reuse_nonces() {
         Err(ShellError::Exhausted)
     ));
 }
+
+#[test]
+fn client_rejects_invalid_server_frames_and_poisoned_receive_state() {
+    for bad in [
+        "ct",
+        "skipped",
+        "reordered",
+        "replayed",
+        "direction",
+        "session",
+        "wrong_type",
+        "malformed",
+        "trailing",
+        "oversized",
+    ] {
+        let (mut client, mut server) = pair();
+        let first = server.seal(&ServerFrame::Exit { code: 0 }).unwrap();
+        let second = server.seal(&ServerFrame::Ack { seq: 0 }).unwrap();
+        let mut altered = first.clone();
+        match bad {
+            "ct" => altered.ct[0] ^= 1,
+            "skipped" => altered.seq = 2,
+            "reordered" => altered = second,
+            "replayed" => {
+                client.open(&first).unwrap();
+            }
+            "direction" => altered.dir = ShellDirection::C2s,
+            "session" => altered.session_id = Uuid::nil(),
+            "wrong_type" | "malformed" | "trailing" | "oversized" => {
+                let mut plaintext = match bad {
+                    "wrong_type" => cbor::to_vec(&ClientFrame::Close).unwrap(),
+                    "malformed" => vec![0xff],
+                    "trailing" => {
+                        let mut encoded = cbor::to_vec(&ServerFrame::Exit { code: 0 }).unwrap();
+                        encoded.push(0);
+                        encoded
+                    }
+                    "oversized" => cbor::to_vec(&ServerFrame::Output {
+                        bytes: vec![0; MAX_SHELL_PLAINTEXT_BYTES],
+                    })
+                    .unwrap(),
+                    _ => unreachable!(),
+                };
+                // Authenticate invalid plaintext with the correct server key to
+                // exercise decoding and size checks independently of GCM failure.
+                server
+                    .send
+                    .key
+                    .seal_in_place_append_tag(
+                        DirectionState::nonce(altered.seq),
+                        aead::Aad::from(server.send.aad(altered.seq)),
+                        &mut plaintext,
+                    )
+                    .unwrap();
+                altered.ct = plaintext;
+            }
+            _ => unreachable!(),
+        }
+        assert!(
+            matches!(client.open(&altered), Err(ShellError::Frame)),
+            "{bad}"
+        );
+        assert!(
+            client.open(&first).is_err(),
+            "{bad}: receive stays poisoned"
+        );
+    }
+}

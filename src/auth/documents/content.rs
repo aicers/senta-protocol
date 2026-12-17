@@ -1958,7 +1958,7 @@ impl CommandAction {
         }
     }
 
-    /// Checks the evidence and script commands' argument rules.
+    /// Checks the argument rules of each command kind.
     fn check_args(&self) -> Result<(), ContentError> {
         let valid = match self {
             Self::CollectFile(args) => (1..=MAX_COLLECT_FILE_BYTES).contains(&args.max_bytes),
@@ -2032,7 +2032,8 @@ impl CommandAction {
 /// `expires_at` is not before `issued_at`; response kinds, every kind but
 /// `diagnose`, live at most fifteen minutes. Evidence arguments keep to
 /// their bounds; `run_script` checks its body hash, leading BOM, parameter
-/// names and values, and execution timeout.
+/// names and values, and execution timeout. Shell and query arguments enforce
+/// the bounds documented on [`OpenShellArgs`] and [`RunQueryArgs`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawCommand", into = "RawCommand")]
 pub struct CommandContent {
