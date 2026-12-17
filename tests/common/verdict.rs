@@ -154,6 +154,103 @@ pub fn cases() -> Vec<(String, EndpointVerdictBody, bool)> {
     let mut unknown_source = sample();
     unknown_source.rule.as_mut().unwrap().source = "future_source".into();
     add("unknown_sender_source", unknown_source);
+    // Check each required verdict field independently so one missing field
+    // cannot hide another missing validation branch.
+    macro_rules! invalid_field {
+        ($name:literal, $base:expr, $field:ident, $value:expr) => {
+            add(
+                $name,
+                EndpointVerdictBody {
+                    $field: $value,
+                    ..$base
+                },
+            );
+        };
+    }
+    invalid_field!("missing_rule", sample(), rule, None);
+    invalid_field!("missing_kind", sample(), matched_kind, None);
+    invalid_field!("missing_matches", sample(), matched_fields, None);
+    invalid_field!("missing_value_truncated", sample(), value_truncated, None);
+    invalid_field!("missing_dedup", sample(), dedup_key, None);
+    invalid_field!("missing_action", sample(), action, None);
+    invalid_field!("unsupported_action", sample(), action, Some("block".into()));
+    invalid_field!("verdict_with_minute", sample(), minute, summary().minute);
+    invalid_field!("summary_missing_minute", summary(), minute, None);
+    invalid_field!("summary_missing_dropped", summary(), dropped, None);
+    invalid_field!("summary_with_kind", summary(), matched_kind, Some(1));
+    invalid_field!(
+        "summary_with_matches",
+        summary(),
+        matched_fields,
+        sample().matched_fields
+    );
+    invalid_field!(
+        "summary_with_value_truncated",
+        summary(),
+        value_truncated,
+        Some(false)
+    );
+    invalid_field!(
+        "summary_with_dedup",
+        summary(),
+        dedup_key,
+        sample().dedup_key
+    );
+    invalid_field!(
+        "summary_with_process_guid",
+        summary(),
+        process_guid,
+        sample().process_guid
+    );
+    invalid_field!(
+        "summary_with_parent_guid",
+        summary(),
+        parent_process_guid,
+        sample().process_guid
+    );
+    invalid_field!(
+        "summary_with_image",
+        summary(),
+        image,
+        Some("cmd.exe".into())
+    );
+    invalid_field!(
+        "summary_with_target",
+        summary(),
+        target_filename,
+        Some("file".into())
+    );
+    invalid_field!("summary_with_sha256", summary(), sha256, Some([0; 32]));
+    invalid_field!("summary_with_event_id", summary(), event_record_id, Some(1));
+    invalid_field!("summary_with_record", summary(), record, sample().record);
+    invalid_field!(
+        "summary_with_record_truncated",
+        summary(),
+        record_truncated,
+        Some(false)
+    );
+    invalid_field!(
+        "summary_with_action",
+        summary(),
+        action,
+        Some("none".into())
+    );
+    add(
+        "orphan_record_truncated",
+        EndpointVerdictBody {
+            record: None,
+            ..sample()
+        },
+    );
+    let mut unknown_summary_source = summary();
+    unknown_summary_source
+        .dropped
+        .as_mut()
+        .unwrap()
+        .first_mut()
+        .unwrap()
+        .source = "future_source".into();
+    add("unknown_summary_source", unknown_summary_source);
     for count in [0, 4_000, 4_001] {
         cases.push((
             format!("summary_counters_{count}"),
