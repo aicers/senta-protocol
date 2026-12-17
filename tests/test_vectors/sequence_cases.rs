@@ -16,8 +16,8 @@ use crate::fixtures::{
 };
 use crate::json::J;
 use crate::model::{
-    Action, Attempt, Category, ChainInput, FORMAT_VERSION, KeysetPosition, SequenceCase,
-    SlotSummary, StateSummary, Step, StepEnv, StepInput, VectorFile,
+    Action, Attempt, Category, ChainInput, DocumentDetails, FORMAT_VERSION, KeysetPosition,
+    SequenceCase, SlotSummary, StateSummary, Step, StepEnv, StepInput, VectorFile,
 };
 use crate::notation::{
     self, enroll_failed, enrolled, execute, keyset_gap, ok, rejected, repeat, tag,
@@ -93,6 +93,7 @@ fn document_env() -> StepEnv {
         now: Some(rfc3339(now())),
         senta_version: Some(SENTA_VERSION.to_owned()),
         attempt: None,
+        apply_error: None,
     }
 }
 
@@ -764,8 +765,185 @@ fn leak_cases(ring: &mut KeyRing) -> Vec<SequenceCase> {
 
 // --- document versions --------------------------------------------------------------------
 
+fn rule_pack_state(
+    verified: Option<u64>,
+    applied: Option<u64>,
+    current: Option<(u64, u64)>,
+    untrusted: bool,
+    status: &str,
+) -> StateSummary {
+    let slot = J::tagged("rule_pack", J::str(GROUP));
+    StateSummary {
+        document_details: Some(DocumentDetails {
+            slot: slot.clone(),
+            current,
+            untrusted,
+            status: status.to_owned(),
+        }),
+        ..slot_state(slot, verified, applied)
+    }
+}
+
+fn version_operation(
+    action: Action,
+    apply_error: Option<&str>,
+    expected: J,
+    state: StateSummary,
+) -> Step {
+    step(
+        action,
+        StepInput::default(),
+        StepEnv {
+            apply_error: apply_error.map(str::to_owned),
+            ..StepEnv::default()
+        },
+        expected,
+        state,
+    )
+}
+
 fn version_cases(ring: &mut KeyRing) -> Vec<SequenceCase> {
     let mut cases = Vec::new();
+
+    let mut seq = Seq::new(ring);
+    seq.enroll_assign_policy();
+    let reference = J::obj([
+        ("recovery_epoch", J::Int(EPOCH)),
+        ("group_id", J::str(GROUP)),
+        ("version", J::Int(10)),
+    ]);
+    let first = seq.sign(Typ::RulePack, &customer_kid(1), &reference);
+    seq.push(receive_document(
+        first,
+        tag("applied"),
+        rule_pack_state(Some(10), Some(10), Some((EPOCH, 10)), false, "normal"),
+    ));
+    let failing = seq.sign(
+        Typ::RulePack,
+        &customer_kid(1),
+        &reference.with("version", J::Int(11)),
+    );
+    let failure = J::tagged(
+        "apply_failed",
+        J::obj([("reason", J::str("compile failed"))]),
+    );
+    let pending = || rule_pack_state(Some(11), Some(10), Some((EPOCH, 10)), false, "pending");
+    let halted = || rule_pack_state(Some(11), Some(10), Some((EPOCH, 10)), false, "halted");
+    let slot = J::tagged("rule_pack", J::str(GROUP));
+    let mut first_failure = receive_document(failing.clone(), failure.clone(), pending());
+    first_failure.env.apply_error = Some("compile failed".to_owned());
+    seq.push(first_failure).push(version_operation(
+        Action::RestartVersions,
+        None,
+        ok(),
+        pending(),
+    ));
+    for attempt in 2..=3 {
+        let state = if attempt == 3 { halted() } else { pending() };
+        seq.push(version_operation(
+            Action::ResumeVersions,
+            Some("compile failed"),
+            J::arr([J::arr([slot.clone(), failure.clone()])]),
+            state.clone(),
+        ))
+        .push(version_operation(
+            Action::RestartVersions,
+            None,
+            ok(),
+            state,
+        ));
+    }
+    seq.push(version_operation(
+        Action::ResumeVersions,
+        None,
+        J::arr([]),
+        halted(),
+    ))
+    .push(receive_document(failing, failure, halted()));
+    let higher = seq.sign(
+        Typ::RulePack,
+        &customer_kid(1),
+        &reference.with("version", J::Int(12)),
+    );
+    let mut pending_higher = receive_document(
+        higher,
+        J::tagged(
+            "apply_failed",
+            J::obj([("reason", J::str("compile failed"))]),
+        ),
+        rule_pack_state(Some(12), Some(10), Some((EPOCH, 10)), false, "pending"),
+    );
+    pending_higher.env.apply_error = Some("compile failed".to_owned());
+    seq.push(pending_higher)
+        .push(version_operation(
+            Action::RestartVersions,
+            None,
+            ok(),
+            rule_pack_state(Some(12), Some(10), Some((EPOCH, 10)), false, "pending"),
+        ))
+        .push(version_operation(
+            Action::ResumeVersions,
+            None,
+            J::arr([J::arr([slot, tag("applied")])]),
+            rule_pack_state(Some(12), Some(12), Some((EPOCH, 12)), false, "normal"),
+        ));
+    cases.push(seq.finish("rule_pack_failures_restart_resume","Rule pack application failures survive restart, halt after three attempts, and a higher pending version resumes successfully."));
+
+    let mut seq = Seq::new(ring);
+    seq.enroll_assign_policy();
+    let slot = J::tagged("rule_pack", J::str(GROUP));
+    let reference = J::obj([
+        ("recovery_epoch", J::Int(EPOCH)),
+        ("group_id", J::str(GROUP)),
+        ("version", J::Int(10)),
+    ]);
+    for (content, result, verified) in [
+        (
+            reference.with("group_id", J::str(OTHER_CUSTOMER)),
+            "wrong_target",
+            None,
+        ),
+        (reference.clone(), "applied", Some(10)),
+        (reference.with("version", J::Int(9)), "stale", Some(10)),
+        (
+            reference
+                .with("pack_sha256", J::str(b64(&[0; 32])))
+                .with("pack_size", J::Int(1))
+                .with("format", J::Int(1))
+                .with("rule_count", J::Int(0))
+                .with("sources", J::arr([]))
+                .with("hog_revision", J::Int(0))
+                .with("record_bodies", J::Bool(false)),
+            "conflict",
+            Some(10),
+        ),
+    ] {
+        let jws = seq.sign(Typ::RulePack, &customer_kid(1), &content);
+        seq.push(receive_document(
+            jws,
+            tag(result),
+            slot_state(slot.clone(), verified, verified),
+        ));
+    }
+    let recovery = seq.keyset(
+        &recovery_kid(INSTALL_ID, 1),
+        &KeysetSpec::of(EPOCH + 1, 1, &[1, 4], 4, &[]),
+    );
+    seq.push(receive_keyset(
+        recovery,
+        tag("applied"),
+        rule_pack_state(None, None, Some((EPOCH, 10)), true, "normal"),
+    ));
+    let old = seq.sign(Typ::RulePack, &customer_kid(1), &reference);
+    seq.push(receive_document(
+        old,
+        tag("epoch_mismatch"),
+        rule_pack_state(None, None, Some((EPOCH, 10)), true, "normal"),
+    ));
+    cases.push(seq.finish(
+        "rule_pack_group_version_epoch",
+        "Rule pack group targeting, monotonic versions, conflict and recovery epoch reset.",
+    ));
 
     let mut seq = Seq::new(ring);
     let version = seq.enroll_assign_policy();

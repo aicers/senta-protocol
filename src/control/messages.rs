@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{
-    DocumentTarget, EnrollOutcome, Hardware, KeyStorage, KeysetPosition, ShellClosed,
-    ShellClosedAck, ShellData, StatusReport,
+    BlobChunk, BlobMissing, BlobRequest, DocumentTarget, EnrollOutcome, Hardware, KeyStorage,
+    KeysetPosition, ShellClosed, ShellClosedAck, ShellData, StatusReport,
 };
 use crate::connection::{Body, DecodeError, EncodeError, Frame, Message, cbor};
 use crate::host::OsInfo;
@@ -21,7 +21,7 @@ pub const BUNDLE_LIMIT: usize = 1024 * 1024;
 /// connection helper as the kinds it handles
 /// ([`ServerConfig::with_known_kinds`](crate::connection::ServerConfig::with_known_kinds),
 /// [`EndpointConfig::with_known_kinds`](crate::connection::EndpointConfig::with_known_kinds)).
-pub const MESSAGE_KINDS: [&str; 13] = [
+pub const MESSAGE_KINDS: [&str; 16] = [
     EnrollRequest::T,
     EnrollResultPoll::T,
     Unenroll::T,
@@ -35,6 +35,9 @@ pub const MESSAGE_KINDS: [&str; 13] = [
     ShellData::T,
     ShellClosed::T,
     ShellClosedAck::T,
+    BlobRequest::T,
+    BlobChunk::T,
+    BlobMissing::T,
 ];
 
 /// An endpoint's request to enroll, to REview.
@@ -424,6 +427,9 @@ control_messages! {
     ShellData => "shell_data",
     ShellClosed => "shell_closed",
     ShellClosedAck => "shell_closed_ack",
+    BlobRequest => "blob_request",
+    BlobChunk => "blob_chunk",
+    BlobMissing => "blob_missing",
 }
 
 /// Why a received envelope is not a control message.

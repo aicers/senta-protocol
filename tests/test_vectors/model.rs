@@ -49,11 +49,13 @@ pub enum Category {
     ActiveList,
     HostState,
     EndpointDepth,
+    Verdict,
+    BlobTransport,
     Shell,
 }
 
 impl Category {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Jws,
         Self::TrustChain,
         Self::Keyset,
@@ -66,6 +68,8 @@ impl Category {
         Self::ActiveList,
         Self::HostState,
         Self::EndpointDepth,
+        Self::Verdict,
+        Self::BlobTransport,
         Self::Shell,
     ];
 
@@ -85,6 +89,8 @@ impl Category {
             Self::ActiveList => "active_list",
             Self::HostState => "host_state",
             Self::EndpointDepth => "endpoint_depth",
+            Self::Verdict => "verdict",
+            Self::BlobTransport => "blob_transport",
             Self::Shell => "shell",
         }
     }
@@ -128,6 +134,9 @@ pub enum ControlMessageType {
     ShellData,
     ShellClosed,
     ShellClosedAck,
+    BlobRequest,
+    BlobChunk,
+    BlobMissing,
 }
 
 /// A case of the `control_cbor` file: one control message body, as its
@@ -279,6 +288,8 @@ pub enum Action {
     ReceiveEnrollResult,
     ReceiveEnrollResultMessage,
     ReceiveDocument,
+    RestartVersions,
+    ResumeVersions,
     ReceiveDocumentsMessage,
     ReceiveCommand,
     FinishCommand,
@@ -309,6 +320,8 @@ pub struct StepInput {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct StepEnv {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apply_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub now: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub senta_version: Option<String>,
@@ -327,6 +340,8 @@ pub struct Attempt {
 /// The state expected after a step. An absent field is not looked at.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StateSummary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_details: Option<DocumentDetails>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keyset: Option<KeysetPosition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -347,6 +362,15 @@ pub struct StateSummary {
         deserialize_with = "present"
     )]
     pub endpoint_id: Option<Option<String>>,
+}
+
+/// Current document and pending-application state, when a case inspects it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentDetails {
+    pub slot: J,
+    pub current: Option<(u64, u64)>,
+    pub untrusted: bool,
+    pub status: String,
 }
 
 /// A key set's (recovery epoch, version).

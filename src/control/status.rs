@@ -37,6 +37,9 @@ pub struct StatusReport {
     /// The response subsystem's state, when supported by the endpoint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response: Option<ResponseStatus>,
+    /// Endpoint verdict state, when supported by the endpoint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule_pack: Option<RulePackStatus>,
     /// The host IP addresses, encoded as IP text; absent means an empty list.
     #[serde(
         default,
@@ -214,4 +217,34 @@ pub struct ResponseStatus {
     pub last_error: Option<String>,
     /// The number of quarantined files.
     pub quarantined_files: u64,
+}
+
+/// The endpoint's rule-pack state and verdict counters.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RulePackStatus {
+    /// The latest verified document version in the current recovery epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_version: Option<u64>,
+    /// The latest applied document version in the current recovery epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applied_version: Option<u64>,
+    /// The SHA-256 of the pack currently used; absent means no verdicts.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "cbor::bytes::option"
+    )]
+    pub pack_sha256: Option<[u8; 32]>,
+    /// The number of rules currently used, or zero when no pack is used.
+    pub rule_count: u64,
+    /// The most recent pack compilation failure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compile_error: Option<String>,
+    /// Verdicts dropped by volume limits and sent in summaries, cumulative
+    /// since the senta service started.
+    pub summarized_verdicts: u64,
+    /// Records sent as undetermined, cumulative since the senta service started.
+    pub undetermined_records: u64,
+    /// Record kinds whose verdict evaluation is currently paused.
+    pub paused_kinds: Vec<u16>,
 }

@@ -58,6 +58,7 @@ const INSTALL_CONFIG_INVALID: &str = "install_config_invalid";
 const SYSMON_STOPPED: &str = "sysmon_stopped";
 const SYSMON_CONFIG_CHANGED: &str = "sysmon_config_changed";
 const TAMPER_REPAIRED: &str = "tamper_repaired";
+const VERDICT_PAUSED: &str = "verdict_paused";
 const MAINTENANCE_MODE: &str = "maintenance_mode";
 const UNEXPECTED_RESTART: &str = "unexpected_restart";
 
@@ -298,6 +299,15 @@ pub enum Problem {
     MaintenanceMode {
         /// When maintenance mode ends, in integer Unix nanoseconds.
         until: Timestamp,
+    },
+    /// Verdict evaluation is paused for a record kind, tagged `verdict_paused`.
+    VerdictPaused {
+        /// The telemetry kind number.
+        kind: u16,
+        /// The start of the pause, in integer Unix nanoseconds.
+        from: Timestamp,
+        /// The end of the pause, in integer Unix nanoseconds.
+        to: Timestamp,
     },
     /// A quarantine staging directory was lost, tagged `quarantine_staging_lost`.
     QuarantineStagingLost {
@@ -593,6 +603,15 @@ struct TargetFields<T> {
 }
 
 #[derive(Serialize, Deserialize)]
+struct VerdictPausedFields {
+    kind: u16,
+    #[serde(with = "cbor::timestamp")]
+    from: Timestamp,
+    #[serde(with = "cbor::timestamp")]
+    to: Timestamp,
+}
+
+#[derive(Serialize, Deserialize)]
 struct UntilFields {
     #[serde(with = "cbor::timestamp")]
     until: Timestamp,
@@ -608,6 +627,18 @@ struct StagingFields<P> {
 impl Serialize for Problem {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let tag = match self {
+            Self::VerdictPaused { kind, from, to } => {
+                return serialize_entry(
+                    serializer,
+                    VERDICT_PAUSED,
+                    &VerdictPausedFields {
+                        kind: *kind,
+                        from: *from,
+                        to: *to,
+                    },
+                );
+            }
+
             Self::QuarantineStagingLost {
                 path,
                 device,
@@ -672,6 +703,7 @@ impl Serialize for Problem {
 
 /// The variants of [`Problem`] with content.
 pub(crate) enum ProblemContent {
+    VerdictPaused,
     QuarantineStagingLost,
     TamperRepaired,
     MaintenanceMode,
@@ -691,6 +723,7 @@ impl Tagged for Problem {
             }
             TAMPER_REPAIRED => return Class::Content(ProblemContent::TamperRepaired),
             MAINTENANCE_MODE => return Class::Content(ProblemContent::MaintenanceMode),
+            VERDICT_PAUSED => return Class::Content(ProblemContent::VerdictPaused),
             SIGNATURE_REJECTED => return Class::Content(ProblemContent::SignatureRejected),
             UNKNOWN_KID => return Class::Content(ProblemContent::UnknownKid),
             KEYSET_GAP => Self::KeysetGap,
@@ -728,6 +761,10 @@ impl Tagged for Problem {
             ProblemContent::TamperRepaired => {
                 let TargetFields { target } = map.next_value::<TargetFields<String>>()?;
                 Self::TamperRepaired { target }
+            }
+            ProblemContent::VerdictPaused => {
+                let VerdictPausedFields { kind, from, to } = map.next_value()?;
+                Self::VerdictPaused { kind, from, to }
             }
             ProblemContent::MaintenanceMode => {
                 let UntilFields { until } = map.next_value()?;

@@ -1,4 +1,4 @@
-//! The content types of the fourteen signed document `typ`s.
+//! The content types of the fifteen signed document `typ`s.
 //!
 //! A content type whose fields stand alone has public fields. One with a
 //! rule across fields, or a list that may not be empty, keeps them private

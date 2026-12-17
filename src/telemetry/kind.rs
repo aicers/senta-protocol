@@ -10,8 +10,9 @@
 //! | 1100–1199 | Linux logs |
 //! | 1200–1299 | macOS |
 //! | 1300–1399 | Host state |
+//! | 1400–1499 | Verdicts |
 //!
-//! Every other number, 0, 256–999 and 1400 and above, belongs to no
+//! Every other number, 0, 256–999 and 1500 and above, belongs to no
 //! family.
 
 use std::ops::RangeInclusive;
@@ -103,6 +104,9 @@ pub const HOST_FIREWALL: u16 = 1312;
 /// Host patch state.
 pub const HOST_PATCH: u16 = 1313;
 
+/// An endpoint rule verdict or verdict summary.
+pub const ENDPOINT_VERDICT: u16 = 1400;
+
 pub(crate) const HOST_STATE_KINDS: RangeInclusive<u16> = 1300..=1399;
 
 const WINDOWS: &[OsFamily] = &[OsFamily::Windows];
@@ -125,6 +129,8 @@ pub enum KindFamily {
     Macos,
     /// Host state, 1300–1399.
     HostState,
+    /// Endpoint verdicts, 1400–1499.
+    Verdict,
 }
 
 /// Returns the family a record kind's number belongs to, or `None` when it
@@ -137,6 +143,7 @@ pub fn family(kind: u16) -> Option<KindFamily> {
         1100..=1199 => Some(KindFamily::LinuxLog),
         1200..=1299 => Some(KindFamily::Macos),
         kind if HOST_STATE_KINDS.contains(&kind) => Some(KindFamily::HostState),
+        1400..=1499 => Some(KindFamily::Verdict),
         _ => None,
     }
 }
@@ -194,7 +201,8 @@ pub fn info(kind: u16) -> Option<KindInfo> {
         | HOST_ROOT_CERTIFICATE
         | HOST_SECURITY_FEATURE
         | HOST_FIREWALL
-        | HOST_PATCH => WINDOWS_LINUX,
+        | HOST_PATCH
+        | ENDPOINT_VERDICT => WINDOWS_LINUX,
         SYSMON_FILE_CREATE_TIME
         | SYSMON_DRIVER_LOAD
         | SYSMON_IMAGE_LOAD

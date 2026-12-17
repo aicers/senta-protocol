@@ -1740,3 +1740,50 @@ fn a_conflict_in_a_list_raises_an_alarm() {
         }]
     );
 }
+
+fn rule_pack(epoch: u64, group: &str, version: u64) -> Doc {
+    Doc {
+        typ: Typ::RulePack,
+        payload: json!({"recovery_epoch":epoch,"group_id":group,"version":version}),
+    }
+}
+
+#[test]
+fn rule_pack_group_versions_failures_and_epoch() {
+    let mut endpoint = Endpoint::assigned(GROUP_A);
+    let slot = Slot::RulePack(id(GROUP_A));
+    assert_eq!(
+        endpoint.result(&rule_pack(1, GROUP_B, 1).jws()),
+        DocumentResult::WrongTarget
+    );
+    endpoint.applied(&rule_pack(1, GROUP_A, 4).jws());
+    assert_eq!(
+        endpoint.result(&rule_pack(1, GROUP_A, 3).jws()),
+        DocumentResult::Stale
+    );
+    let changed = rule_pack(1, GROUP_A, 4).with("record_bodies", json!(true));
+    // A complete, differently encoded empty document conflicts at the same version.
+    let mut reordered = rule_pack(1, GROUP_A, 4);
+    reordered.payload = json!({"recovery_epoch":1,"group_id":GROUP_A,"version":4,"pack_sha256":Hash32::from([0;32]),"pack_size":1,"format":1,"rule_count":0,"sources":[],"hog_revision":0,"record_bodies":false});
+    assert_eq!(endpoint.result(&reordered.jws()), DocumentResult::Conflict);
+    assert_eq!(endpoint.result(&changed.jws()), DocumentResult::SchemaError);
+    endpoint.applier.fail_all = true;
+    let failing = rule_pack(1, GROUP_A, 5).jws();
+    for _ in 0..3 {
+        assert_eq!(endpoint.result(&failing), apply_failed());
+        endpoint.restart();
+    }
+    assert_eq!(endpoint.report(slot).status, halted());
+    endpoint.applier.fail_all = false;
+    endpoint.applied(&rule_pack(1, GROUP_A, 6).jws());
+    endpoint
+        .versions
+        .epoch_changed(EpochChange {
+            old_epoch: 1,
+            new_epoch: 2,
+        })
+        .unwrap();
+    let report = endpoint.report(slot);
+    assert_eq!(versions_of(&report), (None, None));
+    assert!(report.untrusted);
+}

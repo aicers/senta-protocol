@@ -2350,11 +2350,11 @@
     },
     {
       "name": "senta-policy:typ_mismatch",
-      "description": "The header's typ is senta-assign, not the expected senta-policy.",
+      "description": "The header's typ is senta-rule-pack, not the expected senta-policy.",
       "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
       "input": {
-        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWFzc2lnbiIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkifQ.Gf88hds1NLm4vOwD5OflhdTvKy3e9n6O5B35SwoPC6eR6aHQ8uITtWZJLnVNwPCn_anwKgUvr0n40-Q_WPeRDA",
-        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-assign\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxNzY3MzA4NDYwMDAwLCJjb2xsZWN0aW9uX21vZGUiOiJleHRlbmRlZCIsInN5c21vbl9jb25maWdzIjpbeyJvcyI6IndpbmRvd3MiLCJzaGEyNTYiOiJNVVFWb1pXVk81WnVmQVctSW5wbDBkbUw4NVcyRVFfN1ZIRHFFVU15Zzc0Iiwic291cmNlcyI6WyJodHRwczovL2Rpc3QuZXhhbXBsZS9zeXNtb24vd2luZG93cy54bWwiXX0seyJvcyI6ImxpbnV4Iiwic2hhMjU2IjoicmV1WTFaN1BUSkJiYzJXZGR2Zm9sTk1pQXZ6Z0hEUHcydkhTRmdNQVg0QSIsInNvdXJjZXMiOlsiaHR0cHM6Ly9kaXN0LmV4YW1wbGUvc3lzbW9uL2xpbnV4LnhtbCJdfV0sImV4aXN0aW5nX3N5c21vbiI6ImtlZXAiLCJ3aW5kb3dzX3N5c21vbl9wYWNrYWdlIjp7InZlcnNpb24iOiIxNS4xNSIsInNoYTI1NiI6IloxTWRWLUNyUzAtRkZnVFNDVVBnZHk1M0JFSlFybFVSdVlKTnFHb0lDRVUiLCJzaXplIjo0MTk0MzA0LCJzb3VyY2VzIjpbImh0dHBzOi8vZGlzdC5leGFtcGxlL3N5c21vbi9zeXNtb24uemlwIl19LCJmaWVsZF9leGNsdXNpb25zIjp7IjEiOlsiQ29tbWFuZExpbmUiXX0sImF1ZGl0X3NldHRpbmdzIjp7IndpbmRvd3NfbG9jYWxfYXBwbHkiOnRydWUsImxpbnV4X2F1ZGl0ZF9ydWxlcyI6ZmFsc2V9LCJldmVudF9sb2dfY2hhbm5lbHMiOnsiU2VjdXJpdHkiOls0NjI0XX0sInN0YXR1c191aSI6InRyYXkifQ.UNJbOEdXVDrhG4DpN7vta-s5y1Xnuz_ozYRpRQnLuX64iKbUmpH98LoYU9hIq-Z72MzqwbAIiOWaXF_4-AKMCA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
         "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\"}",
         "expected_typ": "senta-policy",
         "trusted_keys": [
@@ -3469,6 +3469,1145 @@
         "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-policy\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
         "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1767308460000,\"collection_mode\":\"extended\",\"sysmon_configs\":[{\"os\":\"windows\",\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]},{\"os\":\"linux\",\"sha256\":\"reuY1Z7PTJBbc2WddvfolNMiAvzgHDPw2vHSFgMAX4A\",\"sources\":[\"https://dist.example/sysmon/linux.xml\"]}],\"existing_sysmon\":\"keep\",\"windows_sysmon_package\":{\"version\":\"15.15\",\"sha256\":\"Z1MdV-CrS0-FFgTSCUPgdy53BEJQrlURuYJNqGoICEU\",\"size\":4194304,\"sources\":[\"https://dist.example/sysmon/sysmon.zip\"]},\"field_exclusions\":{\"1\":[\"CommandLine\"]},\"audit_settings\":{\"windows_local_apply\":true,\"linux_auditd_rules\":false},\"event_log_channels\":{\"Security\":[4624]},\"status_ui\":\"tray\",\"sysmon_config\":{\"sha256\":\"MUQVoZWVO5ZufAW-Inpl0dmL85W2EQ_7VHDqEUMyg74\",\"sources\":[\"https://dist.example/sysmon/windows.xml\"]}}",
         "expected_typ": "senta-policy",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:valid",
+      "description": "A valid senta-rule-pack signed by endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.76pmYWdXEAlI76lkA9qUWZaWgbdsC849SNl7CaZ2_Uzby0fzTePwNnXXk5gspLA9jnEX5-ccXANAZhprY4RuAA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "FrNCBaDYTZQLEGzw1UY7DDUiumhe5QMBrYuLQlAFMdk"
+        }
+      }
+    },
+    {
+      "name": "senta-rule-pack:alg_not_eddsa",
+      "description": "The header's alg is ES256, not EdDSA.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFUzI1NiIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.ulsInoPEOBdnFLuqNs37wxaIyOdWvkzfNDbdSovMhcTgbPDAuZ9EYC_5f8iM_Ci7-mCM8QclpHZQPzTJdSe9BA",
+        "header_json": "{\"alg\":\"ES256\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:typ_mismatch",
+      "description": "The header's typ is senta-assign, not the expected senta-rule-pack.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLWFzc2lnbiIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.SDleFmrfl4Rnm3vLD3ilsNUMPgS91Fj9wSkjuuBlotjia_UhWSCHz4t1k3dlP0unxwOb9ORRJhSQO2qrvW2xCQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-assign\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:crit_header",
+      "description": "The header carries crit.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIiwiY3JpdCI6WyJiNjQiXX0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.sebNl2THDAoJpmVW-OXDgmA4XkpWsZgnCJlhtSPA5TD7i66tawWq2aLHgzym2GpsYWBI4jgmmKWC2zrZnDXgDw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\",\"crit\":[\"b64\"]}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:unknown_header_member",
+      "description": "The header carries a member other than alg, typ and kid.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIiwiZXh0cmEiOiJ2YWx1ZSJ9.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.j_qh5boUGnDCat2SRm51aHLlMocx1Pttrfreu9NfOEhJ8-HXilINau92oI_hKsHhwLU6ez3cteNepDc3U0rrDw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\",\"extra\":\"value\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:unknown_content_field",
+      "description": "The content carries a field its schema does not define.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2UsInVua25vd25fZmllbGQiOiJ2YWx1ZSJ9.0aQSPIC7QpWYSZ4PPEWG8vaaS910oibg3U2663yR2YnB5TAA3eIDIGt8qXHwkNuo39JSDcORniaBhJqPUjCPBQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false,\"unknown_field\":\"value\"}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:missing_content_field",
+      "description": "The content lacks its required field recovery_epoch.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJncm91cF9pZCI6IjE2ZmQyNzA2LThiYWYtNDMzYi04MmViLThjN2ZhZGE4NDdkYSIsInZlcnNpb24iOjEsInBhY2tfc2hhMjU2IjoiQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVSIsInBhY2tfc2l6ZSI6MSwiZm9ybWF0IjoxLCJydWxlX2NvdW50IjowLCJzb3VyY2VzIjpbeyJzb3VyY2UiOiJzaWdtYV9ocSIsInNvdXJjZV92ZXJzaW9uIjoiMSIsImNvbnZlcnRlcl92ZXJzaW9uIjoiMSIsImFwcGxpZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiJ9XSwiaG9nX3JldmlzaW9uIjowLCJyZWNvcmRfYm9kaWVzIjpmYWxzZX0.9c4Rg0pjsWd5FgC8pT4XspFWKS7wQll16r9_MWgIbmLfuf-NN2ORJjs4qf0GawWNAxyxZSJ2I0-D2pjRW64vCQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:duplicate_content_key",
+      "description": "The content writes its field recovery_epoch twice.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2UsInJlY292ZXJ5X2Vwb2NoIjoxfQ.p71k6ZCRr6Fe6SBRj_HRtdZ9HyHvVs-VfrT1pe2DRCrDl4AbNhRcIRe__wLBeP1S0ux4tnyi7ch1dKFFs8yoAA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false,\"recovery_epoch\":1}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:integer_2_pow_53",
+      "description": "The content's version is 2^53, one above the largest integer accepted.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjo5MDA3MTk5MjU0NzQwOTkyLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.XF1OjWV5_DCv4l_IRmcgt8f4O5lc00XdllLv5NVgrBCeDPSWWsR4hIWWEKA7iBaQEWcPrR7KW3cv4J59a5KvBQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":9007199254740992,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:signature_bit_flipped",
+      "description": "The valid document with the lowest bit of the first signature byte flipped.",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.7qpmYWdXEAlI76lkA9qUWZaWgbdsC849SNl7CaZ2_Uzby0fzTePwNnXXk5gspLA9jnEX5-ccXANAZhprY4RuAA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "bad_signature"
+    },
+    {
+      "name": "senta-rule-pack:json_serialization",
+      "description": "The valid document in the flattened JWS JSON serialization.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "{\"protected\":\"eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0\",\"payload\":\"eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9\",\"signature\":\"76pmYWdXEAlI76lkA9qUWZaWgbdsC849SNl7CaZ2_Uzby0fzTePwNnXXk5gspLA9jnEX5-ccXANAZhprY4RuAA\"}",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:wrong_key_class",
+      "description": "Signed by install-acme:1, a kind of key senta-rule-pack does not allow.",
+      "signed_by": "install-acme:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6Imluc3RhbGwtYWNtZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.sKOH7hmwPLxguxNNSdh1kiR94fCKGhfo9vx5ndWjl3gI7aHloxy25UKuxUeYDcfsX2UM5vrImsqmwv7I7pfUDQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"install-acme:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "wrong_key_class"
+    },
+    {
+      "name": "senta-rule-pack:empty",
+      "description": "Empty document pauses verdicts.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxfQ.PWhjhvDKUJP2guIOgo7_zsH-mfFbwLRsg-fKVsuP73sn3Q5y60u64rZX27GM07v5n95nJtMgbStWT8ZIeAOXDw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "2RWMeDQcG6y1LMectzCK0_cfLwNVirO-O8rdueZ7ugk"
+        }
+      }
+    },
+    {
+      "name": "senta-rule-pack:size_min",
+      "description": "Rule pack inclusive bounds.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.76pmYWdXEAlI76lkA9qUWZaWgbdsC849SNl7CaZ2_Uzby0fzTePwNnXXk5gspLA9jnEX5-ccXANAZhprY4RuAA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "FrNCBaDYTZQLEGzw1UY7DDUiumhe5QMBrYuLQlAFMdk"
+        }
+      }
+    },
+    {
+      "name": "senta-rule-pack:size_max",
+      "description": "Rule pack inclusive bounds.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjgzODg2MDgsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.1i2fZPyYWFd2wdiNMk7XLh-audtAFnqQYQ3R-gquEwuHN5nvKOCrVnSHdgJ4tjs_qaCHqQuefsjI7Hx_RVQFBw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":8388608,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "4KA2mpTcnflJPSqrJJyWWInjW_IHeyyHUAvMAduj6kA"
+        }
+      }
+    },
+    {
+      "name": "senta-rule-pack:size_zero",
+      "description": "Rule pack inclusive bounds.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjAsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.eHFEOWnL-j0mNNY-sbbj2-jZvVfGpCJtaNE-Z9IGrp385dRCv7P9kLwTP4EyTsr37vJqexy9m3Ocj57BNFylBg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":0,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:size_over",
+      "description": "Rule pack inclusive bounds.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjgzODg2MDksImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.ARMYg8_6U43bX2RAsYcaxTalMAgQWEBM6ToD8bYjEDbMYB6i5P7FM9RqyhZcbQgD8AeGIYUz0ZFfFO6gIPcPCQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":8388609,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:count_zero",
+      "description": "Rule pack inclusive bounds.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.76pmYWdXEAlI76lkA9qUWZaWgbdsC849SNl7CaZ2_Uzby0fzTePwNnXXk5gspLA9jnEX5-ccXANAZhprY4RuAA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "FrNCBaDYTZQLEGzw1UY7DDUiumhe5QMBrYuLQlAFMdk"
+        }
+      }
+    },
+    {
+      "name": "senta-rule-pack:count_max",
+      "description": "Rule pack inclusive bounds.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6NDAwMCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.vXmIecKz1agY29VtQveUlehnE1ohQ7RXiY0A4lfcg_mkcY6425H__BXytKz2QHIWAdmmr4HMFh93g5J44YXuDw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":4000,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": {
+        "verified": {
+          "payload_sha256": "_Gaszu512kiNVYd1d2Qx9fmvBFWIDYqDR_CBFQIntFU"
+        }
+      }
+    },
+    {
+      "name": "senta-rule-pack:count_over",
+      "description": "Rule pack inclusive bounds.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6NDAwMSwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.OZq7OD7aCBmSQlmbw6xE4k5j0uTXyzAjUF0enbp1ZCeQjlZEmAJBPoAfmhvxcD6D0zzdIdUplXIdzi10hDwYCg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":4001,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:format_unsupported",
+      "description": "Rule pack inclusive bounds.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MiwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.pTfxI1sS6Xg7EHWkt1dYAd4gV0aV7ILVotssmLS7IVywvYpEk28L6qr-nnyi-cD4R6dnTqKmAFTQlrlRTSKjDg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":2,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:pack_sha256",
+      "description": "One of seven pack fields is missing.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.cDSFEHX8jVehtcNIGueui6cKJx-19WCwEFg4XkrKbLuLIH3FlS1HfmpMIcz1t9ZfA2a6N9P6eIa_vI_ye7WODQ",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:null_sha",
+      "description": "Explicit null is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6bnVsbCwicGFja19zaXplIjoxLCJmb3JtYXQiOjEsInJ1bGVfY291bnQiOjAsInNvdXJjZXMiOlt7InNvdXJjZSI6InNpZ21hX2hxIiwic291cmNlX3ZlcnNpb24iOiIxIiwiY29udmVydGVyX3ZlcnNpb24iOiIxIiwiYXBwbGllZF9hdCI6IjIwMjYtMDEtMDFUMDA6MDA6MDBaIn1dLCJob2dfcmV2aXNpb24iOjAsInJlY29yZF9ib2RpZXMiOmZhbHNlfQ.Nc0pIuKH0mLLCxYJCCA1cR40EEZG8wo0SV81Nl8B4Wlpn1DXI6D5R40p6iw5aE0ASu1F4lozcDwDCY8p1tW0Cw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":null,\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:pack_size",
+      "description": "One of seven pack fields is missing.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJmb3JtYXQiOjEsInJ1bGVfY291bnQiOjAsInNvdXJjZXMiOlt7InNvdXJjZSI6InNpZ21hX2hxIiwic291cmNlX3ZlcnNpb24iOiIxIiwiY29udmVydGVyX3ZlcnNpb24iOiIxIiwiYXBwbGllZF9hdCI6IjIwMjYtMDEtMDFUMDA6MDA6MDBaIn1dLCJob2dfcmV2aXNpb24iOjAsInJlY29yZF9ib2RpZXMiOmZhbHNlfQ.CzA4pK1rLPKR-LmI75kkxYcQKIhA60ye2zUMH9pUZRXKdn3BfQex5fYhSi2XY673tpjPsWiuX93_0Tw2C-aqBA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:null_size",
+      "description": "Explicit null is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOm51bGwsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.qpeLSJddoBYJ-O2HErpCyMd6Q6oFEZubFFREXaRpykl1Tn__Kp8f8C7OQjOx7F74EIysvZmhvE2axoHpISaOBA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":null,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:format",
+      "description": "One of seven pack fields is missing.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsInJ1bGVfY291bnQiOjAsInNvdXJjZXMiOlt7InNvdXJjZSI6InNpZ21hX2hxIiwic291cmNlX3ZlcnNpb24iOiIxIiwiY29udmVydGVyX3ZlcnNpb24iOiIxIiwiYXBwbGllZF9hdCI6IjIwMjYtMDEtMDFUMDA6MDA6MDBaIn1dLCJob2dfcmV2aXNpb24iOjAsInJlY29yZF9ib2RpZXMiOmZhbHNlfQ.5lOi-Bs-EbpBBA5DIyxbSsnyVJMy5RemDTnYTOLkhTM_1AwM878uqLn4TTgRzKDSL_bh2VcKc_AeCTnyRZxJCw",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:null_format",
+      "description": "Explicit null is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6bnVsbCwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.nQ9NHstRRp2-NADQUeV6uuMVIyp7kW__d-YArDolWfUlFJcrXQQmAWW83M_xCVAne2CMuC567xzS6j94RTjQAg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":null,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:rule_count",
+      "description": "One of seven pack fields is missing.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.IA4sJdaoNANVAjwQiL6wOqZwQau4FN28rMEp9FznYYy2vOXYcKiCWVhHymLv-w_JCUpysdsFHmqm0VOyu6XWBA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:null_count",
+      "description": "Explicit null is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6bnVsbCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.SyXJivfVErVN8pu7xeC1-yzHBlYWpPzrSebFll8GCgTVEQ_RFrmGSGhpYJEbrpu6OWCNeYzINv4_4x6VPwaQCg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":null,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:sources",
+      "description": "One of seven pack fields is missing.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwiaG9nX3JldmlzaW9uIjowLCJyZWNvcmRfYm9kaWVzIjpmYWxzZX0.cMJcNOsY8HPDmNggsyPmW4bI2Rr2geB_rSM73GqVZi1covAuKQK_8jzSW7VST0tgXEYa2flUwZ8zy8Sg5TEZBA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:null_sources",
+      "description": "Explicit null is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6bnVsbCwiaG9nX3JldmlzaW9uIjowLCJyZWNvcmRfYm9kaWVzIjpmYWxzZX0.MUPsL0Wnmd2-G3vJKzfF_VvUTWKUYPRYayvPtvC0z0V0Y8qf7qDh8VTxABESq8XBwiUT27TyZAZki6BHlv63Ag",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":null,\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:hog_revision",
+      "description": "One of seven pack fields is missing.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sInJlY29yZF9ib2RpZXMiOmZhbHNlfQ.kxNtxdFFA-VXotGK5sZeQviE2KKvphTC-itiQ_W_bgZuZfCbvSxKT2fElhiiUwtYel4hRMGbGuOoCluk3OTOAg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:null_revision",
+      "description": "Explicit null is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6bnVsbCwicmVjb3JkX2JvZGllcyI6ZmFsc2V9.xh5j4qdNaApzZpJWDW7XL5_OGFskLRUdZGnyv_iI7za3qJbXa84NjeevluVvY72O_9nRiiEcQeDH_r_FcaSGCA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":null,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:record_bodies",
+      "description": "One of seven pack fields is missing.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MH0.aNqiBvplqh2C3ckI64phdUHZkjqh4aJ4AXA4U_N-7-SJbpw4TeSa7IFHall2garj-F3A_RqVp5YKOIE7veSIDg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:null_bodies",
+      "description": "Explicit null is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoic2lnbWFfaHEiLCJzb3VyY2VfdmVyc2lvbiI6IjEiLCJjb252ZXJ0ZXJfdmVyc2lvbiI6IjEiLCJhcHBsaWVkX2F0IjoiMjAyNi0wMS0wMVQwMDowMDowMFoifV0sImhvZ19yZXZpc2lvbiI6MCwicmVjb3JkX2JvZGllcyI6bnVsbH0.BoRFFsvQI3E4w01ScsNXqjMmrQKGo5ndnssyxgec3lwrrjclNhoEQbi66KXvnxeorMi1dSoG0R9oye2VhM1KDA",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"sigma_hq\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":null}",
+        "expected_typ": "senta-rule-pack",
+        "trusted_keys": [
+          {
+            "kid": "vendor-release-1",
+            "kind": "vendor"
+          },
+          {
+            "kid": "install-acme:1",
+            "kind": "install_signing"
+          },
+          {
+            "kid": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+            "kind": "customer"
+          },
+          {
+            "kid": "recovery-acme:1",
+            "kind": "recovery"
+          }
+        ],
+        "revoked_kids": []
+      },
+      "expected": "schema_error"
+    },
+    {
+      "name": "senta-rule-pack:unknown_source",
+      "description": "Unknown source is rejected.",
+      "signed_by": "endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1",
+      "input": {
+        "jws": "eyJhbGciOiJFZERTQSIsInR5cCI6InNlbnRhLXJ1bGUtcGFjayIsImtpZCI6ImVuZHBvaW50LTBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZToxIn0.eyJyZWNvdmVyeV9lcG9jaCI6MSwiZ3JvdXBfaWQiOiIxNmZkMjcwNi04YmFmLTQzM2ItODJlYi04YzdmYWRhODQ3ZGEiLCJ2ZXJzaW9uIjoxLCJwYWNrX3NoYTI1NiI6IkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVVGQlFVRkJRVUZCUVUiLCJwYWNrX3NpemUiOjEsImZvcm1hdCI6MSwicnVsZV9jb3VudCI6MCwic291cmNlcyI6W3sic291cmNlIjoidW5rbm93biIsInNvdXJjZV92ZXJzaW9uIjoiMSIsImNvbnZlcnRlcl92ZXJzaW9uIjoiMSIsImFwcGxpZWRfYXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiJ9XSwiaG9nX3JldmlzaW9uIjowLCJyZWNvcmRfYm9kaWVzIjpmYWxzZX0.AqDs_WBqKNw7Mj4tq2rvejKssJ1I5B8ylPxq42i4goKqVlOxEkLQcmPxu9F4BLLYIBekqKV_qy3iQX7p-r3kAg",
+        "header_json": "{\"alg\":\"EdDSA\",\"typ\":\"senta-rule-pack\",\"kid\":\"endpoint-0f8fad5b-d9cb-469f-a165-70867728950e:1\"}",
+        "payload_json": "{\"recovery_epoch\":1,\"group_id\":\"16fd2706-8baf-433b-82eb-8c7fada847da\",\"version\":1,\"pack_sha256\":\"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU\",\"pack_size\":1,\"format\":1,\"rule_count\":0,\"sources\":[{\"source\":\"unknown\",\"source_version\":\"1\",\"converter_version\":\"1\",\"applied_at\":\"2026-01-01T00:00:00Z\"}],\"hog_revision\":0,\"record_bodies\":false}",
+        "expected_typ": "senta-rule-pack",
         "trusted_keys": [
           {
             "kid": "vendor-release-1",

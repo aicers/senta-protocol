@@ -171,6 +171,8 @@ pub struct ProcessKey {
 /// byte strings without checking their size; typed decoding enforces the
 /// target integer type's range. Tags on entries participate in equality,
 /// so otherwise identical tagged and untagged entries compare unequal.
+/// Serde serialization supports embedding the map in verdict evidence, but
+/// returns an error for `undefined`, which serde cannot represent.
 /// `undefined` is kept apart from `null`: [`RecordBody::decode`] refuses
 /// it wherever [`cbor::from_slice`] would, an optional field included, and
 /// [`Record::to_bytes`] writes it back as `undefined`.
@@ -194,6 +196,34 @@ impl RecordBody {
             Ok(_) => Err(EncodeError::new("a record body must serialize as a map")),
             Err(error) => Err(EncodeError::new(format!("record body: {error}"))),
         }
+    }
+
+    pub(super) fn verdict_record(schema: u16, body: &Self) -> Self {
+        Self {
+            entries: vec![
+                (
+                    BodyValue::Text("schema".into()),
+                    BodyValue::Unsigned(u128::from(schema)),
+                ),
+                (
+                    BodyValue::Text("body".into()),
+                    BodyValue::Map(body.entries.clone()),
+                ),
+            ],
+        }
+    }
+
+    pub(super) fn encoded_len(&self) -> Result<usize, EncodeError> {
+        let mut bytes = Vec::new();
+        write_map(&mut bytes, &self.entries)?;
+        Ok(bytes.len())
+    }
+
+    pub(super) fn insert_record(&mut self, record: Self) {
+        self.entries.push((
+            BodyValue::Text("record".into()),
+            BodyValue::Map(record.entries),
+        ));
     }
 
     /// Decodes the body's entries into a kind's body type.
@@ -409,6 +439,48 @@ impl<'de> Visitor<'de> for BodyValueVisitor {
             entries.push(entry);
         }
         Ok(BodyValue::Map(entries))
+    }
+}
+
+impl Serialize for RecordBody {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serialize_body_map(&self.entries, serializer)
+    }
+}
+
+fn serialize_body_map<S: Serializer>(
+    entries: &[(BodyValue, BodyValue)],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    use serde::ser::SerializeMap as _;
+    let mut map = serializer.serialize_map(Some(entries.len()))?;
+    for (key, value) in entries {
+        map.serialize_entry(key, value)?;
+    }
+    map.end()
+}
+
+impl Serialize for BodyValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Tagged(tag, value) => {
+                ciborium::tag::Captured(Some(*tag), value).serialize(serializer)
+            }
+            Self::Unsigned(value) => serializer.serialize_u128(*value),
+            Self::Negative(value) => serializer.serialize_i128(*value),
+            Self::Bytes(bytes) => serializer.serialize_bytes(bytes),
+            Self::Text(text) => serializer.serialize_str(text),
+            Self::Array(items) => items.serialize(serializer),
+            Self::Map(entries) => serialize_body_map(entries, serializer),
+            Self::Float(value) => serializer.serialize_f64(*value),
+            Self::Bool(value) => serializer.serialize_bool(*value),
+            Self::Null => serializer.serialize_unit(),
+            // Serde has no undefined value; refusing avoids silently changing
+            // received evidence to null when embedding it in a new verdict.
+            Self::Undefined => Err(serde::ser::Error::custom(
+                "cannot serialize CBOR undefined through serde",
+            )),
+        }
     }
 }
 

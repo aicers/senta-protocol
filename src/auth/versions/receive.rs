@@ -57,8 +57,8 @@ impl Receipt {
 }
 
 impl<S: VersionStore> DocumentVersions<S> {
-    /// Receives one `senta-policy`, `senta-assign`, `senta-addresses` or
-    /// `senta-update` JWS, and applies it with `applier` if it is to be.
+    /// Receives one `senta-policy`, `senta-assign`, `senta-addresses`,
+    /// `senta-update` or `senta-rule-pack` JWS, and applies it with `applier` if it is to be.
     ///
     /// `trust` must be the endpoint's current trust state, **already
     /// stored**; `now` is the endpoint's own clock and `senta_version` the
@@ -70,13 +70,13 @@ impl<S: VersionStore> DocumentVersions<S> {
     /// whatever the result. Then the first of these to hold decides the
     /// result:
     ///
-    /// 1. The header's `typ` is none of the four: `SchemaError`. The JWS
+    /// 1. The header's `typ` is none of the five: `SchemaError`. The JWS
     ///    fails verification by its `typ`'s `verify_<typ>` against `trust`:
     ///    that failure's result.
     /// 2. Its `recovery_epoch` is not that of `trust`: `EpochMismatch`.
     /// 3. It is not addressed to this endpoint: `WrongTarget`. An
     ///    assignment or an endpoint update must name the endpoint's own id,
-    ///    so neither is taken before the endpoint has one; a policy or a
+    ///    so neither is taken before the endpoint has one; a policy, rule pack or a
     ///    group update must name the group of the `senta-assign` applied in
     ///    the current recovery epoch, so neither is taken before one is.
     /// 4. Against the slot's verified version V, its version v is below V:

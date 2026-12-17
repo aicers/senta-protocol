@@ -1,5 +1,5 @@
 //! Tests of `senta_protocol::auth::documents`: the content types of the
-//! fourteen `typ`s, their verification and pre-verification reading, and the
+//! fifteen `typ`s, their verification and pre-verification reading, and the
 //! validity window.
 #![cfg(all(feature = "auth", feature = "test-util"))]
 
@@ -26,7 +26,8 @@ use senta_protocol::auth::documents::{
     inspect_install_config, inspect_keyset, inspect_recovery_key, part_size, verify_addresses,
     verify_assign, verify_command, verify_deployment_cert, verify_enroll, verify_enroll_result,
     verify_evidence, verify_install_config, verify_keyset, verify_policy, verify_recovery_key,
-    verify_self_signed_keyset, verify_shell_close, verify_shell_open, verify_update,
+    verify_rule_pack, verify_self_signed_keyset, verify_shell_close, verify_shell_open,
+    verify_update,
 };
 use senta_protocol::auth::evidence::{EndpointKey, SignEvidenceError, sign_evidence};
 use senta_protocol::auth::jws::strict::{
@@ -195,7 +196,7 @@ fn break_signature(jws: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Dispatch over the fourteen typs
+// Dispatch over the fifteen typs
 // ---------------------------------------------------------------------------
 
 /// What a successful verification gives, with the content as JSON.
@@ -227,6 +228,7 @@ fn verify_typ(typ: Typ, jws: &str, source: &Source) -> Result<Outcome, DocumentE
         Typ::Enroll => outcome!(verify_enroll(jws, source)),
         Typ::EnrollResult => outcome!(verify_enroll_result(jws, source)),
         Typ::Policy => outcome!(verify_policy(jws, source)),
+        Typ::RulePack => outcome!(verify_rule_pack(jws, source)),
         Typ::Assign => outcome!(verify_assign(jws, source)),
         Typ::Addresses => outcome!(verify_addresses(jws, source)),
         Typ::Update => outcome!(verify_update(jws, source)),
@@ -342,6 +344,9 @@ fn valid(typ: Typ) -> Value {
             "token_id": TOKEN,
             "attempt_id": ATTEMPT,
         }),
+        Typ::RulePack => {
+            json!({"recovery_epoch":1,"version":1,"group_id":GROUP,"pack_sha256":b64(&[5;32]),"pack_size":1,"format":1,"rule_count":0,"sources":[{"source":"sigma_hq","source_version":"1","converter_version":"1","applied_at":T0}],"hog_revision":0,"record_bodies":false})
+        }
         Typ::Policy => json!({
             "recovery_epoch": 2,
             "group_id": GROUP,
@@ -836,6 +841,12 @@ fn typed(typ: Typ) -> Value {
         Typ::RecoveryKey => to_value(&recovery_key_content()),
         Typ::Enroll => to_value(&enroll_content()),
         Typ::EnrollResult => to_value(&enroll_result_content()),
+        Typ::RulePack => to_value(
+            &strict::from_slice::<senta_protocol::auth::documents::RulePackContent>(
+                &serde_json::to_vec(&valid(typ)).unwrap(),
+            )
+            .unwrap(),
+        ),
         Typ::Policy => to_value(&policy_content()),
         Typ::Assign => to_value(&assign_content()),
         Typ::Addresses => to_value(&addresses_content()),
@@ -4612,6 +4623,110 @@ fn sign_evidence_refuses_a_foreign_endpoint_key() {
         assert_eq!(
             sign_evidence(key, &content),
             Err(SignEvidenceError::KeyMismatch)
+        );
+    }
+}
+
+#[test]
+fn rule_pack_boundaries_and_complete_fields() {
+    let typ = Typ::RulePack;
+    for (size, count) in [(1, 0), (8_388_608, 4_000)] {
+        let v = edited(typ, |v| {
+            v["pack_size"] = json!(size);
+            v["rule_count"] = json!(count);
+        });
+        assert_value_accepted(typ, &v, "inclusive bounds");
+    }
+    for (field, value) in [
+        ("pack_size", 0),
+        ("pack_size", 8_388_609),
+        ("rule_count", 4_001),
+        ("format", 2),
+    ] {
+        assert_value_rejected(typ, &edited(typ, |v| v[field] = json!(value)), field);
+    }
+    assert_value_rejected(
+        typ,
+        &edited(typ, |v| v["sources"][0]["source"] = json!("unknown")),
+        "unknown source",
+    );
+    let fields = [
+        "pack_sha256",
+        "pack_size",
+        "format",
+        "rule_count",
+        "sources",
+        "hog_revision",
+        "record_bodies",
+    ];
+    let mut empty = valid(typ);
+    for field in fields {
+        empty.as_object_mut().unwrap().remove(field);
+    }
+    assert_value_accepted(typ, &empty, "empty pack");
+    for field in fields {
+        let mut partial = valid(typ);
+        partial.as_object_mut().unwrap().remove(field);
+        assert_value_rejected(typ, &partial, "partial pack");
+    }
+}
+
+#[test]
+fn rule_pack_public_constructor_and_source_cbor() {
+    use senta_protocol::auth::documents::{RulePackContent, RulePackSource};
+    let parsed: RulePackContent =
+        strict::from_slice(&serde_json::to_vec(&valid(Typ::RulePack)).unwrap()).unwrap();
+    let built = RulePackContent::new(
+        parsed.recovery_epoch,
+        parsed.group_id,
+        parsed.version,
+        parsed.pack().cloned(),
+    )
+    .unwrap();
+    let signed = sign(Typ::RulePack, &serde_json::to_vec(&built).unwrap());
+    assert_eq!(
+        verify_rule_pack(&signed, &source()).unwrap().into_content(),
+        built
+    );
+    let empty =
+        RulePackContent::new(parsed.recovery_epoch, parsed.group_id, parsed.version, None).unwrap();
+    let signed = sign(Typ::RulePack, &serde_json::to_vec(&empty).unwrap());
+    assert_eq!(
+        verify_rule_pack(&signed, &source()).unwrap().into_content(),
+        empty
+    );
+    let provenance: &RulePackSource = parsed.pack().unwrap().sources.first().unwrap();
+    let mut encoded = Vec::new();
+    ciborium::into_writer(provenance, &mut encoded).unwrap();
+    let decoded: RulePackSource = ciborium::from_reader(encoded.as_slice()).unwrap();
+    assert_eq!(&decoded, provenance);
+    let map: ciborium::Value = ciborium::from_reader(encoded.as_slice()).unwrap();
+    assert!(map.as_map().unwrap().iter().any(|(key,value)|key.as_text()==Some("applied_at") && value.as_integer().is_some()));
+}
+
+#[test]
+fn rule_pack_source_strict_json_forms() {
+    for bad in [json!(""), json!(null), json!({"sigma_hq":null})] {
+        assert_value_rejected(
+            Typ::RulePack,
+            &edited(Typ::RulePack, |v| v["sources"][0]["source"] = bad.clone()),
+            "source must be known string",
+        );
+    }
+    for field in ["source_version", "converter_version"] {
+        assert_value_rejected(
+            Typ::RulePack,
+            &edited(Typ::RulePack, |v| v["sources"][0][field] = json!("")),
+            "nonempty source revisions",
+        );
+    }
+    for bad in [json!("2026-01-01T00:00:00+00:00"), json!(1), json!(null)] {
+        assert_value_rejected(
+            Typ::RulePack,
+            &edited(Typ::RulePack, |v| {
+                v["sources"][0]["applied_at"] = bad.clone()
+            }),
+            "UTC string ending Z",
         );
     }
 }

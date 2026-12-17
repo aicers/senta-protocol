@@ -1205,7 +1205,9 @@ fn kind_families_by_range() {
         (1299, Some(KindFamily::Macos)),
         (1300, Some(KindFamily::HostState)),
         (1399, Some(KindFamily::HostState)),
-        (1400, None),
+        (1400, Some(KindFamily::Verdict)),
+        (1499, Some(KindFamily::Verdict)),
+        (1500, None),
         (65_535, None),
     ] {
         assert_eq!(kind::family(number), family, "{number}");
@@ -1213,11 +1215,11 @@ fn kind_families_by_range() {
 }
 
 #[test]
-fn kind_registry_lists_the_e1_kinds() {
+fn kind_registry_lists_the_defined_kinds() {
     use OsFamily::{Linux, Windows};
 
     let both = [Windows, Linux];
-    let table: [(u16, u16, &[OsFamily]); 41] = [
+    let table: [(u16, u16, &[OsFamily]); 42] = [
         (kind::SYSMON_PROCESS_CREATE, 1, &both),
         (kind::SYSMON_FILE_CREATE_TIME, 2, &[Windows]),
         (kind::SYSMON_NETWORK_CONNECT, 3, &both),
@@ -1259,6 +1261,7 @@ fn kind_registry_lists_the_e1_kinds() {
         (kind::HOST_SECURITY_FEATURE, 1311, &both),
         (kind::HOST_FIREWALL, 1312, &both),
         (kind::HOST_PATCH, 1313, &both),
+        (kind::ENDPOINT_VERDICT, 1400, &both),
     ];
     for (constant, number, os) in table {
         assert_eq!(constant, number);
@@ -1269,7 +1272,7 @@ fn kind_registry_lists_the_e1_kinds() {
         assert_eq!(info.schema(), 1, "{number}");
     }
     let defined: BTreeSet<u16> = table.iter().map(|(number, _, _)| *number).collect();
-    assert_eq!(defined.len(), 41);
+    assert_eq!(defined.len(), 42);
     for number in 0..=u16::MAX {
         assert_eq!(
             kind::info(number).is_some(),
@@ -1354,4 +1357,20 @@ fn depth_process_keys_are_refused_only_when_sending() {
         assert!(record.validate().is_ok());
         assert!(record.to_bytes().is_ok());
     }
+}
+
+#[test]
+fn nested_body_serialization_preserves_tags_and_refuses_undefined() {
+    // {"x": tag(42, h'0102'), "y": [1, -1]}.
+    let encoded = [
+        0xa2, 0x61, b'x', 0xd8, 42, 0x42, 1, 2, 0x61, b'y', 0x82, 1, 0x20,
+    ];
+    let body: RecordBody = cbor::from_slice(&encoded).unwrap();
+    let serialized = cbor::to_vec(&body).unwrap();
+    assert_eq!(serialized, encoded);
+    assert_eq!(cbor::from_slice::<RecordBody>(&serialized).unwrap(), body);
+    // An open body may retain undefined, but serde cannot encode it. It
+    // must fail explicitly rather than silently replacing evidence by null.
+    let undefined: RecordBody = cbor::from_slice(&[0xa1, 0x61, b'x', 0xf7]).unwrap();
+    assert!(cbor::to_vec(&undefined).is_err());
 }

@@ -5,7 +5,7 @@ of this crate: JWS verification, the install configuration trust chain,
 the key set, document version and command state machines, enrollment
 results and the hardware identifier hash; and for the CBOR encoding of
 control messages, the active list's updates, host-state snapshots
-and endpoint collection-depth bodies.
+endpoint collection-depth bodies and endpoint verdicts.
 A signer, a verifier, an encoder or a decoder written in another language
 reads them to check that it follows the same rules as the crate: it builds the
 same
@@ -38,7 +38,7 @@ Each file holds one category, named by the file name without `.json`:
 
 | File | Category |
 | --- | --- |
-| `jws.json` | JWS verification of the fourteen `typ`s |
+| `jws.json` | JWS verification of the fifteen `typ`s |
 | `trust_chain.json` | install configuration trust chain |
 | `keyset.json` | key set rotation, recovery and catch-up |
 | `leak.json` | a leaked customer key, before and after recovery |
@@ -50,6 +50,8 @@ Each file holds one category, named by the file name without `.json`:
 | `active_list.json` | CBOR of the active list's updates |
 | `host_state.json` | host-state snapshot bodies and content hashes |
 | `endpoint_depth.json` | Sysmon, AMSI and ETW collection-depth bodies |
+| `verdict.json` | verdicts, summaries and sender boundaries |
+| `blob_transport.json` | blob sender bounds and standing admission |
 | `shell.json` | hybrid handshake, directional keys and protected shell frames |
 
 There are no subdirectories, and no file here other than the JSON
@@ -85,7 +87,7 @@ again gives the same bytes.
 - Field names are snake_case.
 - Bytes are unpadded base64url (RFC 4648 section 5, no `=`), except in
   `control_cbor.json`, `active_list.json`, `host_state.json` and
-  `endpoint_depth.json`, which write
+  `endpoint_depth.json` and `verdict.json`, which write
   bytes in standard base64 (see their section).
 - Times are RFC 3339 UTC strings, such as `2026-01-02T00:00:00Z`.
 - UUIDs are lowercase hyphenated strings.
@@ -254,7 +256,7 @@ of one JSON object.
 
 ### Cases
 
-Each of the fourteen `typ`s has these cases, named `<typ>:<case>`:
+Each of the fifteen `typ`s has these cases, named `<typ>:<case>`:
 
 | Case | Expected |
 | --- | --- |
@@ -505,7 +507,8 @@ change of the `valid` content signed by the same key. Every case named
 
 These two files hold CBOR encodings, not signed documents.
 `control_cbor.json` holds bodies of `EnrollRequest`, `StatusReport`
-and `CommandResult`; `active_list.json` holds
+and `CommandResult`, shell relay messages and the three blob messages;
+`active_list.json` holds
 updates of the active list, `ListUpdate`. Each case is one value written
 twice: as its CBOR bytes, and as a JSON view of the same value. A
 decoder decodes `cbor` and compares what it gets with `value`; an
@@ -516,12 +519,14 @@ Each case has:
 
 - `name`: `<type>:<case>`, where `<type>` is `enroll_request` or
   `status_report`, `command_result`, `shell_data`, `shell_closed` or
-  `shell_closed_ack` in `control_cbor.json`, and
+  `shell_closed_ack`, `blob_request`, `blob_chunk` or `blob_missing` in
+  `control_cbor.json`, and
   `list_update` in `active_list.json`.
 - `description`: for people to read.
 - `type` (`control_cbor.json` only): `enroll_request` or
   `status_report`, `command_result`, `shell_data`, `shell_closed` or
-  `shell_closed_ack`, the message whose body the bytes encode.
+  `shell_closed_ack`, `blob_request`, `blob_chunk` or `blob_missing`, the
+  message whose body the bytes encode.
 - `value`: the JSON view of the value (below).
 - `cbor`: the CBOR bytes, in **standard base64 with padding** (RFC 4648
   section 4: the alphabet with `+` and `/`, padded with `=`). This is not
@@ -572,8 +577,12 @@ Any other byte string is standard base64 with padding, as `cbor` is.
   - Times: `transport.entries[].last_success_at`,
     `clock.offset.measured_at`, `problems[].maintenance_mode.until`,
     `response.isolation.isolated.since`,
-    `response.isolation.released_locally.at`.
-  - Other byte strings: `hardware.machine_id_hash`.
+    `response.isolation.released_locally.at`,
+    `problems[].verdict_paused.from`, `problems[].verdict_paused.to`.
+  - Other byte strings: `hardware.machine_id_hash`, `rule_pack.pack_sha256`.
+- `BlobRequest`, `BlobChunk`, `BlobMissing`:
+  - UUIDs and times: none.
+  - Other byte strings: `sha256`, and `bytes` in `BlobChunk`.
 - `CommandResult`:
   - UUIDs: `command_id`.
   - Times: none in integer form.
@@ -597,8 +606,8 @@ fractional digits and `Z`; its SHA-256 hashes are 64 lowercase hex digits;
 its `quarantine_id` is lowercase hyphenated UUID text. These are already
 text in CBOR, so the view leaves them unchanged. Pinned ingress IPs and
 status-report `addresses` are IP text, including IPv6 in compressed form.
-Missing `response` means none; missing `addresses` means an empty list.
-Both are omitted when empty.
+Missing `response` or `rule_pack` means none; missing `addresses` means an
+empty list. Each is omitted when empty.
 
 In `output.rows[][]` only, `{"$bytes":"<standard base64>"}` denotes a
 CBOR byte string and `{"$float64":"<16 lowercase hex digits>"}` denotes
@@ -624,6 +633,10 @@ value in the form of a compact JWS; nothing verifies it.
 - `shell_closed:exited`: a closure statement with an unauthenticated reason
   copy. Use the verified statement's reason.
 - `shell_closed_ack:ack`: REview's acknowledgement of the closure.
+- `blob_request:request`, `blob_missing:missing`, `blob_chunk:final`:
+  a request, unavailable response and final three-byte chunk.
+- `status_report:rule_pack`: verified/applied versions, current hash and
+  rule count, compilation error, cumulative counters and a paused kind.
 - `enroll_request:with_smbios`: a Windows endpoint's request whose
   hardware has `smbios_uuid` and `smbios_serial`.
 - `enroll_request:without_smbios`: a Linux endpoint's request in VDI
@@ -802,8 +815,9 @@ and addresses with host bits set, preserving the original text.
    the new epoch, and the command state's sequence floor if there is a
    command state. `receive_documents_message` does the same within the
    action.
-5. Every document is applied successfully; no case has an application
-   that fails.
+5. Documents apply successfully unless `env.apply_error` supplies the
+   application failure text for `receive_document` or `resume_versions`.
+   The rule-pack cases use this to check three failures and a halted slot.
 
 ### Actions
 
@@ -826,9 +840,14 @@ and addresses with host bits set, preserving the original text.
   the body's approved outcome holds the `enroll_result` JWS and the
   `chain` list.
 - `receive_document`: `input.jws`, one `senta-policy`, `senta-assign`,
-  `senta-addresses` or `senta-update`. `env.now` and
+  `senta-addresses`, `senta-rule-pack` or `senta-update`. `env.now` and
   `env.senta_version`, the senta version installed. `expected`: its
   `DocumentResult`.
+- `restart_versions`: restores the persisted version state; no input.
+  `expected`: `"ok"`.
+- `resume_versions`: retries pending applications with the current trust
+  state; no input. `env.apply_error` optionally causes an application
+  failure. `expected`: `[[<slot>, <DocumentResult>], ...]`.
 - `receive_documents_message`: `input.message`, the bytes of a
   `documents` control message, encoded as for
   `receive_enroll_result_message`, whose body's `documents` list holds
@@ -862,9 +881,14 @@ checked.
 - `recovery_key_version`: the version of the recovery key trusted.
 - `slot`: one document version slot, with:
   - `slot`: `"assign"`, `"addresses"`, `"endpoint_update"`,
-    `{"policy": <group_id>}` or `{"group_update": <group_id>}`;
+    `{"policy": <group_id>}`, `{"rule_pack": <group_id>}` or
+    `{"group_update": <group_id>}`;
   - `verified_version`, `applied_version`: the slot's versions in the
     current recovery epoch, `null` when it has none.
+- `document_details`: a `slot` in the form above, `current` as
+  `[recovery_epoch, version]` (or `null`), `untrusted`, and `status` as
+  `normal`, `pending`, `pending_out_of_target` or `halted`. These show that
+  the applied document survives recovery while its version floor resets.
 - `last_seq`: the `seq` of the last command accepted in the current
   recovery epoch, `null` when none has been.
 - `endpoint_id`: the endpoint's id, `null` before it has enrolled.
@@ -1031,3 +1055,38 @@ definite length. Resize dimensions are 1–1,000. A plaintext is at most
 s2c plaintext window is 262,144 bytes. Idle timeout is 600 seconds and the
 maximum session duration is 3,600 seconds; callers enforce these timers
 and the flow window. Suggested query defaults are 1,000 rows and 30 seconds.
+
+## Endpoint verdicts
+
+`verdict.json` uses the common top-level format and category `verdict`.
+Each case has `name`, a readable CBOR `value`, standard-base64 `cbor`
+bytes, `sender_accepts` and standard-base64 `record_cbor` for the full
+record. Verdict records carry a process key; summary records omit it.
+Decoding checks types even for cases whose
+sender validation fails. Cases cover `not_sent` with nested `{schema,
+body}` evidence, `fields_excluded`, `fields_changed`, `summary`, unknown
+source/reason/action values and keys, shape violations, and evidence of
+exactly 65,536 and 65,537 bytes. The evidence body is an open map, never
+a byte string. UUIDs and timestamps use the common telemetry encoding.
+
+`control_cbor.json` additionally covers `blob_request`, `blob_chunk` and
+`blob_missing`, and status reports with `rule_pack` and `verdict_paused`.
+The optional `rule_pack` counters accumulate since the senta service
+started. Blob chunks carry bytes directly and are limited to 1 MiB.
+`jws.json` covers customer-signed `senta-rule-pack`, its empty form,
+pack bounds, all-or-none pack fields and strict JSON validation.
+
+## `blob_transport.json`
+
+Each case has `name`, `input` and `accepted`. An input's `operation` is
+`chunk` or `admission`. Chunk inputs specify `offset`, `total` and
+`length`; the byte payload is `length` repetitions of `0x07`, and its
+SHA-256 field is 32 zero bytes. The bytes are fixtures, so no hash match
+is claimed. `accepted` reports whether the sender can construct that
+chunk. Cases cover empty, one-byte, 1 MiB and oversized chunks, exact and
+excess end offsets, and integer overflow. Every accepted chunk's framed
+encoding must fit the 4 MiB receive limit.
+
+Admission inputs specify `standing` and `message`. Each of the three
+blob messages is accepted for `active` and answered with `unsupported`
+for `not_listed`, `license_pending` and `suspended`.

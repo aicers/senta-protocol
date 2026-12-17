@@ -13,6 +13,11 @@
 //! body, and [`ControlMessage::to_frame`] encodes one. [`MESSAGE_KINDS`]
 //! lists their `t`s, for the connection helper's known kinds.
 //!
+//! An active endpoint requests rule-pack bytes with [`BlobRequest`]; REview
+//! answers with [`BlobChunk`] messages or [`BlobMissing`]. Endpoints that
+//! support local verdict evaluation include [`RulePackStatus`] in their
+//! status reports and report paused kinds with [`Problem::VerdictPaused`].
+//!
 //! Signed documents travel as JWS strings, carried exactly as received:
 //! nothing here checks their compact form, header or signature. Taking a
 //! chain, processing documents and judging commands belong to the state
@@ -74,6 +79,8 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod blob;
+pub use self::blob::{BlobChunk, BlobMissing, BlobRequest, InvalidBlobChunk, MAX_BLOB_CHUNK_BYTES};
 mod hardware;
 mod messages;
 mod output;
@@ -104,8 +111,8 @@ pub use self::output::{
 };
 pub use self::status::{
     ClockStatus, CollectionStatus, DocumentSlot, EndpointStatus, EntryStatus, InUseDocument,
-    ResponseStatus, STATUS_REPORT_INTERVAL, StatusReport, SysmonStatus, TransportStatus,
-    should_send_status_report,
+    ResponseStatus, RulePackStatus, STATUS_REPORT_INTERVAL, StatusReport, SysmonStatus,
+    TransportStatus, should_send_status_report,
 };
 pub use self::tags::{
     AuditPolicyState, DocumentSlotState, DocumentTarget, EnrollOutcome, EnrollRejectReason,
