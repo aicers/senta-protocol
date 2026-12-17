@@ -1061,11 +1061,14 @@ and the flow window. Suggested query defaults are 1,000 rows and 30 seconds.
 `verdict.json` uses the common top-level format and category `verdict`.
 Each case has `name`, a readable CBOR `value`, standard-base64 `cbor`
 bytes, `sender_accepts` and standard-base64 `record_cbor` for the full
-record. Verdict records carry a process key; summary records omit it.
+record. Accepted cases pin the exact `to_body()` sender output in both
+CBOR fields, including map key order. Verdict records carry a process
+key; summary records omit it.
 Decoding checks types even for cases whose
 sender validation fails. Cases cover `not_sent` with nested `{schema,
 body}` evidence, `fields_excluded`, `fields_changed`, `summary`, unknown
-source/reason/action values and keys, shape violations, and evidence of
+source/reason/action values and keys, shape violations (including evidence
+without `record_truncated`), and evidence of
 exactly 65,536 and 65,537 bytes. The evidence body is an open map, never
 a byte string. UUIDs and timestamps use the common telemetry encoding.
 

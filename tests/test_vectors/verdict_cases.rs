@@ -26,13 +26,17 @@ pub fn file() -> VectorFile<Case> {
     let mut cases = fixtures::cases()
         .into_iter()
         .map(|(name, body, sender_accepts)| {
-            let bytes = cbor::to_vec(&body).unwrap();
+            let mut record = fixtures::record(&body);
+            if sender_accepts {
+                record.body = body.to_body().unwrap();
+            }
+            let bytes = cbor::to_vec(&record.body).unwrap();
             Case {
                 name,
                 value: view(&bytes, &SCHEMA).unwrap(),
                 cbor: b64_standard(&bytes),
                 sender_accepts,
-                record_cbor: b64_standard(&fixtures::record(&body).to_bytes().unwrap()),
+                record_cbor: b64_standard(&record.to_bytes().unwrap()),
             }
         })
         .collect::<Vec<_>>();
@@ -75,10 +79,20 @@ pub fn check(file: &VectorFile<Case>) -> Vec<String> {
                 return Err("record kind/schema differs".into());
             }
             let body: EndpointVerdictBody = cbor::from_slice(&bytes).map_err(|e| e.to_string())?;
-            if record != fixtures::record(&body) {
+            let sender = body.to_body();
+            let mut expected_record = fixtures::record(&body);
+            if case.sender_accepts {
+                expected_record.body = sender.as_ref().map_err(|e| e.to_string())?.clone();
+                if cbor::to_vec(&expected_record.body).map_err(|e| e.to_string())? != bytes
+                    || expected_record.to_bytes().map_err(|e| e.to_string())? != record_bytes
+                {
+                    return Err("sender bytes differ".into());
+                }
+            }
+            if record != expected_record {
                 return Err("record header/body differs".into());
             }
-            if body.to_body().is_ok() != case.sender_accepts {
+            if sender.is_ok() != case.sender_accepts {
                 return Err("sender outcome differs".into());
             }
             let open = RecordBody::encode(&body).map_err(|e| e.to_string())?;

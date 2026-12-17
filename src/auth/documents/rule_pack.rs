@@ -7,7 +7,7 @@ use crate::auth::jws::strict::LowerUuid;
 
 /// Maximum rule pack length, in bytes (8 MiB).
 pub const MAX_RULE_PACK_BYTES: u64 = 8_388_608;
-/// Maximum number of rules in a pack or entries in a verdict summary.
+/// Maximum number of rules in a pack.
 pub const MAX_RULE_COUNT: u64 = 4_000;
 /// Supported rule pack format.
 pub const RULE_PACK_FORMAT: u64 = 1;

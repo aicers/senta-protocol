@@ -10,12 +10,15 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::RecordBody;
+use super::{RecordBody, kind};
 use crate::connection::{DecodeError, EncodeError, cbor};
 
 /// Maximum CBOR size of the entire embedded `{schema, body}` map: 64 KiB.
 pub const VERDICT_RECORD_LIMIT: usize = 65_536;
 /// Maximum number of rule counters in a summary.
+///
+/// This must equal the rule-pack `MAX_RULE_COUNT` limit, defined separately
+/// because the `auth` and `telemetry` features are independent.
 pub const VERDICT_DROPPED_LIMIT: usize = 4_000;
 
 /// The Sigma level of a rule.
@@ -147,10 +150,7 @@ pub struct EndpointVerdictBody {
     pub event_record_id: Option<u64>,
     /// Why the evidence could not be evaluated on the server; unknown text is kept.
     pub reason: String,
-    /// Evidence, permitted only for not_sent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub record: Option<VerdictRecord>,
-    /// Whether evidence was truncated; present only with record.
+    /// Whether evidence was truncated; required exactly when record is present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_truncated: Option<bool>,
     /// Sender action, currently none; unknown text is kept.
@@ -166,6 +166,9 @@ pub struct EndpointVerdictBody {
     /// One to 4,000 positive counters in a summary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropped: Option<Vec<DroppedVerdicts>>,
+    /// Evidence, permitted only for not_sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<VerdictRecord>,
 }
 
 impl EndpointVerdictBody {
@@ -184,18 +187,25 @@ impl EndpointVerdictBody {
     /// recursive verdict kinds, unsupported actions or oversized evidence.
     pub fn to_body(&self) -> Result<RecordBody, EncodeError> {
         self.check_sender().map_err(EncodeError::new)?;
-        let Some(record) = &self.record else {
+        if self.record.is_none() {
             return RecordBody::encode(self);
+        }
+        self.clone().encode_owned()
+    }
+
+    fn encode_owned(mut self) -> Result<RecordBody, EncodeError> {
+        let Some(record) = self.record.take() else {
+            return RecordBody::encode(&self);
         };
-        let embedded = RecordBody::verdict_record(record.schema, &record.body);
+        // Move the cloned evidence into the result instead of cloning its map
+        // again. The borrowed API needs one owned copy for the returned body.
+        let embedded = RecordBody::verdict_record(record.schema, record.body);
         if embedded.encoded_len()? > VERDICT_RECORD_LIMIT {
             return Err(EncodeError::new("verdict evidence exceeds 65536 bytes"));
         }
         // Encode the remaining fields separately so evidence keeps every CBOR
         // value, including undefined, which serde cannot represent.
-        let mut fields = self.clone();
-        fields.record = None;
-        let mut body = RecordBody::encode(&fields)?;
+        let mut body = RecordBody::encode(&self)?;
         body.insert_record(embedded);
         Ok(body)
     }
@@ -254,9 +264,9 @@ impl EndpointVerdictBody {
             || self.minute.is_some()
             || self
                 .matched_kind
-                .is_some_and(|kind| (1400..=1499).contains(&kind))
+                .is_some_and(|value| kind::family(value) == Some(kind::KindFamily::Verdict))
             || (self.record.is_some() && self.reason != "not_sent")
-            || (self.record_truncated.is_some() && self.record.is_none())
+            || (self.record_truncated.is_some() != self.record.is_some())
         {
             return Err("verdict fields violate sender rules");
         }

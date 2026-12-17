@@ -10,7 +10,11 @@ use senta_protocol::telemetry::{
 #[test]
 fn sender_shapes_and_exact_evidence_boundaries() {
     for (name, body, valid) in fixtures::cases() {
-        assert_eq!(body.to_body().is_ok(), valid, "{name}");
+        let sender = body.to_body();
+        assert_eq!(sender.is_ok(), valid, "{name}");
+        if let Ok(sender) = sender {
+            assert_eq!(cbor::to_vec(&sender).unwrap(), cbor::to_vec(&body).unwrap());
+        }
         // Receiver validation checks types only, even for invalid senders.
         let encoded = RecordBody::encode(&body).unwrap();
         assert_eq!(EndpointVerdictBody::decode(&encoded).unwrap(), body);
@@ -102,5 +106,14 @@ fn evidence_preserves_undefined_through_the_record_writer() {
     assert_eq!(
         senta_protocol::telemetry::Record::from_bytes(&bytes).unwrap(),
         record
+    );
+}
+
+#[cfg(feature = "auth")]
+#[test]
+fn summary_and_pack_rule_limits_agree() {
+    assert_eq!(
+        u64::try_from(senta_protocol::telemetry::verdict::VERDICT_DROPPED_LIMIT).unwrap(),
+        senta_protocol::auth::documents::MAX_RULE_COUNT
     );
 }

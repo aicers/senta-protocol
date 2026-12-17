@@ -198,17 +198,14 @@ impl RecordBody {
         }
     }
 
-    pub(super) fn verdict_record(schema: u16, body: &Self) -> Self {
+    pub(super) fn verdict_record(schema: u16, body: Self) -> Self {
         Self {
             entries: vec![
                 (
                     BodyValue::Text("schema".into()),
                     BodyValue::Unsigned(u128::from(schema)),
                 ),
-                (
-                    BodyValue::Text("body".into()),
-                    BodyValue::Map(body.entries.clone()),
-                ),
+                (BodyValue::Text("body".into()), BodyValue::Map(body.entries)),
             ],
         }
     }

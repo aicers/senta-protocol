@@ -1,15 +1,15 @@
 //! The document version state machine: which version of each policy,
-//! group assignment, address document, update and rule pack an endpoint has verified
-//! and applied, and how that changes.
+//! group assignment, address document, update and rule pack an endpoint has
+//! verified and applied, and how that changes.
 //!
 //! `senta-policy`, `senta-assign`, `senta-addresses`, `senta-update` and
-//! `senta-rule-pack` documents are ordered by version within a [`Slot`], a (`typ`, target)
-//! pair. For each slot [`DocumentVersions`] keeps two versions apart: the
-//! *verified* version, of the last document accepted, which is stored as a
-//! pending document before it is applied; and the *applied* version, of
-//! the last document applied, whose content is the slot's *current*
-//! document. An endpoint that stops between the two resumes the
-//! application when it starts again.
+//! `senta-rule-pack` documents are ordered by version within a [`Slot`],
+//! a (`typ`, target) pair. For each slot [`DocumentVersions`] keeps two
+//! versions apart: the *verified* version, of the last document accepted,
+//! which is stored as a pending document before it is applied; and the
+//! *applied* version, of the last document applied, whose content is the
+//! slot's *current* document. An endpoint that stops between the two resumes
+//! the application when it starts again.
 //!
 //! Each document goes through [`DocumentVersions::receive`], which checks it
 //! in a fixed order and reports the first result that applies. Documents of

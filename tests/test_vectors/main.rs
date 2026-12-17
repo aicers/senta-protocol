@@ -657,3 +657,26 @@ fn command_output_vectors_decode_as_their_kind() {
         }
     }
 }
+
+#[test]
+fn reproduction_catches_verdict_sender_key_order_drift() {
+    let mismatches = reproduce_changed::<verdict_cases::Case>("verdict.json", |file| {
+        let case = file
+            .cases
+            .iter_mut()
+            .find(|case| case.name == "not_sent")
+            .unwrap();
+        let mut value: ciborium::Value = cbor::from_slice(&case_bytes(&case.cbor)).unwrap();
+        value.as_map_mut().unwrap().reverse();
+        let J::Obj(members) = &mut case.value else {
+            panic!("verdict view is an object");
+        };
+        members.reverse();
+        case.cbor = cbor_cases::b64_standard(&cbor::to_vec(&value).unwrap());
+    });
+    assert_eq!(mismatches.len(), 1, "{mismatches:?}");
+    assert!(
+        mismatches[0].contains("sender bytes differ"),
+        "{mismatches:?}"
+    );
+}

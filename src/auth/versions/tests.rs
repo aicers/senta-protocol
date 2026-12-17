@@ -1762,7 +1762,7 @@ fn rule_pack_group_versions_failures_and_epoch() {
         DocumentResult::Stale
     );
     let changed = rule_pack(1, GROUP_A, 4).with("record_bodies", json!(true));
-    // A complete, differently encoded empty document conflicts at the same version.
+    // A populated pack conflicts with the applied empty document at the same version.
     let mut reordered = rule_pack(1, GROUP_A, 4);
     reordered.payload = json!({"recovery_epoch":1,"group_id":GROUP_A,"version":4,"pack_sha256":Hash32::from([0;32]),"pack_size":1,"format":1,"rule_count":0,"sources":[],"hog_revision":0,"record_bodies":false});
     assert_eq!(endpoint.result(&reordered.jws()), DocumentResult::Conflict);

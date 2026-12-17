@@ -167,6 +167,7 @@ pub fn cases() -> Vec<(String, EndpointVerdictBody, bool)> {
             );
         };
     }
+    invalid_field!("record_without_truncated", sample(), record_truncated, None);
     invalid_field!("missing_rule", sample(), rule, None);
     invalid_field!("missing_kind", sample(), matched_kind, None);
     invalid_field!("missing_matches", sample(), matched_fields, None);
