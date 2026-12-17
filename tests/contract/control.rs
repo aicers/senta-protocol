@@ -153,6 +153,7 @@ fn samples() -> Vec<(&'static str, Frame)> {
         (
             "status_report",
             frame(StatusReport {
+                rule_pack: None,
                 response: None,
                 addresses: Vec::new(),
                 endpoint: EndpointStatus {

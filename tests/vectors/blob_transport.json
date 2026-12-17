@@ -1,0 +1,185 @@
+{
+  "format_version": 1,
+  "category": "blob_transport",
+  "keys": [],
+  "cases": [
+    {
+      "name": "chunk:empty",
+      "input": {
+        "operation": "chunk",
+        "offset": 0,
+        "total": 1,
+        "length": 0
+      },
+      "accepted": false
+    },
+    {
+      "name": "chunk:one_byte",
+      "input": {
+        "operation": "chunk",
+        "offset": 0,
+        "total": 1,
+        "length": 1
+      },
+      "accepted": true
+    },
+    {
+      "name": "chunk:one_mib",
+      "input": {
+        "operation": "chunk",
+        "offset": 0,
+        "total": 1048576,
+        "length": 1048576
+      },
+      "accepted": true
+    },
+    {
+      "name": "chunk:over_one_mib",
+      "input": {
+        "operation": "chunk",
+        "offset": 0,
+        "total": 1048577,
+        "length": 1048577
+      },
+      "accepted": false
+    },
+    {
+      "name": "chunk:end_equals_total",
+      "input": {
+        "operation": "chunk",
+        "offset": 5,
+        "total": 6,
+        "length": 1
+      },
+      "accepted": true
+    },
+    {
+      "name": "chunk:end_beyond_total",
+      "input": {
+        "operation": "chunk",
+        "offset": 5,
+        "total": 5,
+        "length": 1
+      },
+      "accepted": false
+    },
+    {
+      "name": "chunk:offset_overflow",
+      "input": {
+        "operation": "chunk",
+        "offset": 18446744073709551615,
+        "total": 18446744073709551615,
+        "length": 1
+      },
+      "accepted": false
+    },
+    {
+      "name": "admission:active:blob_request",
+      "input": {
+        "operation": "admission",
+        "standing": "active",
+        "message": "blob_request"
+      },
+      "accepted": true
+    },
+    {
+      "name": "admission:active:blob_chunk",
+      "input": {
+        "operation": "admission",
+        "standing": "active",
+        "message": "blob_chunk"
+      },
+      "accepted": true
+    },
+    {
+      "name": "admission:active:blob_missing",
+      "input": {
+        "operation": "admission",
+        "standing": "active",
+        "message": "blob_missing"
+      },
+      "accepted": true
+    },
+    {
+      "name": "admission:not_listed:blob_request",
+      "input": {
+        "operation": "admission",
+        "standing": "not_listed",
+        "message": "blob_request"
+      },
+      "accepted": false
+    },
+    {
+      "name": "admission:not_listed:blob_chunk",
+      "input": {
+        "operation": "admission",
+        "standing": "not_listed",
+        "message": "blob_chunk"
+      },
+      "accepted": false
+    },
+    {
+      "name": "admission:not_listed:blob_missing",
+      "input": {
+        "operation": "admission",
+        "standing": "not_listed",
+        "message": "blob_missing"
+      },
+      "accepted": false
+    },
+    {
+      "name": "admission:license_pending:blob_request",
+      "input": {
+        "operation": "admission",
+        "standing": "license_pending",
+        "message": "blob_request"
+      },
+      "accepted": false
+    },
+    {
+      "name": "admission:license_pending:blob_chunk",
+      "input": {
+        "operation": "admission",
+        "standing": "license_pending",
+        "message": "blob_chunk"
+      },
+      "accepted": false
+    },
+    {
+      "name": "admission:license_pending:blob_missing",
+      "input": {
+        "operation": "admission",
+        "standing": "license_pending",
+        "message": "blob_missing"
+      },
+      "accepted": false
+    },
+    {
+      "name": "admission:suspended:blob_request",
+      "input": {
+        "operation": "admission",
+        "standing": "suspended",
+        "message": "blob_request"
+      },
+      "accepted": false
+    },
+    {
+      "name": "admission:suspended:blob_chunk",
+      "input": {
+        "operation": "admission",
+        "standing": "suspended",
+        "message": "blob_chunk"
+      },
+      "accepted": false
+    },
+    {
+      "name": "admission:suspended:blob_missing",
+      "input": {
+        "operation": "admission",
+        "standing": "suspended",
+        "message": "blob_missing"
+      },
+      "accepted": false
+    }
+  ]
+}

@@ -25,7 +25,7 @@ auth = [
   "dep:time",
   "dep:url",
 ]
-control = ["dep:hmac", "dep:sha2"]
+control = ["dep:hmac", "dep:sha2", "dep:thiserror"]
 shell = ["auth", "control"]
 telemetry = ["dep:sha2"]
 # Keep the deterministic signer dependency out of auth-only builds.

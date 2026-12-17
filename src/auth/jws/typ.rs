@@ -67,6 +67,8 @@ pub enum Typ {
     EnrollResult,
     /// `senta-policy`, signed by a customer key.
     Policy,
+    /// `senta-rule-pack`, signed by a customer key.
+    RulePack,
     /// `senta-assign`, signed by a customer key.
     Assign,
     /// `senta-addresses`, signed by a customer key.
@@ -86,7 +88,7 @@ pub enum Typ {
 
 impl Typ {
     /// Every `typ`.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::DeploymentCert,
         Self::InstallConfig,
         Self::Keyset,
@@ -94,6 +96,7 @@ impl Typ {
         Self::Enroll,
         Self::EnrollResult,
         Self::Policy,
+        Self::RulePack,
         Self::Assign,
         Self::Addresses,
         Self::Update,
@@ -114,6 +117,7 @@ impl Typ {
             Self::Enroll => "senta-enroll",
             Self::EnrollResult => "senta-enroll-result",
             Self::Policy => "senta-policy",
+            Self::RulePack => "senta-rule-pack",
             Self::Assign => "senta-assign",
             Self::Addresses => "senta-addresses",
             Self::Update => "senta-update",
@@ -134,6 +138,7 @@ impl Typ {
             Self::RecoveryKey => &[KeyKind::Recovery],
             Self::Enroll
             | Self::EnrollResult
+            | Self::RulePack
             | Self::Policy
             | Self::Assign
             | Self::Addresses
@@ -173,6 +178,7 @@ mod tests {
                 "senta-enroll",
                 "senta-enroll-result",
                 "senta-policy",
+                "senta-rule-pack",
                 "senta-assign",
                 "senta-addresses",
                 "senta-update",
@@ -187,7 +193,7 @@ mod tests {
     #[test]
     fn allowed_kinds_match_the_table() {
         use KeyKind::{Agent, Customer, InstallSigning, Recovery, Vendor};
-        let expected: [(Typ, &[KeyKind]); 14] = [
+        let expected: [(Typ, &[KeyKind]); 15] = [
             (Typ::DeploymentCert, &[Vendor]),
             (Typ::InstallConfig, &[InstallSigning]),
             (Typ::Keyset, &[Customer, Recovery]),
@@ -195,6 +201,7 @@ mod tests {
             (Typ::Enroll, &[Customer]),
             (Typ::EnrollResult, &[Customer]),
             (Typ::Policy, &[Customer]),
+            (Typ::RulePack, &[Customer]),
             (Typ::Assign, &[Customer]),
             (Typ::Addresses, &[Customer]),
             (Typ::Update, &[Customer]),

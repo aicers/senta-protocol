@@ -24,7 +24,7 @@ fn integer_field(typ: Typ) -> Option<&'static str> {
         Typ::InstallConfig | Typ::RecoveryKey => Some("recovery_key_version"),
         Typ::Keyset => Some("keyset_version"),
         Typ::EnrollResult => Some("recovery_epoch"),
-        Typ::Policy | Typ::Assign | Typ::Addresses | Typ::Update => Some("version"),
+        Typ::RulePack | Typ::Policy | Typ::Assign | Typ::Addresses | Typ::Update => Some("version"),
         Typ::Command => Some("seq"),
         Typ::Evidence => Some("size"),
         Typ::ShellClose => Some("input_bytes"),
@@ -85,6 +85,26 @@ fn valid_content(ring: &mut KeyRing, typ: Typ) -> J {
         Typ::RecoveryKey => fixtures::recovery_key(ring, 2),
         Typ::Enroll => fixtures::enroll(TOKEN),
         Typ::EnrollResult => fixtures::enroll_result(&EnrollResultSpec::matching(EPOCH)),
+        Typ::RulePack => J::obj([
+            ("recovery_epoch", J::Int(EPOCH)),
+            ("group_id", J::str(fixtures::GROUP)),
+            ("version", J::Int(1)),
+            ("pack_sha256", J::str(b64(&[5; 32]))),
+            ("pack_size", J::Int(1)),
+            ("format", J::Int(1)),
+            ("rule_count", J::Int(0)),
+            (
+                "sources",
+                J::arr([J::obj([
+                    ("source", J::str("sigma_hq")),
+                    ("source_version", J::str("1")),
+                    ("converter_version", J::str("1")),
+                    ("applied_at", J::str("2026-01-01T00:00:00Z")),
+                ])]),
+            ),
+            ("hog_revision", J::Int(0)),
+            ("record_bodies", J::Bool(false)),
+        ]),
         Typ::Policy => {
             let (_, version) = issuer.issue(&format!("{typ}:{}", fixtures::GROUP));
             fixtures::policy(EPOCH, version, "tray")
@@ -432,6 +452,7 @@ fn update_variants(content: &J, release: J) -> Vec<FieldVariant> {
 /// the cases every `typ` has; none for another `typ`.
 fn field_cases(ring: &mut KeyRing, typ: Typ, content: &J) -> Vec<JwsCase> {
     let variants = match typ {
+        Typ::RulePack => rule_pack_variants(content),
         Typ::Policy => policy_variants(content),
         Typ::Command => command_variants(content),
         Typ::Addresses => addresses_variants(content),
@@ -636,7 +657,7 @@ fn cases_of(ring: &mut KeyRing, typ: Typ, index: usize) -> Vec<JwsCase> {
     let other = Typ::ALL
         .get((index + 1) % Typ::ALL.len())
         .copied()
-        .expect("the index is within the fourteen typs");
+        .expect("the index is within the fifteen typs");
     cases.push(case(
         typ,
         "typ_mismatch",
@@ -1638,5 +1659,75 @@ fn investigation_variants(content: &J) -> Vec<FieldVariant> {
             valid,
         });
     }
+    out
+}
+
+fn rule_pack_variants(content: &J) -> Vec<FieldVariant> {
+    let fields = [
+        "pack_sha256",
+        "pack_size",
+        "format",
+        "rule_count",
+        "sources",
+        "hog_revision",
+        "record_bodies",
+    ];
+    let mut empty = content.clone();
+    for field in fields {
+        empty = empty.without(field);
+    }
+    let mut out = vec![valid_variant(
+        "empty",
+        "Empty document pauses verdicts.",
+        empty,
+    )];
+    for (name, field, value, valid) in [
+        ("size_min", "pack_size", 1, true),
+        ("size_max", "pack_size", 8_388_608, true),
+        ("size_zero", "pack_size", 0, false),
+        ("size_over", "pack_size", 8_388_609, false),
+        ("count_zero", "rule_count", 0, true),
+        ("count_max", "rule_count", 4_000, true),
+        ("count_over", "rule_count", 4_001, false),
+        ("format_unsupported", "format", 2, false),
+    ] {
+        out.push(FieldVariant {
+            name,
+            description: "Rule pack inclusive bounds.",
+            content: content.with(field, J::Int(value)),
+            valid,
+        });
+    }
+    for field in fields {
+        out.push(invalid_variant(
+            field,
+            "One of seven pack fields is missing.",
+            content.without(field),
+        ));
+        out.push(invalid_variant(
+            match field {
+                "pack_sha256" => "null_sha",
+                "pack_size" => "null_size",
+                "format" => "null_format",
+                "rule_count" => "null_count",
+                "sources" => "null_sources",
+                "hog_revision" => "null_revision",
+                _ => "null_bodies",
+            },
+            "Explicit null is rejected.",
+            content.with(field, J::Null),
+        ));
+    }
+    let sources = J::arr([J::obj([
+        ("source", J::str("unknown")),
+        ("source_version", J::str("1")),
+        ("converter_version", J::str("1")),
+        ("applied_at", J::str("2026-01-01T00:00:00Z")),
+    ])]);
+    out.push(invalid_variant(
+        "unknown_source",
+        "Unknown source is rejected.",
+        content.with("sources", sources),
+    ));
     out
 }

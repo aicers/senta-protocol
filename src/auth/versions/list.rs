@@ -119,7 +119,8 @@ enum Route {
 /// 1. Each document is routed by its header's `typ`. One whose header does
 ///    not read, or whose `typ` is none of `senta-keyset`,
 ///    `senta-recovery-key`, `senta-policy`, `senta-assign`,
-///    `senta-addresses` and `senta-update`, is a `SchemaError`.
+///    `senta-addresses`, `senta-update` and `senta-rule-pack`, is a
+///    `SchemaError`.
 /// 2. The `senta-keyset` and `senta-recovery-key` documents, in the order
 ///    of the list, go to [`TrustState::receive_chain`] on a copy of
 ///    `trust`. If the chain stops, the chain documents after it are

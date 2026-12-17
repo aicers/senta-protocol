@@ -1,15 +1,15 @@
 //! The document version state machine: which version of each policy,
-//! group assignment, address document and update an endpoint has verified
-//! and applied, and how that changes.
+//! group assignment, address document, update and rule pack an endpoint has
+//! verified and applied, and how that changes.
 //!
-//! `senta-policy`, `senta-assign`, `senta-addresses` and `senta-update`
-//! documents are ordered by version within a [`Slot`], a (`typ`, target)
-//! pair. For each slot [`DocumentVersions`] keeps two versions apart: the
-//! *verified* version, of the last document accepted, which is stored as a
-//! pending document before it is applied; and the *applied* version, of
-//! the last document applied, whose content is the slot's *current*
-//! document. An endpoint that stops between the two resumes the
-//! application when it starts again.
+//! `senta-policy`, `senta-assign`, `senta-addresses`, `senta-update` and
+//! `senta-rule-pack` documents are ordered by version within a [`Slot`],
+//! a (`typ`, target) pair. For each slot [`DocumentVersions`] keeps two
+//! versions apart: the *verified* version, of the last document accepted,
+//! which is stored as a pending document before it is applied; and the
+//! *applied* version, of the last document applied, whose content is the
+//! slot's *current* document. An endpoint that stops between the two resumes
+//! the application when it starts again.
 //!
 //! Each document goes through [`DocumentVersions::receive`], which checks it
 //! in a fixed order and reports the first result that applies. Documents of
@@ -50,7 +50,7 @@ pub use self::receive::Receipt;
 use self::state::SlotState;
 pub use self::state::VersionState;
 use super::documents::{
-    AddressesContent, AssignContent, PolicyContent, UpdateContent, UpdateTarget,
+    AddressesContent, AssignContent, PolicyContent, RulePackContent, UpdateContent, UpdateTarget,
 };
 use super::jws::Typ;
 use super::jws::strict::LowerUuid;
@@ -71,6 +71,8 @@ pub enum Slot {
     Addresses,
     /// The `senta-policy` of a group, by `group_id`.
     Policy(LowerUuid),
+    /// The `senta-rule-pack` of a group.
+    RulePack(LowerUuid),
     /// The `senta-update` addressed to a group, by `group_id`.
     GroupUpdate(LowerUuid),
     /// The `senta-update` addressed to the endpoint itself.
@@ -85,18 +87,21 @@ impl Slot {
             Self::Assign => Typ::Assign,
             Self::Addresses => Typ::Addresses,
             Self::Policy(_) => Typ::Policy,
+            Self::RulePack(_) => Typ::RulePack,
             Self::GroupUpdate(_) | Self::EndpointUpdate => Typ::Update,
         }
     }
 }
 
-/// The verified content of a document of one of the four `typ`s that have
+/// The verified content of a document of one of the five `typ`s that have
 /// versions.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DocumentContent {
     /// A `senta-policy`.
     Policy(PolicyContent),
+    /// A `senta-rule-pack`.
+    RulePack(RulePackContent),
     /// A `senta-assign`.
     Assign(AssignContent),
     /// A `senta-addresses`.
@@ -111,6 +116,7 @@ impl DocumentContent {
     pub fn slot(&self) -> Slot {
         match self {
             Self::Policy(content) => Slot::Policy(content.group_id),
+            Self::RulePack(content) => Slot::RulePack(content.group_id),
             Self::Assign(_) => Slot::Assign,
             Self::Addresses(_) => Slot::Addresses,
             Self::Update(content) => match content.target() {
@@ -131,6 +137,7 @@ impl DocumentContent {
     pub fn recovery_epoch(&self) -> u64 {
         match self {
             Self::Policy(content) => content.recovery_epoch.get(),
+            Self::RulePack(content) => content.recovery_epoch.get(),
             Self::Assign(content) => content.recovery_epoch.get(),
             Self::Addresses(content) => content.recovery_epoch().get(),
             Self::Update(content) => content.recovery_epoch().get(),
@@ -142,6 +149,7 @@ impl DocumentContent {
     pub fn version(&self) -> u64 {
         match self {
             Self::Policy(content) => content.version.get(),
+            Self::RulePack(content) => content.version.get(),
             Self::Assign(content) => content.version.get(),
             Self::Addresses(content) => content.version().get(),
             Self::Update(content) => content.version().get(),
@@ -662,13 +670,14 @@ impl<S> DocumentVersions<S> {
     /// Returns whether `content` is addressed to this endpoint, with
     /// `group` the group it is assigned to now: an assignment or an
     /// endpoint update must name its endpoint id, which it must have; a
-    /// policy or a group update must name `group`; an address document is
+    /// policy, rule pack or a group update must name `group`; an address document is
     /// for every endpoint.
     fn is_target(&self, content: &DocumentContent, group: Option<LowerUuid>) -> bool {
         let own = |endpoint_id: LowerUuid| self.state.endpoint_id == Some(endpoint_id);
         match content {
             DocumentContent::Assign(content) => own(content.endpoint_id),
             DocumentContent::Policy(content) => group == Some(content.group_id),
+            DocumentContent::RulePack(content) => group == Some(content.group_id),
             DocumentContent::Addresses(_) => true,
             DocumentContent::Update(content) => match content.target() {
                 UpdateTarget::Endpoint(endpoint_id) => own(endpoint_id),

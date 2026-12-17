@@ -22,7 +22,7 @@ use senta_protocol::auth::keyset::{
 use senta_protocol::auth::trust_chain::{self, VendorKeys};
 use senta_protocol::auth::versions::{
     DocumentContent, DocumentVersions, EntryOutcome, MemoryTrustStore, MemoryVersionStore, Slot,
-    TrustStore as _, receive_documents,
+    SlotStatus, TrustStore as _, receive_documents,
 };
 use senta_protocol::connection::{Envelope, cbor};
 use senta_protocol::control::{
@@ -105,6 +105,20 @@ fn reproduce_file(name: &str, bytes: &[u8], report: &mut Report<'_>) {
         }
     }
     match header.category {
+        Category::BlobTransport => {
+            if let Some(file) = parse::<VectorFile<crate::blob_cases::Case>>(bytes, report) {
+                for error in crate::blob_cases::check(&file) {
+                    report.fail("blob_transport", error);
+                }
+            }
+        }
+        Category::Verdict => {
+            if let Some(file) = parse::<VectorFile<crate::verdict_cases::Case>>(bytes, report) {
+                for error in crate::verdict_cases::check(&file) {
+                    report.fail("verdict", error);
+                }
+            }
+        }
         Category::EndpointDepth => {
             if let Some(file) =
                 parse::<VectorFile<crate::endpoint_depth_cases::Case>>(bytes, report)
@@ -269,6 +283,7 @@ fn verify_typ<K: KeySource>(typ: Typ, jws: &str, keys: &K) -> Result<[u8; 32], D
         Typ::RecoveryKey => hash_of(verify_recovery_key(jws, keys)),
         Typ::Enroll => hash_of(verify_enroll(jws, keys)),
         Typ::EnrollResult => hash_of(verify_enroll_result(jws, keys)),
+        Typ::RulePack => hash_of(senta_protocol::auth::documents::verify_rule_pack(jws, keys)),
         Typ::Policy => hash_of(verify_policy(jws, keys)),
         Typ::Assign => hash_of(verify_assign(jws, keys)),
         Typ::Addresses => hash_of(verify_addresses(jws, keys)),
@@ -313,6 +328,9 @@ fn reserialized<K: KeySource>(
         serde_json::to_vec(document.content()).ok()
     }
     match typ {
+        Typ::RulePack => senta_protocol::auth::documents::verify_rule_pack(jws, keys)
+            .ok()
+            .and_then(to_json),
         Typ::Policy => verify_policy(jws, keys).ok().and_then(to_json),
         Typ::Update => verify_update(jws, keys).ok().and_then(to_json),
         Typ::Command => verify_command(jws, keys).ok().and_then(to_json),
@@ -582,6 +600,9 @@ fn check_decodes(at: &str, bytes: &[u8], again: Result<Vec<u8>, String>, report:
 fn run_control_cbor(case: &ControlCborCase, report: &mut Report<'_>) {
     let at = case.name.as_str();
     let prefix = match case.message_type {
+        ControlMessageType::BlobRequest => "blob_request:",
+        ControlMessageType::BlobChunk => "blob_chunk:",
+        ControlMessageType::BlobMissing => "blob_missing:",
         ControlMessageType::CommandResult => "command_result:",
         ControlMessageType::EnrollRequest => "enroll_request:",
         ControlMessageType::StatusReport => "status_report:",
@@ -599,6 +620,13 @@ fn run_control_cbor(case: &ControlCborCase, report: &mut Report<'_>) {
     let again = match case.message_type {
         ControlMessageType::CommandResult => {
             decode_again::<senta_protocol::control::CommandResult>(&bytes)
+        }
+        ControlMessageType::BlobRequest => {
+            decode_again::<senta_protocol::control::BlobRequest>(&bytes)
+        }
+        ControlMessageType::BlobChunk => decode_again::<senta_protocol::control::BlobChunk>(&bytes),
+        ControlMessageType::BlobMissing => {
+            decode_again::<senta_protocol::control::BlobMissing>(&bytes)
         }
         ControlMessageType::EnrollRequest => decode_again::<EnrollRequest>(&bytes),
         ControlMessageType::StatusReport => decode_again::<StatusReport>(&bytes),
@@ -743,13 +771,34 @@ impl Endpoint {
                     .ok_or("the enroll_result is not an approval")?;
                 self.enroll(step, chain, result)
             }
+            Action::RestartVersions => {
+                self.versions = DocumentVersions::restore(self.versions.store().clone())
+                    .map_err(|error| format!("restoring document versions: {error}"))?;
+                Ok(ok())
+            }
+            Action::ResumeVersions => {
+                let error = step.env.apply_error.as_deref();
+                let mut apply =
+                    |_: &DocumentContent| error.map_or(Ok(()), |reason| Err(reason.to_owned()));
+                let trust = self.trust();
+                let results = self
+                    .versions
+                    .resume(&trust, &mut apply)
+                    .map_err(|error| format!("resuming document versions: {error}"))?;
+                Ok(J::arr(results.into_iter().map(|(slot, result)| {
+                    J::arr([J::of(&slot), J::of(&result)])
+                })))
+            }
             Action::ReceiveDocument => {
                 let jws = required(input.jws.as_deref(), "jws")?;
                 let (now, senta_version) = document_env(step)?;
                 let trust = self.trust();
+                let error = step.env.apply_error.as_deref();
+                let mut apply =
+                    |_: &DocumentContent| error.map_or(Ok(()), |reason| Err(reason.to_owned()));
                 let receipt = self
                     .versions
-                    .receive(jws, &trust, now, &senta_version, &mut applier)
+                    .receive(jws, &trust, now, &senta_version, &mut apply)
                     .map_err(|error| format!("receive: {error}"))?;
                 Ok(J::of(receipt.result()))
             }
@@ -890,6 +939,23 @@ impl Endpoint {
                 slot: slot.slot.clone(),
                 verified_version: report.verified_version,
                 applied_version: report.applied_version,
+            });
+        }
+        if let Some(details) = &expected.document_details {
+            let slot: Slot = serde_json::from_value(details.slot.to_value())
+                .map_err(|error| format!("slot {}: {error}", details.slot))?;
+            let report = self.versions.report(slot);
+            actual.document_details = Some(crate::model::DocumentDetails {
+                slot: details.slot.clone(),
+                current: report.current,
+                untrusted: report.untrusted,
+                status: match report.status {
+                    SlotStatus::Normal => "normal",
+                    SlotStatus::Pending => "pending",
+                    SlotStatus::PendingOutOfTarget => "pending_out_of_target",
+                    SlotStatus::Halted { .. } => "halted",
+                }
+                .to_owned(),
             });
         }
         if expected.last_seq.is_some() {

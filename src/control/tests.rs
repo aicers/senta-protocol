@@ -323,6 +323,7 @@ fn slot(state: DocumentSlotState) -> DocumentSlot {
 /// [`DocumentSlotState`].
 fn full_report() -> StatusReport {
     StatusReport {
+        rule_pack: None,
         response: None,
         addresses: Vec::new(),
         endpoint: EndpointStatus {
@@ -384,6 +385,7 @@ fn full_report() -> StatusReport {
 /// A status report with every optional field empty.
 fn empty_report() -> StatusReport {
     StatusReport {
+        rule_pack: None,
         response: None,
         addresses: Vec::new(),
         endpoint: EndpointStatus {
@@ -505,6 +507,9 @@ fn every_message() -> Vec<ControlMessage> {
             session_id: Uuid::nil(),
         }
         .into(),
+        BlobRequest { sha256: [7; 32] }.into(),
+        BlobChunk::new([7; 32], 0, 1, vec![1]).unwrap().into(),
+        BlobMissing { sha256: [7; 32] }.into(),
     ]
 }
 
@@ -537,6 +542,9 @@ fn message_kinds_are_the_table() {
             "shell_data",
             "shell_closed",
             "shell_closed_ack",
+            "blob_request",
+            "blob_chunk",
+            "blob_missing",
         ]
     );
     let kinds: Vec<&str> = every_message().iter().map(ControlMessage::t).collect();
@@ -2677,4 +2685,66 @@ fn failed_collection_and_cancel_results_carry_no_output() {
         let value: Value = cbor::from_slice(&wire).unwrap();
         assert!(!has_key(&value, "output"), "{reason}");
     }
+}
+
+#[test]
+fn blob_sender_bounds_and_frame_limit() {
+    for size in [1, MAX_BLOB_CHUNK_BYTES] {
+        let total = u64::try_from(size).unwrap();
+        let chunk = BlobChunk::new([7; 32], 0, total, vec![1; size]).unwrap();
+        let bytes = cbor::to_vec(&chunk).unwrap();
+        assert_eq!(cbor::from_slice::<BlobChunk>(&bytes).unwrap(), chunk);
+        assert!(Frame::from_message(&chunk).unwrap().payload().len() < 4 * 1024 * 1024);
+    }
+    assert!(BlobChunk::new([0; 32], 0, 1, vec![]).is_err());
+    assert!(BlobChunk::new([0; 32], 0, u64::MAX, vec![0; MAX_BLOB_CHUNK_BYTES + 1]).is_err());
+    assert!(BlobChunk::new([0; 32], 1, 1, vec![1]).is_err());
+    assert!(BlobChunk::new([0; 32], u64::MAX, u64::MAX, vec![1]).is_err());
+    // Receivers check the types alone, leaving bounds and assembly to senta.
+    let decoded: BlobChunk = cbor::from_slice(
+        &cbor::to_vec(&map(vec![
+            ("sha256", Value::Bytes(vec![0; 32])),
+            ("offset", Value::Integer(1.into())),
+            ("total", Value::Integer(1.into())),
+            ("bytes", Value::Bytes(vec![])),
+        ]))
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(decoded.bytes().is_empty());
+}
+
+#[test]
+fn rule_pack_status_and_paused_problem_round_trip() {
+    let mut report = empty_report();
+    let without = cbor::to_vec(&report).unwrap();
+    assert_eq!(cbor::from_slice::<StatusReport>(&without).unwrap(), report);
+    let wire: Value = cbor::from_slice(&without).unwrap();
+    let Value::Map(fields) = wire else {
+        panic!("status map")
+    };
+    assert!(
+        !fields
+            .iter()
+            .any(|(key, _)| key == &Value::Text("rule_pack".into()))
+    );
+    report.rule_pack = Some(RulePackStatus {
+        verified_version: Some(3),
+        applied_version: Some(2),
+        pack_sha256: Some([7; 32]),
+        rule_count: 4000,
+        compile_error: Some("invalid rule".into()),
+        summarized_verdicts: 15,
+        undetermined_records: 2,
+        paused_kinds: vec![1],
+    });
+    report.problems = vec![Problem::VerdictPaused {
+        kind: 1,
+        from: Timestamp::UNIX_EPOCH,
+        to: Timestamp::from_second(60).unwrap(),
+    }];
+    assert_eq!(
+        cbor::from_slice::<StatusReport>(&cbor::to_vec(&report).unwrap()).unwrap(),
+        report
+    );
 }

@@ -110,7 +110,9 @@ pub enum Admission {
 /// | [`Standing::Unready`] | close | close |
 ///
 /// On control, every `t` not listed for the standing, one this crate does
-/// not know included, is [`Admission::Unsupported`].
+/// not know included, is [`Admission::Unsupported`]. The blob messages
+/// `blob_request`, `blob_chunk`, and `blob_missing` are accepted only for
+/// [`Standing::Active`].
 #[must_use]
 pub fn allowed(standing: &Standing, port: ConnectionKind, message_kind: &str) -> Admission {
     match port {
@@ -191,6 +193,33 @@ impl Admission {
                 error: error.clone(),
             })
             .map_or(StandingVerdict::Close, StandingVerdict::SendThenClose),
+        }
+    }
+}
+
+#[cfg(test)]
+mod blob_tests {
+    use super::*;
+
+    #[test]
+    fn blobs_require_active_standing() {
+        for kind in ["blob_request", "blob_chunk", "blob_missing"] {
+            assert_eq!(
+                allowed(&Standing::Active, ConnectionKind::Control, kind),
+                Admission::Accept
+            );
+            for standing in [
+                Standing::NotListed,
+                Standing::LicensePending,
+                Standing::Suspended {
+                    reason: SuspendReason::Operator,
+                },
+            ] {
+                assert_eq!(
+                    allowed(&standing, ConnectionKind::Control, kind),
+                    Admission::Unsupported
+                );
+            }
         }
     }
 }

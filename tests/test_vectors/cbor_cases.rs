@@ -85,8 +85,13 @@ pub const STATUS_REPORT: Schema = Schema {
         &["transport", "entries", "[]", "last_success_at"],
         &["clock", "offset", "measured_at"],
         &["problems", "[]", "maintenance_mode", "until"],
+        &["problems", "[]", "verdict_paused", "from"],
+        &["problems", "[]", "verdict_paused", "to"],
     ],
-    bytes: &[&["hardware", "machine_id_hash"]],
+    bytes: &[
+        &["hardware", "machine_id_hash"],
+        &["rule_pack", "pack_sha256"],
+    ],
 };
 
 pub const COMMAND_RESULT: Schema = Schema {
@@ -102,6 +107,12 @@ pub const SHELL_MESSAGE: Schema = Schema {
     uuids: &[&["session_id"]],
     times: &[],
     bytes: &[&["ct"]],
+};
+
+pub const BLOB_MESSAGE: Schema = Schema {
+    uuids: &[],
+    times: &[],
+    bytes: &[&["sha256"], &["bytes"]],
 };
 
 pub const LIST_UPDATE: Schema = Schema {
@@ -121,6 +132,9 @@ pub const LIST_UPDATE: Schema = Schema {
 
 pub fn schema_of(message_type: ControlMessageType) -> &'static Schema {
     match message_type {
+        ControlMessageType::BlobRequest
+        | ControlMessageType::BlobChunk
+        | ControlMessageType::BlobMissing => &BLOB_MESSAGE,
         ControlMessageType::CommandResult => &COMMAND_RESULT,
         ControlMessageType::EnrollRequest => &ENROLL_REQUEST,
         ControlMessageType::StatusReport => &STATUS_REPORT,
@@ -538,6 +552,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "optional_fields_absent",
             description: "Every optional field left out: a slot with no target, versions or in_use, a Sysmon with no version, an entry with no last_success_at, no clock offset, no SMBIOS fields, and no problem.",
             value: StatusReport {
+                rule_pack: None,
                 response: None,
                 addresses: Vec::new(),
                 endpoint: endpoint_status(linux_os(), KeyStorage::File),
@@ -563,6 +578,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "empty_lists",
             description: "No document slot, no telemetry entry and no problem.",
             value: StatusReport {
+                rule_pack: None,
                 response: None,
                 addresses: Vec::new(),
                 endpoint: endpoint_status(linux_os(), KeyStorage::File),
@@ -585,6 +601,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "optional_fields_present",
             description: "Every optional field present: slots with each target and slot state, versions and a document in use from a prior epoch, a Sysmon version, a last success with nanoseconds, a negative clock offset and both SMBIOS fields.",
             value: StatusReport {
+                rule_pack: None,
                 response: None,
                 addresses: Vec::new(),
                 endpoint: endpoint_status(windows_os(), KeyStorage::Dpapi),
@@ -683,6 +700,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "every_problem",
             description: "Every Problem value, the three tampering signs and an unknown tag among them, with a clock offset beyond one hour.",
             value: StatusReport {
+                rule_pack: None,
                 response: None,
                 addresses: Vec::new(),
                 endpoint: endpoint_status(windows_os(), KeyStorage::Tpm),
@@ -715,6 +733,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             variant: "unknown_tags",
             description: "A tag this crate does not know in each field that takes one, read as Other.",
             value: StatusReport {
+                rule_pack: None,
                 response: None,
                 addresses: Vec::new(),
                 endpoint: endpoint_status(
@@ -810,6 +829,27 @@ pub fn status_reports() -> Vec<StatusReportCase> {
         description: "A missing quarantine staging directory.",
         value,
     });
+    let mut value = reports.first().unwrap().value.clone();
+    value.rule_pack = Some(senta_protocol::control::RulePackStatus {
+        verified_version: Some(3),
+        applied_version: Some(2),
+        pack_sha256: Some([7; 32]),
+        rule_count: 4000,
+        compile_error: Some("invalid rule".into()),
+        summarized_verdicts: 123,
+        undetermined_records: 4,
+        paused_kinds: vec![1, 1001],
+    });
+    value.problems = vec![Problem::VerdictPaused {
+        kind: 1,
+        from: now(),
+        to: now() + SignedDuration::from_mins(1),
+    }];
+    reports.push(StatusReportCase {
+        variant: "rule_pack",
+        description: "Rule-pack state and cumulative verdict counters with a paused kind.",
+        value,
+    });
     reports
 }
 
@@ -898,6 +938,9 @@ fn control_case<T: Serialize>(
 ) -> ControlCborCase {
     let bytes = encode(value);
     let prefix = match message_type {
+        ControlMessageType::BlobRequest => "blob_request",
+        ControlMessageType::BlobChunk => "blob_chunk",
+        ControlMessageType::BlobMissing => "blob_missing",
         ControlMessageType::CommandResult => "command_result",
         ControlMessageType::EnrollRequest => "enroll_request",
         ControlMessageType::StatusReport => "status_report",
@@ -940,6 +983,24 @@ pub fn control_file() -> VectorFile<ControlCborCase> {
             &case.value,
         ));
     }
+    cases.push(control_case(
+        ControlMessageType::BlobRequest,
+        "request",
+        "Request pack bytes.",
+        &senta_protocol::control::BlobRequest { sha256: [7; 32] },
+    ));
+    cases.push(control_case(
+        ControlMessageType::BlobMissing,
+        "missing",
+        "Pack bytes unavailable.",
+        &senta_protocol::control::BlobMissing { sha256: [7; 32] },
+    ));
+    cases.push(control_case(
+        ControlMessageType::BlobChunk,
+        "final",
+        "A final blob chunk.",
+        &senta_protocol::control::BlobChunk::new([7; 32], 0, 3, vec![1, 2, 3]).unwrap(),
+    ));
     let id = uuid(EVIDENCE);
     cases.push(control_case(
         ControlMessageType::ShellData,

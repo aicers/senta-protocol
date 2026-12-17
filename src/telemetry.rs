@@ -70,6 +70,7 @@ mod net_state;
 mod receiver;
 mod record;
 pub mod sysmon;
+pub mod verdict;
 
 pub use self::flow::{
     Ack, CloseStream, DroppedRange, ErrorMessage, LastStored, LostOnReset, MAX_BATCH_LEN,

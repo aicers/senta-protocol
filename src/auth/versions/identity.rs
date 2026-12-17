@@ -10,7 +10,7 @@ use crate::auth::jws::{self, Typ};
 /// same id and version with targets of different kinds are told apart.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum DocumentTarget {
-    /// A group, `group_id`: a `senta-policy` or an update to a group.
+    /// A group, `group_id`: a policy, rule pack or update to a group.
     Group(LowerUuid),
     /// An endpoint, `endpoint_id`: a `senta-assign` or an update to an
     /// endpoint.
@@ -79,6 +79,7 @@ impl DocumentIdentity {
     pub(super) fn read_content(&mut self, content: &DocumentContent) {
         self.target = match content {
             DocumentContent::Policy(content) => Some(DocumentTarget::Group(content.group_id)),
+            DocumentContent::RulePack(content) => Some(DocumentTarget::Group(content.group_id)),
             DocumentContent::Assign(content) => Some(DocumentTarget::Endpoint(content.endpoint_id)),
             DocumentContent::Addresses(_) => None,
             DocumentContent::Update(content) => Some(match content.target() {
@@ -132,6 +133,7 @@ pub(super) fn header_typ(jws: &str) -> Option<String> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum VersionedTyp {
     Policy,
+    RulePack,
     Assign,
     Addresses,
     Update,
@@ -141,6 +143,7 @@ impl VersionedTyp {
     pub(super) fn from_header(typ: &str) -> Option<Self> {
         [
             (Typ::Policy, Self::Policy),
+            (Typ::RulePack, Self::RulePack),
             (Typ::Assign, Self::Assign),
             (Typ::Addresses, Self::Addresses),
             (Typ::Update, Self::Update),
@@ -157,6 +160,11 @@ impl VersionedTyp {
         key_source: &K,
     ) -> Result<(DocumentContent, [u8; 32]), DocumentError> {
         Ok(match self {
+            Self::RulePack => {
+                let verified = documents::verify_rule_pack(jws, key_source)?;
+                let hash = *verified.payload_hash();
+                (DocumentContent::RulePack(verified.into_content()), hash)
+            }
             Self::Policy => {
                 let verified = documents::verify_policy(jws, key_source)?;
                 let hash = *verified.payload_hash();

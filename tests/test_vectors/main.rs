@@ -16,6 +16,7 @@
     feature = "telemetry"
 ))]
 
+mod blob_cases;
 mod cbor_cases;
 mod chain_cases;
 mod endpoint_depth_cases;
@@ -31,6 +32,7 @@ mod reproduce;
 mod sequence_cases;
 mod shell_cases;
 mod shell_inputs;
+mod verdict_cases;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -331,7 +333,7 @@ fn control_cbor_cases_decode_to_the_values_they_stand_for() {
     let reports = cbor_cases::status_reports();
     assert_eq!(
         file.cases.len(),
-        requests.len() + reports.len() + cbor_cases::command_results().len() + 3
+        requests.len() + reports.len() + cbor_cases::command_results().len() + 6
     );
     for case in &requests {
         let name = format!("enroll_request:{}", case.variant);
@@ -388,6 +390,7 @@ fn problem_variant(problem: &Problem) -> &'static str {
         Problem::UnexpectedRestart => "unexpected_restart",
         Problem::TamperRepaired { .. } => "tamper_repaired",
         Problem::MaintenanceMode { .. } => "maintenance_mode",
+        Problem::VerdictPaused { .. } => "verdict_paused",
         Problem::Other(_) => "other",
         other => panic!("a Problem value the vectors do not cover: {other:?}"),
     }
@@ -418,6 +421,7 @@ fn cbor_cases_cover_every_problem_and_every_entry_state() {
             "unexpected_restart",
             "tamper_repaired",
             "maintenance_mode",
+            "verdict_paused",
             "other",
         ])
     );
@@ -652,4 +656,27 @@ fn command_output_vectors_decode_as_their_kind() {
             _ => panic!("unknown command output vector"),
         }
     }
+}
+
+#[test]
+fn reproduction_catches_verdict_sender_key_order_drift() {
+    let mismatches = reproduce_changed::<verdict_cases::Case>("verdict.json", |file| {
+        let case = file
+            .cases
+            .iter_mut()
+            .find(|case| case.name == "not_sent")
+            .unwrap();
+        let mut value: ciborium::Value = cbor::from_slice(&case_bytes(&case.cbor)).unwrap();
+        value.as_map_mut().unwrap().reverse();
+        let J::Obj(members) = &mut case.value else {
+            panic!("verdict view is an object");
+        };
+        members.reverse();
+        case.cbor = cbor_cases::b64_standard(&cbor::to_vec(&value).unwrap());
+    });
+    assert_eq!(mismatches.len(), 1, "{mismatches:?}");
+    assert!(
+        mismatches[0].contains("sender bytes differ"),
+        "{mismatches:?}"
+    );
 }

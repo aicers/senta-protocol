@@ -1,7 +1,7 @@
 //! Signed documents: the content of each `typ`, its verification, and the
 //! validity window of commands and updates.
 //!
-//! Each of the fourteen [`Typ`]s has a content type, whose JSON schema is
+//! Each of the fifteen [`Typ`]s has a content type, whose JSON schema is
 //! fixed, and a verification function: `verify_<typ>` runs
 //! [`jws::verify`] with that `typ` and, only once the signature has
 //! verified, parses the content with [`strict::from_slice`]. Every rule of
@@ -48,6 +48,11 @@
 //! [`InspectedDocument`] for the only uses it may be put to.
 
 mod content;
+mod rule_pack;
+pub use rule_pack::{
+    MAX_RULE_COUNT, MAX_RULE_PACK_BYTES, RULE_PACK_FORMAT, RulePack, RulePackContent,
+    RulePackError, RulePackSource, RuleSource,
+};
 mod forms;
 #[cfg(test)]
 mod tests;
@@ -731,3 +736,10 @@ mod inspection_scope {
         ShellClose: "inspect_shell_close"
     }
 }
+
+verify_fn!(
+    /// Verifies a customer-signed `senta-rule-pack` document.
+    verify_rule_pack,
+    Typ::RulePack,
+    RulePackContent
+);
