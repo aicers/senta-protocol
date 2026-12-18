@@ -206,21 +206,7 @@ impl RecordBody {
                 let BodyValue::Text(name) = key else {
                     return None;
                 };
-                let overflow = fields.contains(&name.as_str())
-                    && match value {
-                        BodyValue::Unsigned(n) => i64::try_from(*n).is_err(),
-                        BodyValue::Negative(n) => i64::try_from(*n).is_err(),
-                        BodyValue::Tagged(2 | 3, value) => match value.as_ref() {
-                            BodyValue::Bytes(bytes) => bytes
-                                .iter()
-                                .try_fold(0_u64, |n, b| {
-                                    n.checked_mul(256)?.checked_add(u64::from(*b))
-                                })
-                                .is_none_or(|n| i64::try_from(n).is_err()),
-                            _ => false,
-                        },
-                        _ => false,
-                    };
+                let overflow = fields.contains(&name.as_str()) && value.overflows_i64();
                 overflow.then(|| name.clone())
             })
             .collect();
@@ -307,6 +293,30 @@ enum BodyValue {
 }
 
 impl BodyValue {
+    fn overflows_i64(&self) -> bool {
+        let mut value = self;
+        while let Self::Tagged(tag, inner) = value {
+            // Match Deserializer::token: only a tag directly above bytes
+            // makes a bignum; every other tag is transparent.
+            if matches!(tag, 2 | 3)
+                && let Self::Bytes(bytes) = inner.as_ref()
+            {
+                // Both signs fit i64 exactly when the CBOR magnitude fits
+                // i64::MAX: negative bignums represent -1 - magnitude.
+                return bytes
+                    .iter()
+                    .try_fold(0_u64, |n, b| n.checked_mul(256)?.checked_add(u64::from(*b)))
+                    .is_none_or(|n| i64::try_from(n).is_err());
+            }
+            value = inner;
+        }
+        match value {
+            Self::Unsigned(n) => i64::try_from(*n).is_err(),
+            Self::Negative(n) => i64::try_from(*n).is_err(),
+            _ => false,
+        }
+    }
+
     // An envelope's outer tags remain transparent, as for every CBOR struct.
     fn without_outer_tags(self) -> Self {
         match self {
