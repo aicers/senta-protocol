@@ -62,10 +62,11 @@ struct EntrySnapshot {
 }
 
 /// One lifetime of a stream's state at an entry: the sequence numbers its
-/// content holds, and the records it stored.
+/// content holds, those it holds as dropped, and the records it stored.
 #[derive(Debug, Clone, Default)]
 struct Coverage {
     seqs: Ranges,
+    losses: Ranges,
     records: BTreeMap<u64, (Vec<u8>, Option<AssignId>)>,
 }
 
@@ -729,11 +730,16 @@ impl World {
                                 .unwrap_or(bytes);
                             Some(expected_hash(first))
                         });
+                        let losses = lt
+                            .and_then(|lt| ingress.coverage.get(&lt))
+                            .map(|c| c.losses.clone())
+                            .unwrap_or_default();
                         resume = Some(ResumeFact {
                             lt,
                             a: info.a,
                             last,
                             expected_hash,
+                            losses,
                         });
                     }
                     _ => {}
@@ -845,6 +851,7 @@ impl World {
                                     lt.and_then(|lt| ingress.coverage.get_mut(&lt))
                                 {
                                     coverage.seqs.insert(loss.range.from, loss.range.to);
+                                    coverage.losses.insert(loss.range.from, loss.range.to);
                                 }
                                 (
                                     lt,

@@ -8,7 +8,7 @@ use senta_protocol::telemetry_codes::{DropReason, TelemetryError};
 use uuid::Uuid;
 
 use crate::fixture::{Mark, Ranges};
-use crate::trace::{CommitItem, Ev, Fate, Item, Lt, RecoveryId, Reset, Trace};
+use crate::trace::{AssignId, CommitItem, Ev, Fate, Item, LinkId, Lt, RecoveryId, Reset, Trace};
 
 /// Judges a run: every judgment, every failure found.
 pub fn judge(trace: &Trace) -> Result<(), String> {
@@ -846,6 +846,28 @@ fn duplicates(trace: &Trace) -> Vec<String> {
     failures
 }
 
+/// Whether the entry's `resume_info` on the connection `link` reports the
+/// dropped sequence number of `assign` as lost: its `A` covers the number,
+/// and the entry holds a loss there. A number its `A` covers with another
+/// record's body reports nothing.
+fn resume_reports(trace: &Trace, assign: AssignId, link: Option<LinkId>) -> bool {
+    let assign = trace.assign_of(assign);
+    trace.events.iter().any(|ev| {
+        matches!(
+            ev,
+            Ev::Deliver {
+                link: on,
+                msg: TelemetryMessage::OpenStream(open),
+                resume: Some(resume),
+                ..
+            } if Some(*on) == link
+                && open.stream == assign.stream
+                && resume.a >= assign.seq
+                && resume.losses.contains(assign.seq)
+        )
+    })
+}
+
 /// After the drain, every record the endpoint ever held is stored, or
 /// reported lost, or still waits, or was dropped where the rules let it go.
 fn omissions(trace: &Trace) -> Vec<String> {
@@ -944,8 +966,16 @@ fn omissions(trace: &Trace) -> Vec<String> {
             matches!(fate, Fate::LostOnResetOnly(id)
                 if lineage_last == Some(id) && dropped_by_entry_change.contains(id))
         });
+        // The final state dropped the record's number after sending it, and
+        // the entry covers the number with a loss it recorded for what
+        // another state, since gone back from, had there.
+        let resumed = let_go.iter().any(|fate| {
+            matches!(fate, Fate::Resumed { assign, link }
+                if resume_reports(trace, *assign, *link))
+        });
         let fine = stored
             || reported.contains(mark)
+            || resumed
             || fin.collected.contains(mark)
             || let_go.contains(&Fate::Unsupported)
             || let_go.contains(&Fate::Abandoned)
