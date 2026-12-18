@@ -198,6 +198,49 @@ impl RecordBody {
         }
     }
 
+    pub(crate) fn omit_overflowing_times(&self, fields: &[&str]) -> (Option<Self>, Vec<String>) {
+        let omitted: Vec<_> = self
+            .entries
+            .iter()
+            .filter_map(|(key, value)| {
+                let BodyValue::Text(name) = key else {
+                    return None;
+                };
+                let overflow = fields.contains(&name.as_str())
+                    && match value {
+                        BodyValue::Unsigned(n) => i64::try_from(*n).is_err(),
+                        BodyValue::Negative(n) => i64::try_from(*n).is_err(),
+                        BodyValue::Tagged(2 | 3, value) => match value.as_ref() {
+                            BodyValue::Bytes(bytes) => bytes
+                                .iter()
+                                .try_fold(0_u64, |n, b| {
+                                    n.checked_mul(256)?.checked_add(u64::from(*b))
+                                })
+                                .is_none_or(|n| i64::try_from(n).is_err()),
+                            _ => false,
+                        },
+                        _ => false,
+                    };
+                overflow.then(|| name.clone())
+            })
+            .collect();
+        let body = if omitted.is_empty() {
+            None
+        } else {
+            Some(Self {
+                entries: self
+                    .entries
+                    .iter()
+                    .filter(
+                        |(key, _)| !matches!(key, BodyValue::Text(name) if omitted.contains(name)),
+                    )
+                    .cloned()
+                    .collect(),
+            })
+        };
+        (body, omitted)
+    }
+
     pub(super) fn verdict_record(schema: u16, body: Self) -> Self {
         Self {
             entries: vec![

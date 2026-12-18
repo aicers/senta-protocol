@@ -52,10 +52,11 @@ pub enum Category {
     Verdict,
     BlobTransport,
     Shell,
+    RuleEvaluation,
 }
 
 impl Category {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Jws,
         Self::TrustChain,
         Self::Keyset,
@@ -71,6 +72,7 @@ impl Category {
         Self::Verdict,
         Self::BlobTransport,
         Self::Shell,
+        Self::RuleEvaluation,
     ];
 
     /// Returns the category's name, which is also its file's name without
@@ -92,6 +94,7 @@ impl Category {
             Self::Verdict => "verdict",
             Self::BlobTransport => "blob_transport",
             Self::Shell => "shell",
+            Self::RuleEvaluation => "rule_evaluation",
         }
     }
 

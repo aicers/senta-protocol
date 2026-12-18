@@ -105,6 +105,13 @@ fn reproduce_file(name: &str, bytes: &[u8], report: &mut Report<'_>) {
         }
     }
     match header.category {
+        Category::RuleEvaluation => {
+            if let Some(file) = parse::<VectorFile<crate::rules_cases::Case>>(bytes, report) {
+                for error in crate::rules_cases::check(&file) {
+                    report.fail("rule_evaluation", error);
+                }
+            }
+        }
         Category::BlobTransport => {
             if let Some(file) = parse::<VectorFile<crate::blob_cases::Case>>(bytes, report) {
                 for error in crate::blob_cases::check(&file) {

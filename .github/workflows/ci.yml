@@ -60,8 +60,8 @@ jobs:
       - name: Check formatting
         run: cargo fmt -- --check --config group_imports=StdExternalCrate
 
-  # Every subset of the five features, since none excludes another and a
-  # consumer may turn on any combination. `features` is the subset joined
+  # Every subset of the original five features and every new effective
+  # rule-pack/rules combination. `features` is the subset joined
   # with commas, empty for the build with no feature at all.
   rust:
     name: Rust (${{ matrix.features || 'no features' }})
@@ -71,6 +71,18 @@ jobs:
       matrix:
         features:
           - ""
+          - rule-pack
+          - rules
+          - rules,control
+          - rules,shell
+          - rules,test-util
+          - rules,control,test-util
+          - rules,shell,test-util
+          - rule-pack,control
+          - rule-pack,shell
+          - rule-pack,test-util
+          - rule-pack,control,test-util
+          - rule-pack,shell,test-util
           - auth
           - control
           - shell
@@ -118,6 +130,14 @@ jobs:
       # The library alone, without dev-dependencies, as a consumer builds it.
       - name: Build
         run: cargo build --no-default-features ${FEATURES:+--features "${FEATURES}"}
+      - name: Check matching dependency isolation
+        if: ${{ !contains(matrix.features, 'rules') }}
+        run: |
+          cargo tree --no-default-features ${FEATURES:+--features "${FEATURES}"} -e normal --prefix none > dependency-tree.txt
+          if grep -E '^(regex|aho-corasick) v' dependency-tree.txt; then
+            echo "Matching dependencies require the rules feature" >&2
+            exit 1
+          fi
       - name: Clippy
         run: cargo clippy --all-targets --no-default-features ${FEATURES:+--features "${FEATURES}"} -- -D warnings
       - name: Test
@@ -127,7 +147,7 @@ jobs:
   # the strict JSON parser of `auth`. This crate never turns it on, but
   # Cargo does wherever another crate in a consumer's build asks for it, so
   # `auth` is checked with it on too. It is named on the command line, not
-  # in Cargo.toml, so the thirty-two configurations above keep it off. No
+  # in Cargo.toml, so the matrix configurations above keep it off. No
   # build step: clippy already compiles the library with the feature on.
   rust-arbitrary-precision:
     name: Rust (auth, serde_json/arbitrary_precision)

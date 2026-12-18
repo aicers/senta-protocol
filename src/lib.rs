@@ -8,7 +8,12 @@
 //! - `control` turns on the `control` module.
 //! - `shell` enables hybrid shell handshakes and frame protection, plus
 //!   `auth` and `control`.
-//! - `telemetry` turns on the `telemetry` module.
+//! - `telemetry` turns on the `telemetry` module, including Giganto field
+//!   conversion and the external evaluator input trait in `telemetry::fields`.
+//! - `rule-pack` enables validated deterministic CBOR packs, plus `auth` and
+//!   `telemetry`, without either matching dependency.
+//! - `rules` adds the byte-oriented endpoint engine, plus `rule-pack`,
+//!   `regex` and `aho-corasick`.
 //! - `test-util`, together with `auth`, turns on `auth::jws::test_util`:
 //!   deterministic Ed25519 and ML-DSA-87 keys for tests that build signed
 //!   documents. Selecting `test-util` alone still adds the `ml-dsa`
@@ -59,6 +64,10 @@ mod investigation;
 #[cfg(any(feature = "auth", feature = "control"))]
 mod response;
 pub mod results;
+#[cfg(feature = "rule-pack")]
+pub mod rule_pack;
+#[cfg(feature = "rules")]
+pub mod rules;
 #[cfg(any(feature = "auth", feature = "control"))]
 mod script;
 #[cfg(feature = "shell")]

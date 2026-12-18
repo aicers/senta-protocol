@@ -29,6 +29,7 @@ mod jws_cases;
 mod model;
 mod notation;
 mod reproduce;
+mod rules_cases;
 mod sequence_cases;
 mod shell_cases;
 mod shell_inputs;
