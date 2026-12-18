@@ -4,6 +4,16 @@ This file documents recent notable changes to this project. The format of this
 file is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1](https://github.com/aicers/senta-protocol/compare/0.9.0...0.9.1) - 2026-12-18
+
+### Added
+
+- add endpoint rule packs, evaluation and shared Giganto field conversion ([#118](https://github.com/aicers/senta-protocol/pull/118))
+
+### Other
+
+- fix the stale typ count in a JWS test comment ([#113](https://github.com/aicers/senta-protocol/pull/113))
+
 ## [0.9.0](https://github.com/aicers/senta-protocol/compare/0.8.0...0.9.0) - 2026-12-17
 
 ### Added
