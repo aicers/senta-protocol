@@ -467,3 +467,205 @@ fn overflowing_bignum_timestamps_are_omitted() {
         assert!(v.values("creation_utc_time").is_empty());
     }
 }
+
+fn tagged(value: ciborium::Value, tags: &[u64]) -> ciborium::Value {
+    tags.iter().rfold(value, |value, &tag| {
+        ciborium::Value::Tag(tag, Box::new(value))
+    })
+}
+
+fn timestamp_body(value: ciborium::Value) -> RecordBody {
+    RecordBody::encode(&ciborium::Value::Map(vec![
+        ("creation_utc_time".into(), value),
+        ("previous_creation_utc_time".into(), 42.into()),
+        ("image".into(), "cmd.exe".into()),
+    ]))
+    .unwrap()
+}
+
+#[test]
+fn overflowing_tagged_timestamps_preserve_other_fields() {
+    let mut values = vec![
+        ciborium::Value::from(9_223_372_036_854_775_808_u64),
+        ciborium::Value::Integer((-9_223_372_036_854_775_809_i128).try_into().unwrap()),
+    ];
+    for tag in [2, 3] {
+        for bytes in [
+            9_223_372_036_854_775_808_u64.to_be_bytes().to_vec(),
+            vec![0xff; 9],
+            vec![0xff; 17],
+        ] {
+            values.push(tagged(ciborium::Value::Bytes(bytes), &[tag]));
+        }
+    }
+    for value in values {
+        for tags in [&[100][..], &[100, 101, 102], &[2], &[3], &[100, 2, 101, 3]] {
+            let record = fixtures::record(2, timestamp_body(tagged(value.clone(), tags)));
+            let v = FieldView::new(&record, 4096).unwrap();
+            assert!(v.values("creation_utc_time").is_empty());
+            assert_eq!(texts(&v, "image"), vec![b"cmd.exe"]);
+            assert_eq!(
+                v.values("previous_creation_utc_time").first().unwrap().data,
+                Data::Integer(42)
+            );
+        }
+    }
+}
+
+#[test]
+fn tagged_timestamp_omission_covers_every_time_field() {
+    for (kind, field) in [
+        (2, "creation_utc_time"),
+        (2, "previous_creation_utc_time"),
+        (11, "creation_utc_time"),
+        (15, "creation_utc_time"),
+        (1001, "process_start_time"),
+    ] {
+        for value in [42_u64, 9_223_372_036_854_775_808] {
+            let mut entries = vec![(field.into(), tagged(value.into(), &[100, 2, 101]))];
+            let preserved_field = if kind == 1001 {
+                entries.extend([
+                    ("app_name".into(), "powershell".into()),
+                    ("app_family".into(), "powershell".into()),
+                    ("content_state".into(), "omitted".into()),
+                    ("original_size".into(), 0.into()),
+                    ("truncated".into(), false.into()),
+                    ("content_sha256".into(), ciborium::Value::Bytes(vec![0; 32])),
+                    ("provider_dropped".into(), 0.into()),
+                ]);
+                "app_name"
+            } else {
+                entries.push(("image".into(), "powershell".into()));
+                "image"
+            };
+            let body = RecordBody::encode(&ciborium::Value::Map(entries)).unwrap();
+            let record = fixtures::record(kind, body.clone());
+            let v = FieldView::new(&record, 4096).unwrap();
+            if value == 42 {
+                assert_eq!(v.values(field).first().unwrap().data, Data::Integer(42));
+            } else {
+                assert!(v.values(field).is_empty(), "kind {kind}, field {field}");
+            }
+            assert_eq!(texts(&v, preserved_field), vec![b"powershell"]);
+            // Sanitizing the evaluation view must leave the received body intact.
+            assert_eq!(record.body, body);
+        }
+    }
+}
+
+#[test]
+fn tagged_overflow_in_non_time_fields_remains_a_decode_error() {
+    let body = RecordBody::encode(&ciborium::Value::Map(vec![(
+        "process_id".into(),
+        tagged(9_223_372_036_854_775_808_u64.into(), &[100]),
+    )]))
+    .unwrap();
+    assert!(FieldView::new(&fixtures::record(2, body), 4096).is_err());
+}
+
+#[test]
+fn representable_tagged_and_untagged_timestamps_keep_their_values() {
+    for expected in [i64::MIN, -42, -1, 0, 42, i64::MAX] {
+        let magnitude = if expected < 0 {
+            u64::try_from(-1_i128 - i128::from(expected)).unwrap()
+        } else {
+            u64::try_from(expected).unwrap()
+        };
+        let mut bytes = vec![0; 17];
+        bytes.extend_from_slice(&magnitude.to_be_bytes());
+        let bignum = tagged(
+            ciborium::Value::Bytes(bytes),
+            &[if expected < 0 { 3 } else { 2 }],
+        );
+        for value in [ciborium::Value::from(expected), bignum] {
+            for tags in [&[][..], &[100], &[100, 101, 102], &[2, 100, 3]] {
+                let record = fixtures::record(2, timestamp_body(tagged(value.clone(), tags)));
+                let v = FieldView::new(&record, 4096).unwrap();
+                assert_eq!(
+                    v.values("creation_utc_time").first().unwrap().data,
+                    Data::Integer(expected)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn tagged_non_integer_timestamps_remain_decode_errors() {
+    for value in [
+        ciborium::Value::Text("time".into()),
+        ciborium::Value::Float(42.0),
+        ciborium::Value::Bool(true),
+        ciborium::Value::Bytes(vec![0xff; 17]),
+    ] {
+        // The bignum tags are not directly above bytes, so they are transparent.
+        let record = fixtures::record(2, timestamp_body(tagged(value, &[2, 3, 100])));
+        assert!(FieldView::new(&record, 4096).is_err());
+    }
+}
+
+#[cfg(feature = "rules")]
+#[test]
+fn rules_match_other_fields_when_a_tagged_timestamp_overflows() {
+    use std::collections::BTreeMap;
+
+    use senta_protocol::{
+        rule_pack::{
+            Case, Detection, EndpointRule, EndpointRulePack, Expression, Op, Predicate, RuleOs,
+            Value,
+        },
+        rules::{Engine, Match},
+        telemetry::verdict::{RuleHeader, Severity},
+    };
+
+    let record = fixtures::record(
+        2,
+        timestamp_body(tagged(
+            ciborium::Value::from(9_223_372_036_854_775_808_u64),
+            &[100],
+        )),
+    );
+    let v = FieldView::new(&record, 4096).unwrap();
+    assert!(v.values("creation_utc_time").is_empty());
+    let engine = Engine::compile(EndpointRulePack {
+        format: 1,
+        sources: vec![],
+        rules: vec![EndpointRule {
+            header: RuleHeader {
+                source: "sigma_hq".into(),
+                source_rule_id: "image-match".into(),
+                source_version: "v".into(),
+                title: "Match the preserved image".into(),
+                severity: Severity::High,
+                author: None,
+                license: None,
+                techniques: vec![],
+                tactics: vec![],
+            },
+            os: RuleOs::Windows,
+            kind: 2,
+            detection: Detection {
+                selections: BTreeMap::from([(
+                    "image".into(),
+                    vec![vec![Predicate {
+                        field: "image".into(),
+                        op: Op::Equals,
+                        values: vec![Value::Text("cmd.exe".into())],
+                        case: Case::Sensitive,
+                        right_context: None,
+                    }]],
+                )]),
+                condition: Expression::Selection("image".into()),
+            },
+        }],
+    })
+    .unwrap();
+    assert_eq!(
+        engine.evaluate(&v, None).unwrap(),
+        vec![Match {
+            rule_index: 0,
+            matched_fields: vec!["image".into()],
+            truncated: false,
+        }]
+    );
+}
