@@ -210,6 +210,75 @@ fn truncation_table_and_untrusted_input() {
     assert_eq!(engine.evaluate(&valid, None).unwrap().len(), 1);
 }
 #[test]
+fn truncated_lengths_are_definitively_false() {
+    let mut e = input(&[&"a".repeat(4096)]);
+    e.fields.get_mut("a").unwrap()[0].original_len = 9000;
+    for (op, length) in [
+        (Op::LenEq, 4096),
+        (Op::LenEq, 8999),
+        (Op::LenLt, 9000),
+        (Op::LenLt, 5000),
+        (Op::LenLe, 8999),
+        (Op::LenGt, 9000),
+        (Op::LenGe, 9001),
+    ] {
+        let mut p = pack(predicate(op, vec![Value::Integer(length)]));
+        assert!(
+            Engine::compile(p.clone())
+                .unwrap()
+                .evaluate(&e, None)
+                .unwrap()
+                .is_empty(),
+            "{op:?} {length} must be false for original length 9000"
+        );
+        p.rules.first_mut().unwrap().detection.condition =
+            Expression::Not(Box::new(Expression::Selection("s".into())));
+        assert_eq!(
+            Engine::compile(p)
+                .unwrap()
+                .evaluate(&e, None)
+                .unwrap()
+                .len(),
+            1,
+            "{op:?} {length} must be true under negation"
+        );
+    }
+}
+
+#[test]
+fn fieldref_with_truncated_target_or_both_values_is_unknown() {
+    for source_truncated in [false, true] {
+        let mut e = input(&[&"a".repeat(4096)]);
+        let mut target = e.fields.get("a").unwrap().clone();
+        target.first_mut().unwrap().original_len = 9000;
+        e.fields.insert("b".into(), target);
+        if source_truncated {
+            e.fields
+                .get_mut("a")
+                .unwrap()
+                .first_mut()
+                .unwrap()
+                .original_len = 9000;
+        }
+        for negated in [false, true] {
+            let mut p = pack(predicate(Op::Fieldref, vec![text("b")]));
+            if negated {
+                p.rules.first_mut().unwrap().detection.condition =
+                    Expression::Not(Box::new(Expression::Selection("s".into())));
+            }
+            assert!(
+                Engine::compile(p)
+                    .unwrap()
+                    .evaluate(&e, None)
+                    .unwrap()
+                    .is_empty(),
+                "fieldref must remain unknown: source_truncated={source_truncated}, negated={negated}"
+            );
+        }
+    }
+}
+
+#[test]
 fn proofs_os_deadline_and_unknown_logic() {
     let mut p = pack(predicate(Op::Equals, vec![text("yes")]));
     let r = p.rules.first_mut().unwrap();
