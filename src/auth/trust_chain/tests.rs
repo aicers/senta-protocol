@@ -5,6 +5,9 @@
 //! one rule and keeps everything else valid; only the step order cases
 //! break two.
 
+#[cfg(feature = "test-util")]
+mod rotation;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
