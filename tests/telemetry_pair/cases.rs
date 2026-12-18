@@ -1502,3 +1502,42 @@ fn a_copy_no_longer_held_when_the_state_gone_back_to_gets_closed_is_not_resent()
     assert!(c.notices.as_ref().unwrap().lost.is_empty());
     assert_eq!(record_commits(&trace, p).len(), 1);
 }
+
+/// A run the paired property test found, which the judges failed though
+/// nothing was lost in silence. Record 1 goes out as number 1; the
+/// endpoint goes back to before it was collected and gives number 1 to
+/// record 2, whose loss to the retention E1 records; the endpoint goes
+/// back again, to where number 1 is record 1's and sent, and drops it for
+/// the retention too. E1's `A` covers number 1 with a recorded loss, so
+/// the endpoint takes record 1's loss as reported and sends nothing more.
+pub fn number_dropped_in_two_states() -> (Setup, [crate::ops::Op; 13]) {
+    (
+        Setup {
+            collect_limit: 1,
+            queue_limit: 1500,
+            retention_hours: 2,
+            list: List::E123,
+        },
+        [
+            SetEntries(List::E1),
+            Session(All),
+            Snapshot,
+            Collect(Proc1, Normal),
+            Snapshot,
+            Snapshot,
+            Rollback(129),
+            Collect(Proc1, Normal),
+            Advance(Step::Retention),
+            Session(All),
+            Snapshot,
+            Snapshot,
+            Rollback(4),
+        ],
+    )
+}
+
+#[test]
+fn a_loss_covered_by_the_one_recorded_for_another_states_number_is_reported() {
+    let (setup, ops) = number_dropped_in_two_states();
+    assert_eq!(crate::run_case(setup, &ops), Ok(()));
+}

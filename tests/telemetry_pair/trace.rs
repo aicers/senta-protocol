@@ -10,7 +10,7 @@ use senta_protocol::telemetry::{
 use senta_protocol::telemetry_codes::DropReason;
 use uuid::Uuid;
 
-use crate::fixture::Mark;
+use crate::fixture::{Mark, Ranges};
 
 pub type AssignId = u64;
 pub type RecoveryId = usize;
@@ -163,6 +163,8 @@ pub struct ResumeFact {
     pub a: u64,
     pub last: Option<(u64, [u8; 16])>,
     pub expected_hash: Option<[u8; 16]>,
+    /// The sequence numbers the lifetime holds as dropped, not as records.
+    pub losses: Ranges,
 }
 
 #[derive(Debug, Clone)]
@@ -280,6 +282,13 @@ pub enum Fate {
     /// deleted there in the same transition: only that recovery's
     /// `lost_on_reset` reports it.
     LostOnResetOnly(RecoveryId),
+    /// Its dropped sequence number, which this state had sent, was
+    /// acknowledged by the `resume_info` of this connection. The loss the
+    /// entry holds there may have been sent for another state's assignment.
+    Resumed {
+        assign: AssignId,
+        link: Option<LinkId>,
+    },
 }
 
 #[derive(Debug, Clone, Default)]

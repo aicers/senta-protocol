@@ -9,16 +9,18 @@ use crate::cases::{
     copy_deleted_by_a_full_buffer_with_a_waiting_record,
     entry_changed_after_a_rollback_then_resumed, entry_restored_at_k,
     expired_between_transition_and_resume, forgotten_stream_reopened, notices_failing_twice,
-    record_recovered_after_a_rollback, rollback_then_entry_restore,
+    number_dropped_in_two_states, record_recovered_after_a_rollback, rollback_then_entry_restore,
     same_stream_with_dropped_and_records, stored_record_waiting_again_after_a_rollback,
 };
 use crate::fixture::{
     E1, E2,
     Kinds::{All, Proc1Only},
+    Ranges,
 };
+use crate::harness::World;
 use crate::judge;
 use crate::ops::Op::Session;
-use crate::trace::{CommitItem, Ev, Item, Reset, SentRecord, Trace};
+use crate::trace::{CommitItem, Ev, Item, Reset, ResumeFact, SentRecord, Trace};
 
 /// Checks that the run passes as it is, then that `misbehave` makes the
 /// judgment named fail.
@@ -402,4 +404,39 @@ fn a_record_an_undone_transition_bound_and_not_stored_again_is_caught() {
         failures.contains(&format!("omission: record {p} ")),
         "{failures}"
     );
+}
+
+/// Runs the case whose number 1 two states dropped, and has `change`
+/// alter every `resume_info` whose `A` covers it.
+fn resumes_covering_number_1_altered(change: impl Fn(&mut ResumeFact)) {
+    let (setup, ops) = number_dropped_in_two_states();
+    let mut w = World::new(setup);
+    for op in ops {
+        w.run(op);
+    }
+    caught(w.finish(All), "omission: record 1 ", |trace| {
+        let mut altered = 0;
+        for ev in &mut trace.events {
+            if let Ev::Deliver {
+                resume: Some(resume),
+                ..
+            } = ev
+                && resume.a >= 1
+            {
+                change(resume);
+                altered += 1;
+            }
+        }
+        assert!(altered > 0);
+    });
+}
+
+#[test]
+fn a_dropped_number_the_entrys_a_does_not_cover_is_not_reported() {
+    resumes_covering_number_1_altered(|resume| resume.a = 0);
+}
+
+#[test]
+fn a_dropped_number_the_entry_covers_without_a_loss_is_not_reported() {
+    resumes_covering_number_1_altered(|resume| resume.losses = Ranges::new());
 }

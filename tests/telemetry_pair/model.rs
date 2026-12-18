@@ -877,6 +877,23 @@ impl Model {
         }
         let pre_queue = self.queue_marks();
         let waiting = self.collected_marks();
+        let covered: Vec<(u64, Option<AssignId>)> = self
+            .dropped
+            .range(k + 1..)
+            .take_while(|(seq, _)| **seq <= a)
+            .map(|(seq, _)| (*seq, self.assigns.get(seq).copied()))
+            .collect();
+        for (seq, assign) in covered {
+            let Some(assign) = assign else {
+                ctx.trace.violation(format!(
+                    "dropped sequence number {seq} acknowledged by a resume_info has no assignment"
+                ));
+                continue;
+            };
+            let mark = ctx.trace.assign_of(assign).mark;
+            let link = ctx.link;
+            self.fate(mark, Fate::Resumed { assign, link });
+        }
         self.confirm(ctx, a, wall);
         self.s = self.s.max(a);
         let kinds = self.accepted_of(flow.entry).unwrap_or_default();
