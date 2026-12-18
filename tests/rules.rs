@@ -246,6 +246,82 @@ fn truncated_lengths_are_definitively_false() {
 }
 
 #[test]
+fn truncated_equals_is_definitively_false() {
+    let mut e = input(&[&format!("evil{}", "a".repeat(4092))]);
+    e.fields
+        .get_mut("a")
+        .unwrap()
+        .first_mut()
+        .unwrap()
+        .original_len = 9000;
+    let mut p = pack(predicate(Op::Equals, vec![text("evil")]));
+    assert!(
+        Engine::compile(p.clone())
+            .unwrap()
+            .evaluate(&e, None)
+            .unwrap()
+            .is_empty()
+    );
+    p.rules.first_mut().unwrap().detection.condition =
+        Expression::Not(Box::new(Expression::Selection("s".into())));
+    assert_eq!(
+        Engine::compile(p)
+            .unwrap()
+            .evaluate(&e, None)
+            .unwrap()
+            .len(),
+        1,
+        "truncated equals must be false, not unknown"
+    );
+}
+
+#[test]
+fn right_context_boundary_match_remains_unknown_under_negation() {
+    let mut e = input(&[&format!("{}a", "x".repeat(4095))]);
+    e.fields
+        .get_mut("a")
+        .unwrap()
+        .first_mut()
+        .unwrap()
+        .original_len = 9000;
+    for right_context in [None, Some(false), Some(true)] {
+        let mut pred = predicate(Op::Regex, vec![text("a$")]);
+        pred.right_context = right_context;
+        let mut p = pack(pred);
+        assert_eq!(
+            Engine::compile(p.clone())
+                .unwrap()
+                .evaluate(&e, None)
+                .unwrap()
+                .len(),
+            usize::from(right_context != Some(true)),
+            "boundary match with right_context={right_context:?}"
+        );
+        p.rules.first_mut().unwrap().detection.condition =
+            Expression::Not(Box::new(Expression::Selection("s".into())));
+        assert!(
+            Engine::compile(p)
+                .unwrap()
+                .evaluate(&e, None)
+                .unwrap()
+                .is_empty(),
+            "boundary match must never be false: right_context={right_context:?}"
+        );
+    }
+}
+
+#[test]
+fn linux_rule_requires_a_linux_record() {
+    let mut p = pack(predicate(Op::Equals, vec![text("yes")]));
+    p.rules.first_mut().unwrap().os = RuleOs::Linux;
+    let engine = Engine::compile(p).unwrap();
+    let mut e = input(&["yes"]);
+    assert!(engine.evaluate(&e, None).unwrap().is_empty());
+    e.os = OsFamily::Linux;
+    assert_eq!(engine.evaluate(&e, None).unwrap().len(), 1);
+}
+
+#[test]
 fn fieldref_with_truncated_target_or_both_values_is_unknown() {
     for source_truncated in [false, true] {
         let mut e = input(&[&"a".repeat(4096)]);
