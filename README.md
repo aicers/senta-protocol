@@ -61,8 +61,11 @@ three-valued logic; unknown results never produce a match.
 `telemetry::fields::FieldView` supplies Giganto field names and conversion
 without matching dependencies. Callers choose the per-value prefix limit
 (at least 4,096 bytes). The conversion helpers are also public for storage
-consumers. Hand-written evaluation fixtures and their format live in
-[tests/vectors](tests/vectors/README.md#endpoint-evaluation).
+consumers. Evaluation fixtures, hand-written ones and ones made with rulec
+and the server-side Hog matcher, and their format live in
+[tests/vectors](tests/vectors/README.md#endpoint-evaluation). The generator
+of the latter is [tools/rulec-vectors](tools/rulec-vectors/README.md), a
+package of its own that this crate does not depend on.
 
 ## License
 

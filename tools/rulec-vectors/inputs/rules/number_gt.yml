@@ -1,0 +1,12 @@
+title: Port above 1024
+source: sigma_hq
+source_rule_id: 'number-gt'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: network_connect
+detection:
+  selection:
+    destination_port|gt: 1024
+  condition: selection

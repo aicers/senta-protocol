@@ -1,0 +1,14 @@
+title: Condition on a field no record has
+source: sigma_hq
+source_rule_id: 'never'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    image|endswith: '\cmd.exe'
+  unmapped:
+    NoSuchField: !never ''
+  condition: selection and not unmapped

@@ -1,0 +1,12 @@
+title: Equality with the empty string
+source: sigma_hq
+source_rule_id: 'empty-value'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    description: ''
+  condition: selection

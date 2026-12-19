@@ -1,0 +1,12 @@
+title: Length below 10
+source: sigma_hq
+source_rule_id: 'len-lt'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|len|lt: 10
+  condition: selection

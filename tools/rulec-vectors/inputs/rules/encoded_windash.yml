@@ -1,0 +1,12 @@
+title: Option written with any dash
+source: sigma_hq
+source_rule_id: 'encoded-windash'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|windash|contains: ' -urlcache '
+  condition: selection

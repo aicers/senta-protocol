@@ -1,0 +1,15 @@
+title: File downloaded from the internet zone
+source: sigma_hq
+source_rule_id: 'sysmon-file-create-stream-hash'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: file_create_stream_hash
+detection:
+  selection:
+    contents|contains|all:
+      - ZoneId=3
+      - 'https://'
+    hash|startswith: SHA256=
+  condition: selection

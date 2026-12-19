@@ -1,0 +1,13 @@
+title: One of a field's several values
+source: sigma_hq
+source_rule_id: 'several-values'
+model: SigmaSignature
+severity: low
+os: linux
+logsource:
+  category: endpoint_journald
+detection:
+  selection:
+    fields.TAG: second
+    fields.TAG|contains: ir
+  condition: selection

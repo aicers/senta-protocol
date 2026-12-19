@@ -1,0 +1,274 @@
+[
+  {
+    "name": "one_of",
+    "rules": [
+      "one_of"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The second selection holds.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c whoami",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "match_both",
+        "description": "Both selections hold, so both fields prove the match.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\net.exe",
+          "CommandLine": "net.exe whoami",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "Neither selection holds.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "all_of",
+    "rules": [
+      "all_of"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "Both selections hold.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "CommandLine": "powershell -nop",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "Only one selection holds.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "CommandLine": "powershell -File a.ps1",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "not",
+    "rules": [
+      "not"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The filter does not hold.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\Temp\\a.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "ParentImage": "C:\\Windows\\explorer.exe"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The filter holds.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\Temp\\a.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "ParentImage": "C:\\Windows\\System32\\msiexec.exe"
+        }
+      }
+    ]
+  },
+  {
+    "name": "not_only",
+    "rules": [
+      "not_only"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "Nothing true proves the match, so every field the rule reads is named.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The filter holds.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "NT AUTHORITY\\SYSTEM"
+        }
+      }
+    ]
+  },
+  {
+    "name": "nested",
+    "rules": [
+      "nested"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The second alternative of the first selection holds.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Users\\Public\\a.exe",
+          "CommandLine": "a.exe -f HTTPS://files.example/a",
+          "User": "EXAMPLE\\alice",
+          "OriginalFileName": "CertUtil.exe"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "One of the filters holds.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\certutil.exe",
+          "CommandLine": "certutil -urlcache -f https://files.example/a",
+          "User": "EXAMPLE\\svc-deploy"
+        }
+      }
+    ]
+  },
+  {
+    "name": "never",
+    "rules": [
+      "never"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The condition that is never true is under a not.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The other condition does not hold.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "several_rules",
+    "rules": [
+      "several_rules_image",
+      "several_rules_redirect",
+      "several_rules_parent"
+    ],
+    "records": [
+      {
+        "name": "all_match",
+        "description": "The record matches all three rules.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /Q /c dir 1> \\\\127.0.0.1\\ADMIN$\\__1 2>&1",
+          "User": "EXAMPLE\\alice",
+          "ParentImage": "C:\\Windows\\System32\\wbem\\WmiPrvSE.exe"
+        }
+      },
+      {
+        "name": "two_match",
+        "description": "The record matches two of the three rules.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "ParentImage": "C:\\Windows\\System32\\wbem\\WmiPrvSE.exe"
+        }
+      },
+      {
+        "name": "none_match",
+        "description": "The record matches none of the rules.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\notepad.exe",
+          "CommandLine": "notepad.exe",
+          "User": "EXAMPLE\\alice",
+          "ParentImage": "C:\\Windows\\explorer.exe"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+title: Every one of several substrings
+source: sigma_hq
+source_rule_id: 'all-values'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|contains|all:
+      - ' -nop '
+      - ' -w hidden '
+      - http
+  condition: selection

@@ -1,0 +1,12 @@
+title: Started by the management provider
+source: sigma_hq
+source_rule_id: 'several-rules-parent'
+model: SigmaSignature
+severity: high
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    parent_image|endswith: '\wmiprvse.exe'
+  condition: selection

@@ -1,0 +1,13 @@
+title: Run key pointing into a profile
+source: sigma_hq
+source_rule_id: 'sysmon-registry-value-set'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: registry_value_set
+detection:
+  selection:
+    target_object|contains: '\CurrentVersion\Run\'
+    details|contains: '\AppData\'
+  condition: selection

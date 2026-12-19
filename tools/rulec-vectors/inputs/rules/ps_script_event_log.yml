@@ -1,0 +1,19 @@
+title: Script that downloads or decodes code
+source: sigma_hq
+source_rule_id: 'ps-script'
+model: SigmaSignature
+severity: high
+os: windows
+logsource:
+  category: endpoint_windows_event_log
+detection:
+  s_selection:
+    event_data.ScriptBlockText|contains:
+      - DownloadString
+      - 'FromBase64String('
+  rulec_logsource:
+    channel:
+      - Microsoft-Windows-PowerShell/Operational
+      - PowerShellCore/Operational
+    event_id: 4104
+  condition: (s_selection) and rulec_logsource

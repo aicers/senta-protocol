@@ -1,0 +1,38 @@
+# Builds the rulec-made endpoint evaluation cases. A package and workspace of
+# its own: rulec needs vectorscan (C++), which senta-protocol must never depend
+# on, not even for its tests. See README.md.
+[package]
+name = "rulec-vectors"
+version = "0.0.0"
+edition = "2024"
+description = "Generator of the rulec-made endpoint evaluation test vectors"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Context on input errors, which nobody matches on.
+anyhow = "1"
+# The base64 of the vector format.
+base64 = "0.23"
+# Carries a record body from its JSON input to CBOR.
+ciborium = "0.2"
+# The records Giganto stores, in the version rulec reads them with.
+giganto-client = { git = "https://github.com/aicers/giganto-client.git", tag = "0.38.0" }
+# The times of a record.
+jiff = "1"
+# The endpoint target and the Hog matcher.
+rulec = { git = "https://github.com/aicers/rulec.git", tag = "0.4.1", features = ["endpoint"] }
+# The crate of this checkout, whose evaluator and field view are compared.
+senta-protocol = { path = "../..", features = ["rules"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The generator's failures, which its tests match on.
+thiserror = "2"
+uuid = "1"
+
+# rulec names a released senta-protocol. This makes it use this checkout too,
+# so that the pack types are one and a fix here is what the generator checks.
+[patch."https://github.com/aicers/senta-protocol.git"]
+senta-protocol = { path = "../.." }

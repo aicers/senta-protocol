@@ -1,0 +1,14 @@
+title: Password file read by cat
+source: sigma_hq
+source_rule_id: 'auditd'
+model: SigmaSignature
+severity: medium
+os: linux
+logsource:
+  category: endpoint_auditd
+detection:
+  selection:
+    record_type: EXECVE
+    fields.a0: cat
+    fields.a1: /etc/shadow
+  condition: selection

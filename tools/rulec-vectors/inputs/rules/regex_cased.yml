@@ -1,0 +1,12 @@
+title: Regular expression with case
+source: sigma_hq
+source_rule_id: 'regex-cased'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|re: '\b[A-Z]{4}-\d+'
+  condition: selection

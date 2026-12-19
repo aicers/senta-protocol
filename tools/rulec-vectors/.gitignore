@@ -1,0 +1,3 @@
+/target
+# The generator is a program: its dependencies are pinned, unlike the crate's.
+!Cargo.lock

@@ -1,0 +1,12 @@
+title: Length above 10
+source: sigma_hq
+source_rule_id: 'len-gt'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|len|gt: 10
+  condition: selection

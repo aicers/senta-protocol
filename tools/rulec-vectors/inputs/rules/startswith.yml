@@ -1,0 +1,12 @@
+title: Prefix
+source: sigma_hq
+source_rule_id: 'startswith'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|startswith: 'net user'
+  condition: selection

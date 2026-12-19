@@ -1,0 +1,20 @@
+title: Selections, alternatives and filters together
+source: sigma_hq
+source_rule_id: 'nested'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_create
+detection:
+  sel_a:
+    - image|endswith: '\certutil.exe'
+      command_line|contains: urlcache
+    - original_file_name: CertUtil.exe
+  sel_b:
+    command_line|re|i: 'https?://'
+  filter_user:
+    user|contains: '\svc-'
+  filter_parent:
+    parent_image|endswith: '\ccmexec.exe'
+  condition: (sel_a and sel_b) and not 1 of filter_*

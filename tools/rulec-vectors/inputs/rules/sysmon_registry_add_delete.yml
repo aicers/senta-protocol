@@ -1,0 +1,13 @@
+title: Service key deleted
+source: sigma_hq
+source_rule_id: 'sysmon-registry-add-delete'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: registry_object_add_del
+detection:
+  selection:
+    event_type: DeleteKey
+    target_object|startswith: 'HKLM\System\CurrentControlSet\Services\'
+  condition: selection

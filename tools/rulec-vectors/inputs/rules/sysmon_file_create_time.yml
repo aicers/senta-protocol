@@ -1,0 +1,13 @@
+title: Creation time of an executable set back
+source: sigma_hq
+source_rule_id: 'sysmon-file-create-time'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: file_create_time
+detection:
+  selection:
+    target_filename|endswith: '.exe'
+    creation_utc_time|lt: 1600000000000000000
+  condition: selection

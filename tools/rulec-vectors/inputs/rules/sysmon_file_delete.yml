@@ -1,0 +1,13 @@
+title: Event log file deleted
+source: sigma_hq
+source_rule_id: 'sysmon-file-delete'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: file_delete
+detection:
+  selection:
+    target_filename|endswith: .evtx
+    archived: 'true'
+  condition: selection

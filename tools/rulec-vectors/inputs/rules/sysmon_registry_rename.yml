@@ -1,0 +1,12 @@
+title: Registry key renamed to a service name
+source: sigma_hq
+source_rule_id: 'sysmon-registry-rename'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: registry_key_rename
+detection:
+  selection:
+    new_name|endswith: '\Services\Example'
+  condition: selection

@@ -1,4 +1,6 @@
-//! Hand-authored endpoint evaluation cases; expected matches are never computed.
+//! Endpoint evaluation cases: hand-authored ones, whose expected matches are
+//! never computed, and the committed ones `tools/rulec-vectors` made with
+//! rulec, whose expected matches are the Hog matcher's.
 #[path = "../common/fields.rs"]
 mod fixtures;
 use senta_protocol::{connection::cbor, telemetry::sysmon};
@@ -9,6 +11,9 @@ use crate::{
     cbor_cases::{b64_standard, b64_standard_decode},
     model::{Category, FORMAT_VERSION, VectorFile},
 };
+
+/// The cases made with rulec, as its generator wrote them.
+const RULEC_CASES: &str = include_str!("rulec_cases.json");
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Expected {
@@ -119,6 +124,9 @@ pub fn file() -> VectorFile<Case> {
             },
         });
     }
+    cases.extend(
+        serde_json::from_str::<Vec<Case>>(RULEC_CASES).expect("the generator wrote these cases"),
+    );
     VectorFile {
         format_version: FORMAT_VERSION,
         category: Category::RuleEvaluation,

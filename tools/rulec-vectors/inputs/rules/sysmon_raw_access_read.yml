@@ -1,0 +1,13 @@
+title: Raw read of a disk
+source: sigma_hq
+source_rule_id: 'sysmon-raw-access-read'
+model: SigmaSignature
+severity: medium
+os: linux
+logsource:
+  category: raw_access_read
+detection:
+  selection:
+    device|startswith: '/dev/sd'
+    image|endswith: /dd
+  condition: selection

@@ -1,0 +1,12 @@
+title: Address held as text
+source: sigma_hq
+source_rule_id: 'cidr-text'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: endpoint_windows_event_log
+detection:
+  selection:
+    event_data.IpAddress|cidr: 203.0.113.0/24
+  condition: selection

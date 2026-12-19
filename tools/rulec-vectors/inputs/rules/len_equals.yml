@@ -1,0 +1,12 @@
+title: Length in bytes
+source: sigma_hq
+source_rule_id: 'len-equals'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|len: 6
+  condition: selection

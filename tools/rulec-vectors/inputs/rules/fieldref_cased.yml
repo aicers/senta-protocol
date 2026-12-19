@@ -1,0 +1,12 @@
+title: Same image, case included
+source: sigma_hq
+source_rule_id: 'fieldref-cased'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    image|fieldref|cased: parent_image
+  condition: selection

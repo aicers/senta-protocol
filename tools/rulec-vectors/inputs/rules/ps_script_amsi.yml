@@ -1,0 +1,16 @@
+title: Script that downloads or decodes code
+source: sigma_hq
+source_rule_id: 'ps-script'
+model: SigmaSignature
+severity: high
+os: windows
+logsource:
+  category: endpoint_amsi
+detection:
+  s_selection:
+    content_text|contains:
+      - DownloadString
+      - 'FromBase64String('
+  rulec_logsource:
+    app_family: powershell
+  condition: (s_selection) and rulec_logsource

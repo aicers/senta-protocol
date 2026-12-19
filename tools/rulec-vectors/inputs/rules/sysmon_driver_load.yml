@@ -1,0 +1,13 @@
+title: Unsigned driver from a temporary directory
+source: sigma_hq
+source_rule_id: 'sysmon-driver-load'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: driver_load
+detection:
+  selection:
+    image_loaded|contains: '\Temp\'
+    signed: 'false'
+  condition: selection

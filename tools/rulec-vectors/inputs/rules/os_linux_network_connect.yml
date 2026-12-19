@@ -1,0 +1,13 @@
+title: Connection from a shell on Linux
+source: sigma_hq
+source_rule_id: 'os-linux-network-connect'
+model: SigmaSignature
+severity: medium
+os: linux
+logsource:
+  category: network_connect
+detection:
+  selection:
+    destination_port: 8443
+    image|endswith: /bash
+  condition: selection

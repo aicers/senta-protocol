@@ -1,0 +1,14 @@
+title: Lookup answered with a documentation address
+source: sigma_hq
+source_rule_id: 'sysmon-dns-query'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: dns_query
+detection:
+  selection:
+    query_name|endswith: .example
+    query_status: 0
+    query_results|contains: 203.0.113.
+  condition: selection

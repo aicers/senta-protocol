@@ -1,0 +1,12 @@
+title: Regular expression ending in a dollar sign
+source: sigma_hq
+source_rule_id: 'regex-dollar'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|re: 'foo$'
+  condition: selection

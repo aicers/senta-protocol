@@ -1,0 +1,12 @@
+title: Process started by its own image
+source: sigma_hq
+source_rule_id: 'fieldref'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    image|fieldref: parent_image
+  condition: selection

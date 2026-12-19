@@ -1,0 +1,13 @@
+title: Executable with a known hash deleted
+source: sigma_hq
+source_rule_id: 'sysmon-file-delete-detected'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: file_delete_detected
+detection:
+  selection:
+    hashes|contains: 'SHA256=0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F0F'
+    is_executable: 'true'
+  condition: selection

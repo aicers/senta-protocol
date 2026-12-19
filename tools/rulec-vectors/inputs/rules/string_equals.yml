@@ -1,0 +1,14 @@
+title: Equality with one of two strings
+source: sigma_hq
+source_rule_id: 'string-equals'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    user:
+      - 'NT AUTHORITY\SYSTEM'
+      - root
+  condition: selection

@@ -1,0 +1,12 @@
+title: Present value
+source: sigma_hq
+source_rule_id: 'exists-true'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: endpoint_windows_event_log
+detection:
+  selection:
+    event_data.ServiceName|exists: true
+  condition: selection

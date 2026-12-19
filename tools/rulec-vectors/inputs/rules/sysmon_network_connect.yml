@@ -1,0 +1,13 @@
+title: Outbound connection to port 4444
+source: sigma_hq
+source_rule_id: 'sysmon-network-connect'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: network_connect
+detection:
+  selection:
+    destination_port: 4444
+    initiated: 'true'
+  condition: selection

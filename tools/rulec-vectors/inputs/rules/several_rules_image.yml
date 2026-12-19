@@ -1,0 +1,12 @@
+title: Command interpreter started
+source: sigma_hq
+source_rule_id: 'several-rules-image'
+model: SigmaSignature
+severity: informational
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    image|endswith: '\cmd.exe'
+  condition: selection

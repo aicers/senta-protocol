@@ -1,0 +1,13 @@
+title: Pipe with the name of a known tool
+source: sigma_hq
+source_rule_id: 'sysmon-pipe-created'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: pipe_event
+detection:
+  selection:
+    pipe_name|startswith: '\MSSE-'
+    event_type: CreatePipe
+  condition: selection

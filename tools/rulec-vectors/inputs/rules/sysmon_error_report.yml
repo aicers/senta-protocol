@@ -1,0 +1,13 @@
+title: Sysmon could not keep up
+source: sigma_hq
+source_rule_id: 'sysmon-error-report'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: sysmon_error
+detection:
+  selection:
+    event_title: Error report
+    description|contains: 'queue'
+  condition: selection

@@ -1,0 +1,202 @@
+[
+  {
+    "name": "os_process_create",
+    "rules": [
+      "os_windows_process_create",
+      "os_linux_process_create"
+    ],
+    "records": [
+      {
+        "name": "windows",
+        "description": "Only the Windows rule of the two with one condition matches.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\curl.exe",
+          "CommandLine": "curl https://files.example/a",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "linux",
+        "description": "Only the Linux rule of the two with one condition matches.",
+        "os": "linux",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "/usr/bin/curl",
+          "CommandLine": "curl https://files.example/a",
+          "User": "alice"
+        }
+      },
+      {
+        "name": "windows_no_match",
+        "description": "The command is another.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\curl.exe",
+          "CommandLine": "curl --version",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "linux_no_match",
+        "description": "The command is another.",
+        "os": "linux",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "/usr/bin/curl",
+          "CommandLine": "curl --version",
+          "User": "alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "os_network_connect",
+    "rules": [
+      "os_windows_network_connect",
+      "os_linux_network_connect"
+    ],
+    "records": [
+      {
+        "name": "windows",
+        "description": "PowerShell connects.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "198.51.100.7",
+          "DestinationPort": "8443"
+        }
+      },
+      {
+        "name": "linux",
+        "description": "A shell connects.",
+        "os": "linux",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "/usr/bin/bash",
+          "User": "alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "198.51.100.7",
+          "DestinationPort": "8443"
+        }
+      },
+      {
+        "name": "windows_no_match",
+        "description": "Another program connects.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "198.51.100.7",
+          "DestinationPort": "8443"
+        }
+      },
+      {
+        "name": "linux_no_match",
+        "description": "Another program connects.",
+        "os": "linux",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "/usr/bin/curl",
+          "User": "alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "198.51.100.7",
+          "DestinationPort": "8443"
+        }
+      }
+    ]
+  },
+  {
+    "name": "os_other",
+    "rules": [
+      "os_windows_file_create"
+    ],
+    "records": [
+      {
+        "name": "windows",
+        "description": "The record is of the rule's OS.",
+        "os": "windows",
+        "kind": 11,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\Public\\run.sh",
+          "CreationUtcTime": "2026-01-01 00:00:00"
+        }
+      },
+      {
+        "name": "windows_no_match",
+        "description": "The file is another.",
+        "os": "windows",
+        "kind": 11,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\Public\\run.txt",
+          "CreationUtcTime": "2026-01-01 00:00:00"
+        }
+      },
+      {
+        "name": "linux",
+        "description": "The condition holds, but the rule is for the other OS.",
+        "os": "linux",
+        "kind": 11,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "/usr/bin/vi",
+          "User": "alice",
+          "TargetFilename": "/tmp/run.sh",
+          "CreationUtcTime": "2026-01-01 00:00:00"
+        }
+      }
+    ]
+  }
+]

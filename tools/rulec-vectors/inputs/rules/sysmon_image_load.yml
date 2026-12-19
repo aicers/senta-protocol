@@ -1,0 +1,13 @@
+title: Account library loaded by an unsigned image
+source: sigma_hq
+source_rule_id: 'sysmon-image-load'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: image_load
+detection:
+  selection:
+    image_loaded|endswith: '\samlib.dll'
+    signature_status|neq: Valid
+  condition: selection

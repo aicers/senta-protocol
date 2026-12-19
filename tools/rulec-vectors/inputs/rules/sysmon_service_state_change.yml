@@ -1,0 +1,13 @@
+title: Sysmon stopped
+source: sigma_hq
+source_rule_id: 'sysmon-service-state-change'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: sysmon_service_state_change
+detection:
+  selection:
+    event_title|contains: 'service state'
+    state: Stopped
+  condition: selection

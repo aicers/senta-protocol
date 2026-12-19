@@ -1,0 +1,12 @@
+title: Regular expression ignoring case
+source: sigma_hq
+source_rule_id: 'regex-ignore-case'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|re|i: 'rundll32(\.exe)?\s+\S+,#\d{1,3}'
+  condition: selection

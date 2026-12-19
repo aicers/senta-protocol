@@ -1,0 +1,12 @@
+title: Base64 of UTF-16 text at any offset
+source: sigma_hq
+source_rule_id: 'encoded-base64offset'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|wide|base64offset|contains: 'IEX'
+  condition: selection
