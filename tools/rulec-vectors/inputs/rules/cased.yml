@@ -1,0 +1,12 @@
+title: Substring with case
+source: sigma_hq
+source_rule_id: 'cased'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|contains|cased: IEX
+  condition: selection

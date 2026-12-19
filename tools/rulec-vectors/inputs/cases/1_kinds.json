@@ -1,0 +1,805 @@
+[
+  {
+    "name": "sysmon_process_create",
+    "rules": [
+      "sysmon_process_create"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "PowerShell is started with an encoded command.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "CommandLine": "powershell.exe -NoProfile -enc SQBFAFgA",
+          "User": "EXAMPLE\\alice",
+          "LogonId": "0x3e7",
+          "IntegrityLevel": "High",
+          "Hashes": "SHA256=0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "PowerShell is started with a script file.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "CommandLine": "powershell.exe -NoProfile -File backup.ps1",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_file_create_time",
+    "rules": [
+      "sysmon_file_create_time"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The creation time is set to 2019.",
+        "os": "windows",
+        "kind": 2,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\Public\\update.exe",
+          "CreationUtcTime": "2019-01-01 00:00:00.000",
+          "PreviousCreationUtcTime": "2026-01-01 00:00:00.000"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The creation time stays recent.",
+        "os": "windows",
+        "kind": 2,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\Public\\update.exe",
+          "CreationUtcTime": "2025-12-31 00:00:00.000",
+          "PreviousCreationUtcTime": "2026-01-01 00:00:00.000"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_network_connect",
+    "rules": [
+      "sysmon_network_connect"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The host opens the connection.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "198.51.100.7",
+          "DestinationPort": "4444"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The host accepts the connection.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "false",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "198.51.100.7",
+          "DestinationPort": "4444"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_service_state_change",
+    "rules": [
+      "sysmon_service_state_change"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "Sysmon stops.",
+        "os": "windows",
+        "kind": 4,
+        "fields": {
+          "State": "Stopped",
+          "Version": "15.15",
+          "SchemaVersion": "4.90"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "Sysmon starts.",
+        "os": "windows",
+        "kind": 4,
+        "fields": {
+          "State": "Started",
+          "Version": "15.15",
+          "SchemaVersion": "4.90"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_process_terminate",
+    "rules": [
+      "sysmon_process_terminate"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The watched process ends.",
+        "os": "windows",
+        "kind": 5,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Program Files\\Windows Defender\\MsMpEng.exe",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "Another process ends.",
+        "os": "windows",
+        "kind": 5,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_driver_load",
+    "rules": [
+      "sysmon_driver_load"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The driver is unsigned.",
+        "os": "windows",
+        "kind": 6,
+        "fields": {
+          "ImageLoaded": "C:\\Windows\\Temp\\helper.sys",
+          "Signed": "false",
+          "SignatureStatus": "Unavailable",
+          "Hashes": "SHA256=0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The driver is signed; the flag is written in capitals.",
+        "os": "windows",
+        "kind": 6,
+        "fields": {
+          "ImageLoaded": "C:\\Windows\\Temp\\helper.sys",
+          "Signed": "TRUE",
+          "Signature": "Example Corp",
+          "SignatureStatus": "Valid"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_image_load",
+    "rules": [
+      "sysmon_image_load"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The signature has expired.",
+        "os": "windows",
+        "kind": 7,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "ImageLoaded": "C:\\Windows\\System32\\samlib.dll",
+          "Signed": "false",
+          "SignatureStatus": "Expired"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The signature is valid.",
+        "os": "windows",
+        "kind": 7,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "ImageLoaded": "C:\\Windows\\System32\\samlib.dll",
+          "Signed": "true",
+          "SignatureStatus": "Valid"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_create_remote_thread",
+    "rules": [
+      "sysmon_create_remote_thread"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The thread is made in LSASS.",
+        "os": "windows",
+        "kind": 8,
+        "fields": {
+          "SourceProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "SourceProcessId": "4242",
+          "SourceImage": "C:\\Users\\Public\\tool.exe",
+          "TargetProcessGuid": "{01000000-0000-4000-8000-000000000020}",
+          "TargetProcessId": "700",
+          "TargetImage": "C:\\Windows\\System32\\lsass.exe",
+          "NewThreadId": "9001",
+          "StartAddress": "0x00007FFB12340000",
+          "StartModule": "C:\\Windows\\System32\\kernel32.dll",
+          "StartFunction": "LoadLibraryA"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The thread is made in another process.",
+        "os": "windows",
+        "kind": 8,
+        "fields": {
+          "SourceProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "SourceProcessId": "4242",
+          "SourceImage": "C:\\Users\\Public\\tool.exe",
+          "TargetProcessGuid": "{01000000-0000-4000-8000-000000000020}",
+          "TargetProcessId": "700",
+          "TargetImage": "C:\\Windows\\explorer.exe",
+          "NewThreadId": "9001",
+          "StartAddress": "0x00007FFB12340000",
+          "StartModule": "C:\\Windows\\System32\\kernel32.dll",
+          "StartFunction": "LoadLibraryA"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_raw_access_read",
+    "rules": [
+      "sysmon_raw_access_read"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The disk is copied with dd.",
+        "os": "linux",
+        "kind": 9,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "/usr/bin/dd",
+          "User": "root",
+          "Device": "/dev/sda1"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The disk is checked.",
+        "os": "linux",
+        "kind": 9,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "/usr/sbin/fsck",
+          "User": "root",
+          "Device": "/dev/sda1"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_process_access",
+    "rules": [
+      "sysmon_process_access"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The access mask 0x1410 is 5136.",
+        "os": "windows",
+        "kind": 10,
+        "fields": {
+          "SourceProcessGUID": "{01000000-0000-4000-8000-000000000010}",
+          "SourceProcessId": "4242",
+          "SourceThreadId": "17",
+          "SourceImage": "C:\\Users\\Public\\tool.exe",
+          "TargetProcessGUID": "{01000000-0000-4000-8000-000000000020}",
+          "TargetProcessId": "700",
+          "TargetImage": "C:\\Windows\\System32\\lsass.exe",
+          "GrantedAccess": "0x1410",
+          "CallTrace": "C:\\Windows\\SYSTEM32\\ntdll.dll+9d4c4|UNKNOWN(0000020A1B2C3D4E)"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The access mask is another.",
+        "os": "windows",
+        "kind": 10,
+        "fields": {
+          "SourceProcessGUID": "{01000000-0000-4000-8000-000000000010}",
+          "SourceProcessId": "4242",
+          "SourceThreadId": "17",
+          "SourceImage": "C:\\Users\\Public\\tool.exe",
+          "TargetProcessGUID": "{01000000-0000-4000-8000-000000000020}",
+          "TargetProcessId": "700",
+          "TargetImage": "C:\\Windows\\System32\\lsass.exe",
+          "GrantedAccess": "0x1000",
+          "CallTrace": "C:\\Windows\\SYSTEM32\\ntdll.dll+9d4c4|UNKNOWN(0000020A1B2C3D4E)"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_file_create",
+    "rules": [
+      "sysmon_file_create"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The file is in the startup directory.",
+        "os": "windows",
+        "kind": 11,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\alice\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\run.lnk",
+          "CreationUtcTime": "2026-01-01 00:00:00"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The file is on the desktop.",
+        "os": "windows",
+        "kind": 11,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\alice\\Desktop\\run.lnk",
+          "CreationUtcTime": "2026-01-01 00:00:00"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_registry_add_delete",
+    "rules": [
+      "sysmon_registry_add_delete"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The key is deleted.",
+        "os": "windows",
+        "kind": 12,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "EventType": "DeleteKey",
+          "TargetObject": "HKLM\\System\\CurrentControlSet\\Services\\Example"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The key is made.",
+        "os": "windows",
+        "kind": 12,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "EventType": "CreateKey",
+          "TargetObject": "HKLM\\System\\CurrentControlSet\\Services\\Example"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_registry_value_set",
+    "rules": [
+      "sysmon_registry_value_set"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The value points into the profile.",
+        "os": "windows",
+        "kind": 13,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "EventType": "SetValue",
+          "TargetObject": "HKU\\S-1-5-21-1-2-3-1001\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Updater",
+          "Details": "C:\\Users\\alice\\AppData\\Local\\updater.exe"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The value points into the program directory.",
+        "os": "windows",
+        "kind": 13,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "EventType": "SetValue",
+          "TargetObject": "HKU\\S-1-5-21-1-2-3-1001\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Updater",
+          "Details": "C:\\Program Files\\Example\\updater.exe"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_registry_rename",
+    "rules": [
+      "sysmon_registry_rename"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The new name is the watched one.",
+        "os": "windows",
+        "kind": 14,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "EventType": "RenameKey",
+          "TargetObject": "HKLM\\System\\CurrentControlSet\\Services\\Old",
+          "NewName": "HKLM\\System\\CurrentControlSet\\Services\\Example"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The new name is another.",
+        "os": "windows",
+        "kind": 14,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "EventType": "RenameKey",
+          "TargetObject": "HKLM\\System\\CurrentControlSet\\Services\\Old",
+          "NewName": "HKLM\\System\\CurrentControlSet\\Services\\New"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_file_create_stream_hash",
+    "rules": [
+      "sysmon_file_create_stream_hash"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The stream names the internet zone.",
+        "os": "windows",
+        "kind": 15,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\alice\\Downloads\\setup.exe:Zone.Identifier",
+          "CreationUtcTime": "2026-01-01 00:00:00",
+          "Hash": "SHA256=0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C",
+          "Contents": "[ZoneTransfer]  ZoneId=3  HostUrl=https://files.example/setup.exe"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The stream names the intranet zone.",
+        "os": "windows",
+        "kind": 15,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\alice\\Downloads\\setup.exe:Zone.Identifier",
+          "CreationUtcTime": "2026-01-01 00:00:00",
+          "Hash": "SHA256=0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C0C",
+          "Contents": "[ZoneTransfer]  ZoneId=1"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_config_change",
+    "rules": [
+      "sysmon_config_change"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "A file is loaded.",
+        "os": "windows",
+        "kind": 16,
+        "fields": {
+          "Configuration": "C:\\Users\\Public\\empty.xml",
+          "ConfigurationFileHash": "SHA256=0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The default configuration is restored.",
+        "os": "windows",
+        "kind": 16,
+        "fields": {
+          "Configuration": "sysmon.exe -c --"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_pipe_created",
+    "rules": [
+      "sysmon_pipe_created"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The pipe has the watched prefix.",
+        "os": "windows",
+        "kind": 17,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "EventType": "CreatePipe",
+          "PipeName": "\\MSSE-1234-server"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The pipe is the print spooler's.",
+        "os": "windows",
+        "kind": 17,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "EventType": "CreatePipe",
+          "PipeName": "\\spoolss"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_dns_query",
+    "rules": [
+      "sysmon_dns_query"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "One of the several results matches.",
+        "os": "windows",
+        "kind": 22,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "QueryName": "c2.example",
+          "QueryStatus": "0",
+          "QueryResults": "type:  5 edge.example;::ffff:203.0.113.5;"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The name does not exist.",
+        "os": "windows",
+        "kind": 22,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "QueryName": "c2.example",
+          "QueryStatus": "9003",
+          "QueryResults": "-"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_file_delete",
+    "rules": [
+      "sysmon_file_delete"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The file is archived; the flag is written with a capital.",
+        "os": "windows",
+        "kind": 23,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Windows\\System32\\winevt\\Logs\\Security.evtx",
+          "Hashes": "MD5=0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E",
+          "IsExecutable": "false",
+          "Archived": "True"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The file is not archived.",
+        "os": "windows",
+        "kind": 23,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Windows\\System32\\winevt\\Logs\\Security.evtx",
+          "IsExecutable": "false",
+          "Archived": "False"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_process_tampering",
+    "rules": [
+      "sysmon_process_tampering"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The image is replaced.",
+        "os": "windows",
+        "kind": 25,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Type": "Image is replaced"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The image is locked.",
+        "os": "windows",
+        "kind": 25,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Type": "Image is locked for access"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_file_delete_detected",
+    "rules": [
+      "sysmon_file_delete_detected"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The second of two hashes is the known one.",
+        "os": "windows",
+        "kind": 26,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\Public\\tool.exe",
+          "Hashes": "MD5=0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e,SHA256=0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "IsExecutable": "true"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The record has no SHA-256.",
+        "os": "windows",
+        "kind": 26,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "TargetFilename": "C:\\Users\\Public\\tool.exe",
+          "Hashes": "MD5=0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+          "IsExecutable": "true"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sysmon_error_report",
+    "rules": [
+      "sysmon_error_report"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The queue overflowed.",
+        "os": "windows",
+        "kind": 255,
+        "fields": {
+          "ID": "EventQueue",
+          "Description": "Events dropped from driver queue: ProcessAccess:12"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The error is another.",
+        "os": "windows",
+        "kind": 255,
+        "fields": {
+          "ID": "GetConfigurationOptions",
+          "Description": "Failed to open the configuration"
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+title: Failed network logon
+source: sigma_hq
+source_rule_id: 'windows-event-log'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: endpoint_windows_event_log
+detection:
+  selection:
+    channel: Security
+    event_id: 4625
+    event_data.LogonType: 3
+  condition: selection

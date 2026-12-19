@@ -1,0 +1,16 @@
+title: LSASS opened for reading
+source: sigma_hq
+source_rule_id: 'sysmon-process-access'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_access
+detection:
+  selection:
+    target_image|endswith: '\lsass.exe'
+    granted_access:
+      - 5136
+      - 5200
+    call_trace|contains: UNKNOWN
+  condition: selection

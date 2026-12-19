@@ -1,0 +1,15 @@
+title: Failed SSH password
+source: sigma_hq
+source_rule_id: 'journald'
+model: SigmaSignature
+severity: medium
+os: linux
+logsource:
+  category: endpoint_journald
+detection:
+  selection:
+    fields.SYSLOG_IDENTIFIER:
+      - sshd
+      - sshd-session
+    fields.MESSAGE|contains: Failed password
+  condition: selection

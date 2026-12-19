@@ -1,0 +1,12 @@
+title: Wildcard inside a value
+source: sigma_hq
+source_rule_id: 'wildcard'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line: '*\Temp\\*.exe'
+  condition: selection

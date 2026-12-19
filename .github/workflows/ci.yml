@@ -177,11 +177,39 @@ jobs:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --all-features
 
+  # The generator of the evaluation cases made with rulec, a package of its
+  # own under tools/. rulec builds its vendored vectorscan from source with
+  # CMake, which `ubuntu-latest` has, and Boost's headers, which it does not.
+  # No `--locked`: the lock file holds the version of this crate, which the
+  # release pull request raises.
+  rulec-vectors:
+    name: rulec vectors
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/rulec-vectors
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install vectorscan build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libboost-dev
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Check formatting
+        run: cargo fmt -- --check --config group_imports=StdExternalCrate
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test
+        run: cargo test
+      - name: Check that the committed cases are the generator's
+        run: cargo run -- check
+
   gate:
     name: CI Gate
     runs-on: ubuntu-latest
     permissions: {}
-    needs: [markdown, rust-format, rust, rust-arbitrary-precision, rust-doc]
+    needs: [markdown, rust-format, rust, rust-arbitrary-precision, rust-doc, rulec-vectors]
     if: ${{ always() }}
     steps:
       - name: Assert every job passed or was skipped

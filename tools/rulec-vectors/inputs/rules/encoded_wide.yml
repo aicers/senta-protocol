@@ -1,0 +1,12 @@
+title: UTF-16 bytes in a message
+source: sigma_hq
+source_rule_id: 'encoded-wide'
+model: SigmaSignature
+severity: low
+os: linux
+logsource:
+  category: endpoint_journald
+detection:
+  selection:
+    fields.MESSAGE|wide|contains: 'cmd'
+  condition: selection

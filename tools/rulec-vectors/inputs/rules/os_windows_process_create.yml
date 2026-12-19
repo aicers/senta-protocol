@@ -1,0 +1,12 @@
+title: Download with curl on Windows
+source: sigma_hq
+source_rule_id: 'os-windows-process-create'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|startswith: 'curl http'
+  condition: selection

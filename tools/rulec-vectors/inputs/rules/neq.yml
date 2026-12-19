@@ -1,0 +1,14 @@
+title: Different from every listed value
+source: sigma_hq
+source_rule_id: 'neq'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    integrity_level|neq:
+      - Medium
+      - Low
+  condition: selection

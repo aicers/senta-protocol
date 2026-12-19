@@ -1,0 +1,13 @@
+title: Process image replaced
+source: sigma_hq
+source_rule_id: 'sysmon-process-tampering'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_tamper
+detection:
+  selection:
+    tamper_type: Image is replaced
+    process_guid: '{01000000-0000-4000-8000-000000000010}'
+  condition: selection

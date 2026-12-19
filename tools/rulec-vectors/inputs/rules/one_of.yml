@@ -1,0 +1,14 @@
+title: Either of two tools
+source: sigma_hq
+source_rule_id: 'one-of'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_create
+detection:
+  sel_net:
+    image|endswith: '\net.exe'
+  sel_whoami:
+    command_line|contains: whoami
+  condition: 1 of sel_*

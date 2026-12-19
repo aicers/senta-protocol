@@ -1,0 +1,13 @@
+title: Sysmon configuration replaced
+source: sigma_hq
+source_rule_id: 'sysmon-config-change'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: sysmon_config_change
+detection:
+  selection:
+    event_title: Sysmon config state changed
+    configuration|endswith: .xml
+  condition: selection

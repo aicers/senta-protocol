@@ -2,7 +2,7 @@ globs:
   - "**/*.md"
 ignores:
   - ".github/**"
-  - "target/**"
+  - "**/target/**"
   - "CHANGELOG.md"
 config:
   MD024:

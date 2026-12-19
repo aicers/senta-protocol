@@ -1,0 +1,15 @@
+title: Macro that starts a shell
+source: sigma_hq
+source_rule_id: 'amsi'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: endpoint_amsi
+detection:
+  selection:
+    app_family: office_vba
+    content_text|contains:
+      - WScript.Shell
+      - ShellExecute
+  condition: selection

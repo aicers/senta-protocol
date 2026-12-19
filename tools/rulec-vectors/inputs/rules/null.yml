@@ -1,0 +1,13 @@
+title: Absent value
+source: sigma_hq
+source_rule_id: 'null'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: endpoint_windows_event_log
+detection:
+  selection:
+    user_sid: null
+    channel: System
+  condition: selection

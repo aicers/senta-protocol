@@ -736,7 +736,8 @@ Where the crate handles key material or secrets:
   which fails when the generated regions of this file stop matching the
   release `.agent-instructions.toml` pins. `Rust format`, `Rust (...)`
   (one job per feature configuration, and one more with serde_json's
-  `arbitrary_precision`) and `Rust doc` run the Rust commands below.
+  `arbitrary_precision`) and `Rust doc` run the Rust commands below, and
+  `rulec vectors` checks the generator of the rulec-made test vectors.
   `CI Gate` fails unless every other job passed or was skipped. Run
   `markdownlint-cli2`, with no arguments, locally before pushing a
   change to a Markdown file.
@@ -846,4 +847,30 @@ Where the crate handles key material or secrets:
 
   ```sh
   RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
+  ```
+
+- `rulec vectors` checks `tools/rulec-vectors`, a package of its own that
+  makes the cases of `tests/vectors/rule_evaluation.json` whose names start
+  with `rulec_`. It needs CMake, a C++ compiler and the Boost headers
+  (`libboost-dev`), since rulec builds vectorscan. The last command makes
+  the cases again and fails when the committed
+  `tests/test_vectors/rulec_cases.json`, or the list of inputs in a README,
+  differs:
+
+  ```sh
+  cd tools/rulec-vectors
+  cargo fmt -- --check --config group_imports=StdExternalCrate
+  cargo clippy --all-targets -- -D warnings
+  cargo test
+  cargo run -- check
+  ```
+
+  Run them after a change to `tools/rulec-vectors`, the endpoint evaluator,
+  the field view or the rule pack types. To write the cases again, then the
+  vector file:
+
+  ```sh
+  cargo run --manifest-path tools/rulec-vectors/Cargo.toml -- write
+  cargo test --all-features --test test_vectors -- \
+    --ignored regenerate_vectors
   ```

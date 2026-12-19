@@ -1,0 +1,14 @@
+title: Every selection
+source: sigma_hq
+source_rule_id: 'all-of'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_create
+detection:
+  sel_image:
+    image|endswith: '\powershell.exe'
+  sel_option:
+    command_line|contains: ' -nop'
+  condition: all of sel_*

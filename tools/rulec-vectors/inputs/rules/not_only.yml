@@ -1,0 +1,12 @@
+title: Anything but a system user
+source: sigma_hq
+source_rule_id: 'not-only'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_create
+detection:
+  filter:
+    user|startswith: 'NT AUTHORITY\'
+  condition: not filter

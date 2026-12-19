@@ -1,0 +1,12 @@
+title: Security service ended
+source: sigma_hq
+source_rule_id: 'sysmon-process-terminate'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_terminate
+detection:
+  selection:
+    image|endswith: '\MsMpEng.exe'
+  condition: selection

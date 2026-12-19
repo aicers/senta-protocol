@@ -1,0 +1,12 @@
+title: Output written to the administrative share
+source: sigma_hq
+source_rule_id: 'several-rules-redirect'
+model: SigmaSignature
+severity: critical
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|contains: '\\\\127.0.0.1\ADMIN$'
+  condition: selection

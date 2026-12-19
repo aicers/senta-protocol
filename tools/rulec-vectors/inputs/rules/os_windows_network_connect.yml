@@ -1,0 +1,13 @@
+title: Connection from PowerShell on Windows
+source: sigma_hq
+source_rule_id: 'os-windows-network-connect'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: network_connect
+detection:
+  selection:
+    destination_port: 8443
+    image|endswith: '\powershell.exe'
+  condition: selection

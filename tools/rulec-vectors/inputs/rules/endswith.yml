@@ -1,0 +1,12 @@
+title: Suffix
+source: sigma_hq
+source_rule_id: 'endswith'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    image|endswith: '\cmd.exe'
+  condition: selection

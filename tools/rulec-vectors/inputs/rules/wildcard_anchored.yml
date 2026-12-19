@@ -1,0 +1,12 @@
+title: Wildcard between two ends
+source: sigma_hq
+source_rule_id: 'wildcard-anchored'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    image: 'C:\Users\\*\tool.exe'
+  condition: selection

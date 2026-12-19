@@ -1,0 +1,13 @@
+title: Library loaded into LSASS by a remote thread
+source: sigma_hq
+source_rule_id: 'sysmon-create-remote-thread'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: create_remote_thread
+detection:
+  selection:
+    target_image|endswith: '\lsass.exe'
+    start_function|startswith: LoadLibrary
+  condition: selection

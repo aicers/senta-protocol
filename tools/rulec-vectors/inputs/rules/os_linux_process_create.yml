@@ -1,0 +1,12 @@
+title: Download with curl on Linux
+source: sigma_hq
+source_rule_id: 'os-linux-process-create'
+model: SigmaSignature
+severity: medium
+os: linux
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|startswith: 'curl http'
+  condition: selection

@@ -1,0 +1,12 @@
+title: Substring
+source: sigma_hq
+source_rule_id: 'contains'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    command_line|contains: whoami
+  condition: selection

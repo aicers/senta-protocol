@@ -1,0 +1,15 @@
+title: Private destination
+source: sigma_hq
+source_rule_id: 'cidr'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: network_connect
+detection:
+  selection:
+    destination_ip|cidr:
+      - 10.0.0.0/8
+      - 192.168.0.0/16
+      - 'fd00::/8'
+  condition: selection

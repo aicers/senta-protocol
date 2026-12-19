@@ -1,0 +1,12 @@
+title: File written to the startup directory
+source: sigma_hq
+source_rule_id: 'sysmon-file-create'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: file_create
+detection:
+  selection:
+    target_filename|contains: '\Start Menu\Programs\Startup\'
+  condition: selection

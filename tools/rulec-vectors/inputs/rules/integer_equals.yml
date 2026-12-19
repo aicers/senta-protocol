@@ -1,0 +1,12 @@
+title: Integer equality
+source: sigma_hq
+source_rule_id: 'integer-equals'
+model: SigmaSignature
+severity: low
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    terminal_session_id: 2
+  condition: selection

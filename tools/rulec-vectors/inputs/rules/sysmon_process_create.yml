@@ -1,0 +1,20 @@
+title: Encoded PowerShell command line
+source: sigma_hq
+source_rule_id: 'sysmon-process-create'
+model: SigmaSignature
+severity: high
+os: windows
+author: aicers
+license: Apache-2.0
+techniques:
+  - T1059.001
+tactics:
+  - TA0002
+logsource:
+  category: process_create
+detection:
+  selection:
+    event_id: 1
+    image|endswith: '\powershell.exe'
+    command_line|contains: ' -enc '
+  condition: selection

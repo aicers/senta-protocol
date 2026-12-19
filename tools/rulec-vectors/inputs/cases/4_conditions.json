@@ -1,0 +1,1142 @@
+[
+  {
+    "name": "integer_equals",
+    "rules": [
+      "integer_equals"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The session is 2.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "TerminalSessionId": "2"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The session is 12, whose text ends with 2.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "TerminalSessionId": "12"
+        }
+      }
+    ]
+  },
+  {
+    "name": "string_equals",
+    "rules": [
+      "string_equals"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The case differs, which equality ignores.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "NT Authority\\System"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The user's name only starts with the value.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "root2"
+        }
+      }
+    ]
+  },
+  {
+    "name": "empty_value",
+    "rules": [
+      "empty_value"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The record has no description, which is stored as an empty one.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The record has a description.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "Description": "Windows Command Processor"
+        }
+      }
+    ]
+  },
+  {
+    "name": "endswith",
+    "rules": [
+      "endswith"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The image ends with the value in another case.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\CMD.EXE",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The value is not at the end.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\cmd.exe.bak",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "contains",
+    "rules": [
+      "contains"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The value is in the middle.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c WhoAmI /all",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The value is interrupted.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c who ami",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "startswith",
+    "rules": [
+      "startswith"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The value is at the start.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "NET USER alice /add",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The value is not at the start.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c net user alice /add",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "cased",
+    "rules": [
+      "cased"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The case is the same.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "powershell IEX $x",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The case differs.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "powershell iex $x",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "regex_ignore_case",
+    "rules": [
+      "regex_ignore_case"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The case differs.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "RunDll32.EXE  C:\\Users\\Public\\a.dll,#12",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The export is named, not numbered.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "rundll32.exe C:\\Users\\Public\\a.dll,Start",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "regex_cased",
+    "rules": [
+      "regex_cased"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The letters are capitals.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "ticket ABCD-12",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The letters are small.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "ticket abcd-12",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "regex_dollar",
+    "rules": [
+      "regex_dollar"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "A final newline may follow the match.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "abcfoo\n",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "match_at_end",
+        "description": "The match ends the value.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "abcfoo",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "A newline that is not final does not end the value.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "foo\nx",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "encoded_base64offset",
+    "rules": [
+      "encoded_base64offset"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The encoded text holds the value after three other characters.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "powershell -enc YQA7ACAASQBFAFgAIAAkAHgA",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The value is there as plain text.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "powershell -c IEX $x",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "encoded_windash",
+    "rules": [
+      "encoded_windash"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The option is written with a slash.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "certutil /urlcache /f https://files.example/a",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "match_en_dash",
+        "description": "The option is written with an en dash, three UTF-8 bytes.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "certutil –urlcache -f https://files.example/a",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The option has no dash.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "certutil urlcache ",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "encoded_wide",
+    "rules": [
+      "encoded_wide"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The message holds the value in UTF-16.",
+        "os": "linux",
+        "kind": 1100,
+        "body": {
+          "fields": [
+            {
+              "name": "MESSAGE",
+              "value": {
+                "$hex": "ff720075006e00200063006d006400"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The message holds the value in UTF-8.",
+        "os": "linux",
+        "kind": 1100,
+        "body": {
+          "fields": [
+            {
+              "name": "MESSAGE",
+              "value": "run cmd"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "all_values",
+    "rules": [
+      "all_values"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "All three values are there, in another order.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "powershell -w hidden -nop -c iwr http://files.example/a",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "One value is missing.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "powershell -nop -c iwr http://files.example/a",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "null",
+    "rules": [
+      "null"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The record has no SID.",
+        "os": "windows",
+        "kind": 1000,
+        "body": {
+          "channel": "System",
+          "provider": "Microsoft-Windows-Security-Auditing",
+          "event_id": 7045,
+          "version": 0,
+          "level": 0,
+          "keywords": 9227875636482146304,
+          "record_id": 77,
+          "computer": "vector-host"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The record has a SID.",
+        "os": "windows",
+        "kind": 1000,
+        "body": {
+          "channel": "System",
+          "provider": "Microsoft-Windows-Security-Auditing",
+          "event_id": 7045,
+          "version": 0,
+          "level": 0,
+          "keywords": 9227875636482146304,
+          "record_id": 77,
+          "computer": "vector-host",
+          "user_sid": "S-1-5-18"
+        }
+      }
+    ]
+  },
+  {
+    "name": "exists",
+    "rules": [
+      "exists_true",
+      "exists_false"
+    ],
+    "records": [
+      {
+        "name": "present",
+        "description": "The value is there.",
+        "os": "windows",
+        "kind": 1000,
+        "body": {
+          "channel": "System",
+          "provider": "Microsoft-Windows-Security-Auditing",
+          "event_id": 7045,
+          "version": 0,
+          "level": 0,
+          "keywords": 9227875636482146304,
+          "record_id": 77,
+          "computer": "vector-host",
+          "event_data": [
+            {
+              "name": "ServiceName",
+              "value": "Example"
+            }
+          ]
+        }
+      },
+      {
+        "name": "present_empty",
+        "description": "An empty value is a value.",
+        "os": "windows",
+        "kind": 1000,
+        "body": {
+          "channel": "System",
+          "provider": "Microsoft-Windows-Security-Auditing",
+          "event_id": 7045,
+          "version": 0,
+          "level": 0,
+          "keywords": 9227875636482146304,
+          "record_id": 77,
+          "computer": "vector-host",
+          "event_data": [
+            {
+              "name": "ServiceName",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "name": "missing",
+        "description": "The value is not there.",
+        "os": "windows",
+        "kind": 1000,
+        "body": {
+          "channel": "System",
+          "provider": "Microsoft-Windows-Security-Auditing",
+          "event_id": 7045,
+          "version": 0,
+          "level": 0,
+          "keywords": 9227875636482146304,
+          "record_id": 77,
+          "computer": "vector-host",
+          "event_data": [
+            {
+              "name": "ImagePath",
+              "value": "C:\\a.exe"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "len_equals",
+    "rules": [
+      "len_equals"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "Two letters of three UTF-8 bytes each.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "한글",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "Two letters of one byte each.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "ab",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "len_compare",
+    "rules": [
+      "len_gt",
+      "len_gte",
+      "len_lt",
+      "len_lte"
+    ],
+    "records": [
+      {
+        "name": "below",
+        "description": "Nine bytes.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "aaaaaaaaa",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "at",
+        "description": "Ten bytes.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "aaaaaaaaaa",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "above",
+        "description": "Eleven bytes.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "aaaaaaaaaaa",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "fieldref",
+    "rules": [
+      "fieldref"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The two fields differ only in case.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "ParentImage": "c:\\windows\\system32\\CMD.EXE"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The two fields differ.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "ParentImage": "C:\\Windows\\explorer.exe"
+        }
+      }
+    ]
+  },
+  {
+    "name": "fieldref_cased",
+    "rules": [
+      "fieldref_cased"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The two fields are equal.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "ParentImage": "C:\\Windows\\System32\\cmd.exe"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The two fields differ in case.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "ParentImage": "c:\\windows\\system32\\CMD.EXE"
+        }
+      }
+    ]
+  },
+  {
+    "name": "cidr",
+    "rules": [
+      "cidr"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The address is in the second range.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "192.168.7.9",
+          "DestinationPort": "4444"
+        }
+      },
+      {
+        "name": "match_ipv6",
+        "description": "The address is in the IPv6 range.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "true",
+          "DestinationIp": "fd00::12",
+          "DestinationPort": "4444"
+        }
+      },
+      {
+        "name": "match_mapped",
+        "description": "The address is an IPv4 address mapped to IPv6.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "true",
+          "DestinationIp": "::ffff:10.1.2.3",
+          "DestinationPort": "4444"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The address is in none of the ranges.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "192.169.0.1",
+          "DestinationPort": "4444"
+        }
+      }
+    ]
+  },
+  {
+    "name": "cidr_text",
+    "rules": [
+      "cidr_text"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The text reads as an address of the range.",
+        "os": "windows",
+        "kind": 1000,
+        "body": {
+          "channel": "Security",
+          "provider": "Microsoft-Windows-Security-Auditing",
+          "event_id": 4625,
+          "version": 0,
+          "level": 0,
+          "keywords": 9227875636482146304,
+          "record_id": 77,
+          "computer": "vector-host",
+          "event_data": [
+            {
+              "name": "IpAddress",
+              "value": "203.0.113.200"
+            }
+          ]
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The text does not read as an address.",
+        "os": "windows",
+        "kind": 1000,
+        "body": {
+          "channel": "Security",
+          "provider": "Microsoft-Windows-Security-Auditing",
+          "event_id": 4625,
+          "version": 0,
+          "level": 0,
+          "keywords": 9227875636482146304,
+          "record_id": 77,
+          "computer": "vector-host",
+          "event_data": [
+            {
+              "name": "IpAddress",
+              "value": "-"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "number_compare",
+    "rules": [
+      "number_gt",
+      "number_gte",
+      "number_lt",
+      "number_lte"
+    ],
+    "records": [
+      {
+        "name": "below",
+        "description": "Below the number.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "198.51.100.7",
+          "DestinationPort": "443"
+        }
+      },
+      {
+        "name": "at",
+        "description": "At the number.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "198.51.100.7",
+          "DestinationPort": "1024"
+        }
+      },
+      {
+        "name": "above",
+        "description": "Above the number; as text it sorts below it.",
+        "os": "windows",
+        "kind": 3,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\explorer.exe",
+          "User": "EXAMPLE\\alice",
+          "Protocol": "tcp",
+          "Initiated": "true",
+          "SourceIsIpv6": "false",
+          "SourceIp": "192.0.2.10",
+          "SourcePort": "50123",
+          "DestinationIsIpv6": "false",
+          "DestinationIp": "198.51.100.7",
+          "DestinationPort": "10000"
+        }
+      }
+    ]
+  },
+  {
+    "name": "neq",
+    "rules": [
+      "neq"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "The value is another.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "IntegrityLevel": "System"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The value is the second one listed, in another case.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice",
+          "IntegrityLevel": "LOW"
+        }
+      }
+    ]
+  },
+  {
+    "name": "wildcard",
+    "rules": [
+      "wildcard"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "Any text, newlines included, stands for the wildcard.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "start C:\\Temp\\a\nb.exe",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The text after the wildcard is not at the end.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Windows\\System32\\cmd.exe",
+          "CommandLine": "start C:\\Temp\\a.exe -x",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "wildcard_anchored",
+    "rules": [
+      "wildcard_anchored"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "Both ends fit.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "C:\\Users\\alice\\Downloads\\tool.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice"
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "The start does not fit.",
+        "os": "windows",
+        "kind": 1,
+        "fields": {
+          "ProcessGuid": "{01000000-0000-4000-8000-000000000010}",
+          "ProcessId": "4242",
+          "Image": "D:\\C:\\Users\\alice\\tool.exe",
+          "CommandLine": "cmd.exe /c dir",
+          "User": "EXAMPLE\\alice"
+        }
+      }
+    ]
+  },
+  {
+    "name": "several_values",
+    "rules": [
+      "several_values"
+    ],
+    "records": [
+      {
+        "name": "match",
+        "description": "Each condition holds for another of the values.",
+        "os": "linux",
+        "kind": 1100,
+        "body": {
+          "fields": [
+            {
+              "name": "TAG",
+              "value": "first"
+            },
+            {
+              "name": "TAG",
+              "value": "second"
+            }
+          ]
+        }
+      },
+      {
+        "name": "no_match",
+        "description": "No value is the wanted one.",
+        "os": "linux",
+        "kind": 1100,
+        "body": {
+          "fields": [
+            {
+              "name": "TAG",
+              "value": "first"
+            },
+            {
+              "name": "TAG",
+              "value": "third"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

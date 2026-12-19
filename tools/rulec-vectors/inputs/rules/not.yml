@@ -1,0 +1,14 @@
+title: Temporary program outside an installer
+source: sigma_hq
+source_rule_id: 'not'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: process_create
+detection:
+  selection:
+    image|contains: '\Temp\'
+  filter:
+    parent_image|endswith: '\msiexec.exe'
+  condition: selection and not filter

@@ -1,0 +1,12 @@
+title: Shell script written
+source: sigma_hq
+source_rule_id: 'os-windows-file-create'
+model: SigmaSignature
+severity: medium
+os: windows
+logsource:
+  category: file_create
+detection:
+  selection:
+    target_filename|endswith: .sh
+  condition: selection
