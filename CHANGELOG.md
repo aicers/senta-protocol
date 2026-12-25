@@ -4,6 +4,19 @@ This file documents recent notable changes to this project. The format of this
 file is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0](https://github.com/aicers/senta-protocol/compare/0.9.2...0.10.0) - 2026-12-25
+
+### Added
+
+- [**breaking**] add macOS record kinds, process keys, machine identifiers and collection status ([#133](https://github.com/aicers/senta-protocol/pull/133))
+
+### Other
+
+- give the 1211 full vector every process field ([#135](https://github.com/aicers/senta-protocol/pull/135))
+- update shared instruction blocks to 0.7.4 ([#131](https://github.com/aicers/senta-protocol/pull/131))
+- add endpoint evaluation vectors checked against rulec's Hog matcher ([#129](https://github.com/aicers/senta-protocol/pull/129))
+- accept losses reported for a sequence number reused after a rollback ([#127](https://github.com/aicers/senta-protocol/pull/127))
+
 ## [0.9.2](https://github.com/aicers/senta-protocol/compare/0.9.1...0.9.2) - 2026-12-18
 
 ### Fixed
