@@ -1043,8 +1043,8 @@ where `<what>` is the body's `action` in 1200–1203 and its `event` in
     `btm_launch_item_add` and `tcc_modify`. The other events have none: it
     is there only when a system daemon emitted the event for the principal
     process.
-  - 1211 never has a `process_key` in its header, and its `process` has
-    only `process_id` and `image`.
+  - 1211 never has a `process_key` in its header. Its `process` shows
+    every field, although a log line may not give all of them.
   - `od_group_set` repeats `member_name`; both the order and the repeats
     are to be kept.
   - `connect` shows every field at once, so it carries `remote_hostname`

@@ -1055,7 +1055,7 @@
     },
     {
       "name": "1211:application_firewall:full",
-      "description": "Kind 1211, application_firewall, with every optional field it uses: the process has only the fields a log line gives, and the header has no process_key.",
+      "description": "Kind 1211, application_firewall, with every optional field it uses: the header has no process_key.",
       "type": "record",
       "value": {
         "header": {
@@ -1086,8 +1086,13 @@
         "body": {
           "event": "application_firewall",
           "process": {
-            "process_id": 212,
-            "image": "/usr/libexec/ApplicationFirewall/socketfilterfw"
+            "process_id": 501,
+            "image": "/usr/local/bin/tool",
+            "signing_id": "com.example.tool",
+            "team_id": "ABCDE12345",
+            "platform_binary": false,
+            "user_id": 501,
+            "user": "kim"
           },
           "fields": [
             {
@@ -1105,7 +1110,7 @@
           ]
         }
       },
-      "cbor": "pGZoZWFkZXKsa2VuZHBvaW50X2lkUHyeZnl0JUDelEvgf8H5Cudmc3RyZWFtUMVqQYBlqkLsqUVf0h3sBThjc2VxAWpldmVudF90aW1lGxiGwOZ/SQAAbGNvbGxlY3RlZF9hdBsYhsDmji+ygGxjbG9ja19vZmZzZXSjaW9mZnNldF9tczkF2251bmNlcnRhaW50eV9tcxRrbWVhc3VyZWRfYXQbGIbA2IcBqABoaG9zdG5hbWV1bWFjLTAwNDIuYWNtZS5leGFtcGxlY2lwc4FEwAACCnBkZWZhdWx0X3JvdXRlX2lwRMAAAgFwbmV0X3N0YXRlX3NvdXJjZWhvYnNlcnZlZGJvc6JmZmFtaWx5ZW1hY29zZ3ZlcnNpb25kMTUuNW9jb2xsZWN0aW9uX21vZGVoZXh0ZW5kZWRka2luZBkEu2ZzY2hlbWEBZGJvZHmjZWV2ZW50dGFwcGxpY2F0aW9uX2ZpcmV3YWxsZ3Byb2Nlc3OianByb2Nlc3NfaWQY1GVpbWFnZXgvL3Vzci9saWJleGVjL0FwcGxpY2F0aW9uRmlyZXdhbGwvc29ja2V0ZmlsdGVyZndmZmllbGRzg6JkbmFtZWlzdWJzeXN0ZW1ldmFsdWVtY29tLmFwcGxlLmFsZqJkbmFtZWhjYXRlZ29yeWV2YWx1ZW5zb2NrZXRmaWx0ZXJmd6JkbmFtZWdtZXNzYWdlZXZhbHVleDFEZW55IDxwcml2YXRlPiBjb25uZWN0aW5nIGZyb20gMTk4LjUxLjEwMC43OjUyMTEx"
+      "cbor": "pGZoZWFkZXKsa2VuZHBvaW50X2lkUHyeZnl0JUDelEvgf8H5Cudmc3RyZWFtUMVqQYBlqkLsqUVf0h3sBThjc2VxAWpldmVudF90aW1lGxiGwOZ/SQAAbGNvbGxlY3RlZF9hdBsYhsDmji+ygGxjbG9ja19vZmZzZXSjaW9mZnNldF9tczkF2251bmNlcnRhaW50eV9tcxRrbWVhc3VyZWRfYXQbGIbA2IcBqABoaG9zdG5hbWV1bWFjLTAwNDIuYWNtZS5leGFtcGxlY2lwc4FEwAACCnBkZWZhdWx0X3JvdXRlX2lwRMAAAgFwbmV0X3N0YXRlX3NvdXJjZWhvYnNlcnZlZGJvc6JmZmFtaWx5ZW1hY29zZ3ZlcnNpb25kMTUuNW9jb2xsZWN0aW9uX21vZGVoZXh0ZW5kZWRka2luZBkEu2ZzY2hlbWEBZGJvZHmjZWV2ZW50dGFwcGxpY2F0aW9uX2ZpcmV3YWxsZ3Byb2Nlc3OnanByb2Nlc3NfaWQZAfVlaW1hZ2VzL3Vzci9sb2NhbC9iaW4vdG9vbGpzaWduaW5nX2lkcGNvbS5leGFtcGxlLnRvb2xndGVhbV9pZGpBQkNERTEyMzQ1b3BsYXRmb3JtX2JpbmFyefRndXNlcl9pZBkB9WR1c2VyY2tpbWZmaWVsZHODomRuYW1laXN1YnN5c3RlbWV2YWx1ZW1jb20uYXBwbGUuYWxmomRuYW1laGNhdGVnb3J5ZXZhbHVlbnNvY2tldGZpbHRlcmZ3omRuYW1lZ21lc3NhZ2VldmFsdWV4MURlbnkgPHByaXZhdGU+IGNvbm5lY3RpbmcgZnJvbSAxOTguNTEuMTAwLjc6NTIxMTE="
     },
     {
       "name": "1211:application_firewall:bare",

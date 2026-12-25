@@ -315,12 +315,8 @@ fn events() -> Vec<Event> {
         Event {
             kind: kind::MACOS_UNIFIED_LOG,
             event: "application_firewall",
-            note: ": the process has only the fields a log line gives, and the header has no process_key",
-            process: MacosProcess {
-                process_id: Some(212),
-                image: owned("/usr/libexec/ApplicationFirewall/socketfilterfw"),
-                ..MacosProcess::default()
-            },
+            note: ": the header has no process_key",
+            process: process(),
             submitter: None,
             fields: &[
                 ("subsystem", "com.apple.alf"),
