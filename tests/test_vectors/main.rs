@@ -26,6 +26,7 @@ mod hardware_cases;
 mod host_state_cases;
 mod json;
 mod jws_cases;
+mod macos_cases;
 mod model;
 mod notation;
 mod reproduce;
@@ -392,6 +393,8 @@ fn problem_variant(problem: &Problem) -> &'static str {
         Problem::TamperRepaired { .. } => "tamper_repaired",
         Problem::MaintenanceMode { .. } => "maintenance_mode",
         Problem::VerdictPaused { .. } => "verdict_paused",
+        Problem::MacosApprovalMissing { .. } => "macos_approval_missing",
+        Problem::MacosExtensionOutdated { .. } => "macos_extension_outdated",
         Problem::Other(_) => "other",
         other => panic!("a Problem value the vectors do not cover: {other:?}"),
     }
@@ -423,6 +426,8 @@ fn cbor_cases_cover_every_problem_and_every_entry_state() {
             "tamper_repaired",
             "maintenance_mode",
             "verdict_paused",
+            "macos_approval_missing",
+            "macos_extension_outdated",
             "other",
         ])
     );
@@ -558,6 +563,43 @@ fn reproduction_catches_an_incorrect_amsi_hash_preimage() {
         assert_eq!(mismatches.len(), 1, "{mismatches:?}");
         assert!(mismatches[0].contains("hash"), "{mismatches:?}");
     }
+}
+
+#[test]
+fn macos_cases_cover_every_kind_with_and_without_optional_fields() {
+    let file: VectorFile<macos_cases::Case> = committed_file("macos.json");
+    for kind in 1200..=1211 {
+        for suffix in [":full", ":bare"] {
+            assert!(
+                file.cases
+                    .iter()
+                    .any(|case| case.name.starts_with(&format!("{kind}:"))
+                        && case.name.ends_with(suffix)),
+                "{kind}{suffix}"
+            );
+        }
+    }
+}
+
+#[test]
+fn reproduction_catches_a_wrong_macos_process_key() {
+    let mismatches = reproduce_changed::<macos_cases::Case>("macos.json", |file| {
+        let case = file
+            .cases
+            .iter_mut()
+            .find(|case| case.name == "process_key:byte_order")
+            .unwrap();
+        // The pid and the pidversion in little-endian order.
+        let mut bytes = case_bytes(case.process_key.as_deref().unwrap());
+        bytes[16..20].reverse();
+        bytes[20..].reverse();
+        case.process_key = Some(cbor_cases::b64_standard(&bytes));
+    });
+    assert_eq!(mismatches.len(), 1, "{mismatches:?}");
+    assert!(
+        mismatches[0].contains("process_key:byte_order"),
+        "{mismatches:?}"
+    );
 }
 
 #[test]

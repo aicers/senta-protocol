@@ -31,9 +31,9 @@ system and collection mode an endpoint reports about its host.
 `telemetry` holds the record format: the host header, the open body,
 the fixed record bytes and their hash, the network state source rule,
 the record kind registry, and the bodies of the Windows event log,
-journald and auditd kinds, Sysmon events, AMSI scans and Windows ETW
-events, and host-state snapshot envelopes, field definitions and
-deterministic content hashes.
+journald and auditd kinds, Sysmon events, AMSI scans, Windows ETW events
+and the macOS kinds, the macOS process key, and host-state snapshot
+envelopes, field definitions and deterministic content hashes.
 
 `auth` also defines the `open_shell` and `run_query` commands and signs
 and verifies endpoint evidence, shell-open and shell-close statements.

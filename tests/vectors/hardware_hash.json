@@ -98,6 +98,30 @@
       "expected": {
         "machine_id_hash": "NeMLsMnktlyv3aaSv5DUjlBloWjkKUK60bwnQSjojP4"
       }
+    },
+    {
+      "name": "macos_uppercase",
+      "description": "A macOS IOPlatformUUID of the same 16 bytes as linux_lowercase, so the same hash, uppercase, as macOS writes it.",
+      "input": {
+        "machine_id_kind": "macos",
+        "machine_id": "8F14E45F-CEEA-167A-5A36-DEDD4BEA2543",
+        "hw_salt": "nnBUGXmacZI8nDCUAO7hJBh5ozoYrVurWvweJoRS9zg"
+      },
+      "expected": {
+        "machine_id_hash": "iWfcMGRqpIvG9MbeTWD8lwtPRU4YGvLXKig-S6UW4UE"
+      }
+    },
+    {
+      "name": "macos_lowercase",
+      "description": "A macOS IOPlatformUUID of the same 16 bytes as linux_lowercase, so the same hash, lowercase.",
+      "input": {
+        "machine_id_kind": "macos",
+        "machine_id": "8f14e45f-ceea-167a-5a36-dedd4bea2543",
+        "hw_salt": "nnBUGXmacZI8nDCUAO7hJBh5ozoYrVurWvweJoRS9zg"
+      },
+      "expected": {
+        "machine_id_hash": "iWfcMGRqpIvG9MbeTWD8lwtPRU4YGvLXKig-S6UW4UE"
+      }
     }
   ]
 }

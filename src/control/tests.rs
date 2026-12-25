@@ -352,6 +352,7 @@ fn full_report() -> StatusReport {
                 version: Some("15.15".to_owned()),
             },
             audit_policy: AuditPolicyState::GpoManaged,
+            macos: None,
         },
         transport: TransportStatus {
             entries: vec![
@@ -417,6 +418,7 @@ fn empty_report() -> StatusReport {
                 version: None,
             },
             audit_policy: AuditPolicyState::Off,
+            macos: None,
         },
         transport: TransportStatus {
             entries: vec![EntryStatus {
@@ -1257,6 +1259,9 @@ fn spellings_of_the_same_bytes_hash_the_same() {
         MachineId::Windows("{01020304-0506-0708-090a-0b0c0d0e0f10}"),
         MachineId::Windows("01020304-0506-0708-090A-0B0C0D0E0F10"),
         MachineId::Windows("01020304-0506-0708-090a-0b0c0d0e0f10"),
+        MachineId::Macos("01020304-0506-0708-090A-0B0C0D0E0F10"),
+        MachineId::Macos("01020304-0506-0708-090a-0b0c0d0e0f10"),
+        MachineId::Macos("01020304-0506-0708-090a-0B0C0D0E0F10"),
     ] {
         assert_eq!(
             machine_id_hash(machine_id, &SALT).unwrap().to_vec(),
@@ -1314,6 +1319,31 @@ fn malformed_machine_ids_are_refused() {
             "{windows:?}"
         );
     }
+    for macos in [
+        "{01020304-0506-0708-090A-0B0C0D0E0F10}",
+        "{01020304-0506-0708-090A-0B0C0D0E0F10",
+        "01020304-0506-0708-090A-0B0C0D0E0F10}",
+        "0102030405060708090A0B0C0D0E0F10",
+        "010203040-506-0708-090A-0B0C0D0E0F10",
+        "01020304-0506-0708-090A-0B0C0D0E0F1",
+        "01020304-0506-0708-090A-0B0C0D0E0F100",
+        "01020304-0506-0708-090A-0B0C0D0E0F1G",
+        "01020304-0506-0708-090A-0B0C-0D0E0F10",
+        "01020304-0506-0708-090A-0B0C0D0E0F10-",
+        "01020304-0506-0708-090A-0B0C0D0E0F10\n",
+        " 01020304-0506-0708-090A-0B0C0D0E0F10",
+        "",
+    ] {
+        assert_eq!(
+            machine_id_hash(MachineId::Macos(macos), &SALT).unwrap_err(),
+            InvalidMachineId::Macos,
+            "{macos:?}"
+        );
+    }
+    assert_eq!(
+        InvalidMachineId::Macos.to_string(),
+        "the macOS IOPlatformUUID is not in the 8-4-4-4-12 form"
+    );
 }
 
 // --- enums ---------------------------------------------------------------
@@ -1424,6 +1454,11 @@ fn unit_enums_round_trip_by_their_tags() {
         (AuditPolicyState::Applied, text("applied")),
         (AuditPolicyState::GpoManaged, text("gpo_managed")),
         (AuditPolicyState::Off, text("off")),
+    ]);
+    assert_shapes(vec![
+        (MacosApproval::Pending, text("pending")),
+        (MacosApproval::Approved, text("approved")),
+        (MacosApproval::Revoked, text("revoked")),
     ]);
 }
 
@@ -1618,6 +1653,11 @@ fn tag_rules_hold_for_every_enum() {
         &[],
     );
     assert_tag_rules(
+        MacosApproval::Other,
+        Some(("revoked", MacosApproval::Revoked)),
+        &[],
+    );
+    assert_tag_rules(
         DocumentSlotState::Other,
         Some(("pending_off_target", DocumentSlotState::PendingOffTarget)),
         &["halted"],
@@ -1635,6 +1675,8 @@ fn tag_rules_hold_for_every_enum() {
             "unknown_kid",
             "tamper_repaired",
             "maintenance_mode",
+            "macos_approval_missing",
+            "macos_extension_outdated",
         ],
     );
     assert_tag_rules(
@@ -1668,6 +1710,22 @@ fn collection_depth_problem_fields_are_required_and_typed() {
             "target",
             text("future_target"),
             Problem::TamperRepaired {
+                target: "future_target".into(),
+            },
+        ),
+        (
+            "macos_approval_missing",
+            "target",
+            text("future_target"),
+            Problem::MacosApprovalMissing {
+                target: "future_target".into(),
+            },
+        ),
+        (
+            "macos_extension_outdated",
+            "target",
+            text("future_target"),
+            Problem::MacosExtensionOutdated {
                 target: "future_target".into(),
             },
         ),
@@ -2747,4 +2805,113 @@ fn rule_pack_status_and_paused_problem_round_trip() {
         cbor::from_slice::<StatusReport>(&cbor::to_vec(&report).unwrap()).unwrap(),
         report
     );
+}
+
+fn macos_collection() -> MacosCollectionStatus {
+    MacosCollectionStatus {
+        es_extension: MacosApproval::Approved,
+        full_disk_access: MacosApproval::Revoked,
+        content_filter: MacosApproval::Pending,
+        es_extension_version: Some("1.4.0".to_owned()),
+        content_filter_version: Some("7".to_owned()),
+        es_dropped: u64::MAX,
+        link_dropped: 3,
+    }
+}
+
+#[test]
+fn macos_collection_status_round_trips_and_is_left_out_when_absent() {
+    let mut report = empty_report();
+    // Without the field, the collection map is the one of the release
+    // before it, and that map reads as having none.
+    let mut without = typed_round_trip(&report, getter!(StatusReport));
+    assert_eq!(
+        *at(&mut without, &["collection"]),
+        map(vec![
+            ("collection_mode", text("essential")),
+            ("sysmon", map(vec![("state", text("none"))])),
+            ("audit_policy", text("off")),
+        ])
+    );
+    set_key(at(&mut without, &["collection"]), "macos", Value::Null);
+    let ControlMessage::StatusReport(null) = decode_body("status_report", &without).unwrap() else {
+        panic!("expected a status_report");
+    };
+    assert_eq!(null, report);
+
+    report.collection.macos = Some(macos_collection());
+    let mut with = typed_round_trip(&report, getter!(StatusReport));
+    assert_eq!(
+        *at(&mut with, &["collection", "macos"]),
+        map(vec![
+            ("es_extension", text("approved")),
+            ("full_disk_access", text("revoked")),
+            ("content_filter", text("pending")),
+            ("es_extension_version", text("1.4.0")),
+            ("content_filter_version", text("7")),
+            ("es_dropped", Value::from(u64::MAX)),
+            ("link_dropped", Value::from(3)),
+        ])
+    );
+    for key in [
+        "es_extension",
+        "full_disk_access",
+        "content_filter",
+        "es_dropped",
+        "link_dropped",
+    ] {
+        let mut broken = with.clone();
+        remove_key(at(&mut broken, &["collection", "macos"]), key);
+        assert_eq!(
+            body_error("status_report", &broken),
+            DecodeErrorKind::Invalid,
+            "{key}"
+        );
+    }
+
+    let macos = report.collection.macos.as_mut().unwrap();
+    macos.es_extension_version = None;
+    macos.content_filter_version = None;
+    macos.content_filter = MacosApproval::Other("deferred".to_owned());
+    let mut bare = typed_round_trip(&report, getter!(StatusReport));
+    assert_eq!(
+        keys(at(&mut bare, &["collection", "macos"])),
+        [
+            "es_extension",
+            "full_disk_access",
+            "content_filter",
+            "es_dropped",
+            "link_dropped",
+        ]
+    );
+    assert_eq!(
+        *at(&mut bare, &["collection", "macos", "content_filter"]),
+        text("deferred")
+    );
+}
+
+#[test]
+fn macos_problems_round_trip_with_known_and_unknown_targets() {
+    for target in [
+        "es_extension",
+        "full_disk_access",
+        "content_filter",
+        "future_target",
+    ] {
+        let fields = map(vec![("target", text(target))]);
+        assert_shapes(vec![
+            (
+                Problem::MacosApprovalMissing {
+                    target: target.to_owned(),
+                },
+                map(vec![("macos_approval_missing", fields.clone())]),
+            ),
+            (
+                Problem::MacosExtensionOutdated {
+                    target: target.to_owned(),
+                },
+                map(vec![("macos_extension_outdated", fields)]),
+            ),
+        ]);
+    }
 }

@@ -143,6 +143,22 @@ pub fn file() -> VectorFile<HardwareCase> {
             &OTHER_MACHINE,
             &other_salt,
         ),
+        case(
+            "macos_uppercase",
+            &format!("A macOS IOPlatformUUID of {same}, uppercase, as macOS writes it."),
+            MachineIdKind::Macos,
+            windows.to_uppercase(),
+            &MACHINE,
+            &salt,
+        ),
+        case(
+            "macos_lowercase",
+            &format!("A macOS IOPlatformUUID of {same}, lowercase."),
+            MachineIdKind::Macos,
+            windows,
+            &MACHINE,
+            &salt,
+        ),
     ];
     VectorFile {
         format_version: FORMAT_VERSION,

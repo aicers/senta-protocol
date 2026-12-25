@@ -75,6 +75,31 @@ pub const JOURNALD: u16 = 1100;
 /// auditd.
 pub const AUDITD: u16 = 1101;
 
+/// A macOS process execution or fork.
+pub const MACOS_PROCESS_EXEC: u16 = 1200;
+/// A macOS process exit.
+pub const MACOS_PROCESS_EXIT: u16 = 1201;
+/// A macOS file creation, rename or deletion.
+pub const MACOS_FILE: u16 = 1202;
+/// A macOS network flow.
+pub const MACOS_NETWORK: u16 = 1203;
+/// A macOS volume mount or unmount.
+pub const MACOS_MOUNT: u16 = 1204;
+/// A macOS login, session or authentication event.
+pub const MACOS_LOGIN: u16 = 1205;
+/// A macOS account or group change.
+pub const MACOS_ACCOUNT: u16 = 1206;
+/// A macOS launch item added or removed.
+pub const MACOS_LAUNCH_ITEM: u16 = 1207;
+/// Access to another process on macOS that can inject code.
+pub const MACOS_INJECTION: u16 = 1208;
+/// A library mapped into a macOS process.
+pub const MACOS_LIBRARY: u16 = 1209;
+/// A macOS security feature's event.
+pub const MACOS_SECURITY: u16 = 1210;
+/// A macOS unified log message.
+pub const MACOS_UNIFIED_LOG: u16 = 1211;
+
 /// Host operating system state.
 pub const HOST_OS: u16 = 1300;
 /// Host hardware state.
@@ -111,6 +136,7 @@ pub(crate) const HOST_STATE_KINDS: RangeInclusive<u16> = 1300..=1399;
 
 const WINDOWS: &[OsFamily] = &[OsFamily::Windows];
 const LINUX: &[OsFamily] = &[OsFamily::Linux];
+const MACOS: &[OsFamily] = &[OsFamily::Macos];
 const WINDOWS_LINUX: &[OsFamily] = &[OsFamily::Windows, OsFamily::Linux];
 
 /// The current schema version of every kind defined so far.
@@ -219,6 +245,9 @@ pub fn info(kind: u16) -> Option<KindInfo> {
         | AMSI_SCAN
         | WINDOWS_ETW => WINDOWS,
         SYSMON_RAW_ACCESS_READ | JOURNALD | AUDITD => LINUX,
+        MACOS_PROCESS_EXEC | MACOS_PROCESS_EXIT | MACOS_FILE | MACOS_NETWORK | MACOS_MOUNT
+        | MACOS_LOGIN | MACOS_ACCOUNT | MACOS_LAUNCH_ITEM | MACOS_INJECTION | MACOS_LIBRARY
+        | MACOS_SECURITY | MACOS_UNIFIED_LOG => MACOS,
         _ => return None,
     };
     Some(KindInfo {

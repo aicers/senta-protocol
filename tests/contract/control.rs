@@ -179,6 +179,7 @@ fn samples() -> Vec<(&'static str, Frame)> {
                         version: None,
                     },
                     audit_policy: AuditPolicyState::Off,
+                    macos: None,
                 },
                 transport: TransportStatus {
                     entries: vec![EntryStatus {

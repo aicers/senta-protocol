@@ -837,6 +837,10 @@ pub struct PolicyContent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub windows_sysmon_package: Option<WindowsSysmonPackage>,
     /// The names of the fields left out of each event kind, by kind number.
+    ///
+    /// The names the macOS kinds take, and what else a name takes out with
+    /// it, are in the documentation of `senta_protocol::telemetry::macos`,
+    /// under the `telemetry` feature.
     pub field_exclusions: BTreeMap<KindNumber, Vec<NonEmptyString>>,
     /// The audit settings.
     pub audit_settings: AuditSettings,

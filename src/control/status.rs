@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::{
     AuditPolicyState, DocumentSlotState, DocumentTarget, Hardware, KeyStorage, KeysetPosition,
-    Problem, SysmonState,
+    MacosApproval, Problem, SysmonState,
 };
 use crate::connection::{ClockOffset, cbor};
 use crate::host::{CollectionMode, OsInfo};
@@ -116,6 +116,12 @@ pub struct InUseDocument {
 }
 
 /// What the endpoint collects, in a [`StatusReport`].
+///
+/// `sysmon` and `audit_policy` are required but mean nothing on macOS: a
+/// macOS endpoint sends [`SysmonState::Absent`] and
+/// [`AuditPolicyState::Off`], and a receiver does not show the two when the
+/// report's `endpoint.os.family` is `macos`
+/// ([`OsFamily::Macos`](crate::host::OsFamily::Macos)).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct CollectionStatus {
     /// The collection mode.
@@ -124,6 +130,39 @@ pub struct CollectionStatus {
     pub sysmon: SysmonStatus,
     /// The state of the audit policy.
     pub audit_policy: AuditPolicyState,
+    /// The state of collection on macOS; other endpoints send none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub macos: Option<MacosCollectionStatus>,
+}
+
+/// The state of collection on macOS, in a [`CollectionStatus`].
+///
+/// senta collects through two system extensions there, the Endpoint
+/// Security (ES) extension and the content filter, each of which counts the
+/// events it dropped since it itself started. When one restarts, only its
+/// own count goes back to zero, and `link_dropped` is the sum of the two
+/// current counts at the time of the report. So when only the ES extension
+/// restarts, `es_dropped` becomes zero and `link_dropped` keeps the content
+/// filter's count.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct MacosCollectionStatus {
+    /// The approval of the ES extension.
+    pub es_extension: MacosApproval,
+    /// The approval of full disk access.
+    pub full_disk_access: MacosApproval,
+    /// The approval of the content filter.
+    pub content_filter: MacosApproval,
+    /// The version of the ES extension running, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub es_extension_version: Option<String>,
+    /// The version of the content filter running, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_filter_version: Option<String>,
+    /// The number of events ES dropped.
+    pub es_dropped: u64,
+    /// The number of events the two extensions could not pass to the daemon
+    /// and dropped, added up.
+    pub link_dropped: u64,
 }
 
 /// The state of Sysmon, in a [`StatusReport`].

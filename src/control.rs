@@ -111,12 +111,12 @@ pub use self::output::{
 };
 pub use self::status::{
     ClockStatus, CollectionStatus, DocumentSlot, EndpointStatus, EntryStatus, InUseDocument,
-    ResponseStatus, RulePackStatus, STATUS_REPORT_INTERVAL, StatusReport, SysmonStatus,
-    TransportStatus, should_send_status_report,
+    MacosCollectionStatus, ResponseStatus, RulePackStatus, STATUS_REPORT_INTERVAL, StatusReport,
+    SysmonStatus, TransportStatus, should_send_status_report,
 };
 pub use self::tags::{
     AuditPolicyState, DocumentSlotState, DocumentTarget, EnrollOutcome, EnrollRejectReason,
-    IsolationState, KeyStorage, PendingReason, Problem, SysmonState,
+    IsolationState, KeyStorage, MacosApproval, PendingReason, Problem, SysmonState,
 };
 pub use crate::evidence::{
     EvidenceFormat, MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,

@@ -116,9 +116,12 @@ pub struct RecordHeader {
     /// The key of the record's principal process, where the kind has one.
     ///
     /// Log kinds ([`logs::KINDS`]), AMSI ([`kind::AMSI_SCAN`]), Windows ETW
-    /// ([`kind::WINDOWS_ETW`]) and host-state kinds (1300–1399) have none:
-    /// a sender that sets one for those kinds fails [`Record::validate`]
-    /// and [`Record::to_bytes`]. A receiver does not check it.
+    /// ([`kind::WINDOWS_ETW`]), the macOS unified log
+    /// ([`kind::MACOS_UNIFIED_LOG`]) and host-state kinds (1300–1399) have
+    /// none: a sender that sets one for those kinds fails
+    /// [`Record::validate`] and [`Record::to_bytes`]. A receiver does not
+    /// check it. Which process the key of each macOS kind names is in the
+    /// documentation of [`super::macos`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub process_key: Option<ProcessKey>,
 }
@@ -558,6 +561,8 @@ pub enum RecordEncodeError {
     ProcessKeyOnHostStateKind,
     /// An AMSI or Windows ETW record (1001 or 1002) carries a process key.
     ProcessKeyOnDepthKind,
+    /// A macOS unified log record (1211) carries a process key.
+    ProcessKeyOnUnifiedLogKind,
     /// The record does not encode as CBOR.
     Encode(EncodeError),
 }
@@ -577,6 +582,9 @@ impl fmt::Display for RecordEncodeError {
             Self::ProcessKeyOnDepthKind => {
                 f.write_str("an AMSI or Windows ETW record carries a process key")
             }
+            Self::ProcessKeyOnUnifiedLogKind => {
+                f.write_str("a macOS unified log record carries a process key")
+            }
             Self::Encode(error) => write!(f, "record: {error}"),
         }
     }
@@ -588,7 +596,8 @@ impl std::error::Error for RecordEncodeError {
             Self::UnknownNetStateWithAddresses
             | Self::ProcessKeyOnLogKind
             | Self::ProcessKeyOnHostStateKind
-            | Self::ProcessKeyOnDepthKind => None,
+            | Self::ProcessKeyOnDepthKind
+            | Self::ProcessKeyOnUnifiedLogKind => None,
             Self::Encode(error) => Some(error),
         }
     }
@@ -606,8 +615,8 @@ impl Record {
     /// When `net_state_source` is [`NetStateSource::Unknown`], `ips` must be
     /// empty and `default_route_ip` absent. When `kind` is a log kind,
     /// 1000, 1100 or 1101 ([`logs::KINDS`]), the header must have no
-    /// `process_key`; AMSI (1001), Windows ETW (1002) and host-state kinds
-    /// (1300–1399) must also have none.
+    /// `process_key`; AMSI (1001), Windows ETW (1002), the macOS unified log
+    /// (1211) and host-state kinds (1300–1399) must also have none.
     /// Decoding does not check these: a receiver does not refuse a record for its sender's
     /// mistake.
     ///
@@ -615,9 +624,11 @@ impl Record {
     ///
     /// Returns [`RecordEncodeError::UnknownNetStateWithAddresses`] when the
     /// first rule above is broken, and
-    /// [`RecordEncodeError::ProcessKeyOnLogKind`] or
-    /// [`RecordEncodeError::ProcessKeyOnHostStateKind`] or
-    /// [`RecordEncodeError::ProcessKeyOnDepthKind`] for a forbidden process key.
+    /// [`RecordEncodeError::ProcessKeyOnLogKind`],
+    /// [`RecordEncodeError::ProcessKeyOnHostStateKind`],
+    /// [`RecordEncodeError::ProcessKeyOnDepthKind`] or
+    /// [`RecordEncodeError::ProcessKeyOnUnifiedLogKind`] for a forbidden
+    /// process key.
     pub fn validate(&self) -> Result<(), RecordEncodeError> {
         let header = &self.header;
         if header.net_state_source == NetStateSource::Unknown
@@ -634,6 +645,9 @@ impl Record {
         if header.process_key.is_some() && matches!(self.kind, kind::AMSI_SCAN | kind::WINDOWS_ETW)
         {
             return Err(RecordEncodeError::ProcessKeyOnDepthKind);
+        }
+        if header.process_key.is_some() && self.kind == kind::MACOS_UNIFIED_LOG {
+            return Err(RecordEncodeError::ProcessKeyOnUnifiedLogKind);
         }
         Ok(())
     }

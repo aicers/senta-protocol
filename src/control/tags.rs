@@ -61,6 +61,8 @@ const TAMPER_REPAIRED: &str = "tamper_repaired";
 const VERDICT_PAUSED: &str = "verdict_paused";
 const MAINTENANCE_MODE: &str = "maintenance_mode";
 const UNEXPECTED_RESTART: &str = "unexpected_restart";
+const MACOS_APPROVAL_MISSING: &str = "macos_approval_missing";
+const MACOS_EXTENSION_OUTDATED: &str = "macos_extension_outdated";
 
 const QUARANTINE_STAGING_LOST: &str = "quarantine_staging_lost";
 const ISOLATED: &str = "isolated";
@@ -69,6 +71,7 @@ const UNKNOWN: &str = "unknown";
 
 const APPROVED: &str = "approved";
 const REJECTED: &str = "rejected";
+const REVOKED: &str = "revoked";
 
 /// Why REview rejected an enrollment request.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -141,6 +144,21 @@ pub enum AuditPolicyState {
     GpoManaged,
     /// The audit policy is off, tagged `off`.
     Off,
+    /// A state this version of the crate does not know, by its tag.
+    Other(String),
+}
+
+/// Whether something senta needs on macOS, a system extension or a
+/// permission, has been approved.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum MacosApproval {
+    /// Not approved so far, tagged `pending`.
+    Pending,
+    /// Approved, tagged `approved`.
+    Approved,
+    /// Approved once and withdrawn since, tagged `revoked`.
+    Revoked,
     /// A state this version of the crate does not know, by its tag.
     Other(String),
 }
@@ -318,6 +336,21 @@ pub enum Problem {
         /// The staging directory inode.
         inode: u64,
     },
+    /// An approval senta needs on macOS is missing or was withdrawn, tagged
+    /// `macos_approval_missing`.
+    MacosApprovalMissing {
+        /// What is not approved: `es_extension`, `full_disk_access` or
+        /// `content_filter`; unknown names are preserved.
+        target: String,
+    },
+    /// A macOS system extension runs a version that cannot talk to the
+    /// daemon, or could not be replaced for a long time, tagged
+    /// `macos_extension_outdated`.
+    MacosExtensionOutdated {
+        /// The extension: `es_extension` or `content_filter`; unknown names
+        /// are preserved.
+        target: String,
+    },
     /// A problem this version of the crate does not know, by its tag.
     Other(String),
 }
@@ -430,6 +463,12 @@ unit_tags!(AuditPolicyState, "an audit policy state tag, or a one-entry map from
     Applied => APPLIED,
     GpoManaged => GPO_MANAGED,
     Off => OFF,
+});
+
+unit_tags!(MacosApproval, "a macOS approval tag, or a one-entry map from a tag", {
+    Pending => PENDING,
+    Approved => APPROVED,
+    Revoked => REVOKED,
 });
 
 /// The field map `{"reason": ...}`, borrowed to encode and owned to decode.
@@ -674,6 +713,24 @@ impl Serialize for Problem {
                     },
                 );
             }
+            Self::MacosApprovalMissing { target } => {
+                return serialize_entry(
+                    serializer,
+                    MACOS_APPROVAL_MISSING,
+                    &TargetFields {
+                        target: target.as_str(),
+                    },
+                );
+            }
+            Self::MacosExtensionOutdated { target } => {
+                return serialize_entry(
+                    serializer,
+                    MACOS_EXTENSION_OUTDATED,
+                    &TargetFields {
+                        target: target.as_str(),
+                    },
+                );
+            }
             Self::MaintenanceMode { until } => {
                 return serialize_entry(
                     serializer,
@@ -706,6 +763,8 @@ pub(crate) enum ProblemContent {
     VerdictPaused,
     QuarantineStagingLost,
     TamperRepaired,
+    MacosApprovalMissing,
+    MacosExtensionOutdated,
     MaintenanceMode,
     SignatureRejected,
     UnknownKid,
@@ -722,6 +781,12 @@ impl Tagged for Problem {
                 return Class::Content(ProblemContent::QuarantineStagingLost);
             }
             TAMPER_REPAIRED => return Class::Content(ProblemContent::TamperRepaired),
+            MACOS_APPROVAL_MISSING => {
+                return Class::Content(ProblemContent::MacosApprovalMissing);
+            }
+            MACOS_EXTENSION_OUTDATED => {
+                return Class::Content(ProblemContent::MacosExtensionOutdated);
+            }
             MAINTENANCE_MODE => return Class::Content(ProblemContent::MaintenanceMode),
             VERDICT_PAUSED => return Class::Content(ProblemContent::VerdictPaused),
             SIGNATURE_REJECTED => return Class::Content(ProblemContent::SignatureRejected),
@@ -761,6 +826,14 @@ impl Tagged for Problem {
             ProblemContent::TamperRepaired => {
                 let TargetFields { target } = map.next_value::<TargetFields<String>>()?;
                 Self::TamperRepaired { target }
+            }
+            ProblemContent::MacosApprovalMissing => {
+                let TargetFields { target } = map.next_value::<TargetFields<String>>()?;
+                Self::MacosApprovalMissing { target }
+            }
+            ProblemContent::MacosExtensionOutdated => {
+                let TargetFields { target } = map.next_value::<TargetFields<String>>()?;
+                Self::MacosExtensionOutdated { target }
             }
             ProblemContent::VerdictPaused => {
                 let VerdictPausedFields { kind, from, to } = map.next_value()?;
