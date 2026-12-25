@@ -20,12 +20,13 @@ use senta_protocol::control::{
     DocumentTarget, EndpointStatus, EnrollRequest, EnrollToken, EntryStatus, EvidenceFormat,
     EvidenceId, EvidenceMemoryOutput, EvidenceOutput, EvidenceStateBefore, Hardware, InUseDocument,
     IsolateOutput, IsolationState, KeyStorage, KeysetPosition, KillProcessOutput, KilledProcess,
-    ListProcessesOutput, MachineId, OpenShellOutput, OutputHash, OutputTimestamp, PinnedIngress,
-    Problem, ProcessRow, QuarantineFileOutput, QuarantineId, QueryColumn, QueryColumnType,
-    QueryValue, ReleaseIsolationOutput, ResponseStatus, RestoreFileOutput, RunQueryOutput,
-    RunScriptOutput, ScriptStream, ShellCloseReason, ShellClosed, ShellClosedAck, ShellData,
-    ShellDirection, ShellSessionId, SkippedProcess, StatusReport, SysmonState, SysmonStatus,
-    TransportStatus, UploadEvidenceOutput, UploadedPart, machine_id_hash,
+    ListProcessesOutput, MachineId, MacosApproval, MacosCollectionStatus, OpenShellOutput,
+    OutputHash, OutputTimestamp, PinnedIngress, Problem, ProcessRow, QuarantineFileOutput,
+    QuarantineId, QueryColumn, QueryColumnType, QueryValue, ReleaseIsolationOutput, ResponseStatus,
+    RestoreFileOutput, RunQueryOutput, RunScriptOutput, ScriptStream, ShellCloseReason,
+    ShellClosed, ShellClosedAck, ShellData, ShellDirection, ShellSessionId, SkippedProcess,
+    StatusReport, SysmonState, SysmonStatus, TransportStatus, UploadEvidenceOutput, UploadedPart,
+    machine_id_hash,
 };
 use senta_protocol::host::{CollectionMode, OsFamily, OsInfo};
 use senta_protocol::results::{CommandResultKind, DocumentResult};
@@ -53,6 +54,8 @@ pub const TEST_ENROLL_TOKEN: &str =
 const MACHINE_GUID: &str = "{6F9619FF-8B86-D011-B42D-00C04FC964FF}";
 /// The Linux machine-id the hardware identities hash.
 const MACHINE_ID: &str = "0123456789abcdef0123456789abcdef";
+/// The macOS IOPlatformUUID the hardware identities hash.
+const PLATFORM_UUID: &str = "564D9A6C-2B1F-4E0A-9C3D-7A8B5E6F0123";
 
 // --- the JSON view ------------------------------------------------------------------
 
@@ -396,6 +399,15 @@ fn linux_hardware() -> Hardware {
     }
 }
 
+fn macos_hardware() -> Hardware {
+    Hardware {
+        machine_id_hash: machine_id_hash(MachineId::Macos(PLATFORM_UUID), &hw_salt())
+            .expect("a fixed IOPlatformUUID"),
+        smbios_uuid: None,
+        smbios_serial: Some("C02XK0ABJGH5".to_owned()),
+    }
+}
+
 fn windows_os() -> OsInfo {
     OsInfo {
         family: OsFamily::Windows,
@@ -407,6 +419,13 @@ fn linux_os() -> OsInfo {
     OsInfo {
         family: OsFamily::Linux,
         version: "6.8.0-45-generic".to_owned(),
+    }
+}
+
+fn macos_os() -> OsInfo {
+    OsInfo {
+        family: OsFamily::Macos,
+        version: "15.5".to_owned(),
     }
 }
 
@@ -564,6 +583,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
                         version: None,
                     },
                     audit_policy: AuditPolicyState::Off,
+                    macos: None,
                 },
                 transport: quiet_transport(vec![EntryStatus {
                     entry_id: uuid(ENTRY),
@@ -590,6 +610,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
                         version: None,
                     },
                     audit_policy: AuditPolicyState::Applied,
+                    macos: None,
                 },
                 transport: quiet_transport(Vec::new()),
                 clock: no_clock(),
@@ -673,6 +694,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
                         version: Some("15.15".to_owned()),
                     },
                     audit_policy: AuditPolicyState::GpoManaged,
+                    macos: None,
                 },
                 transport: TransportStatus {
                     entries: vec![EntryStatus {
@@ -712,6 +734,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
                         version: Some("15.15".to_owned()),
                     },
                     audit_policy: AuditPolicyState::Applied,
+                    macos: None,
                 },
                 transport: quiet_transport(vec![EntryStatus {
                     entry_id: uuid(ENTRY),
@@ -759,6 +782,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
                         version: None,
                     },
                     audit_policy: AuditPolicyState::Other("partial".to_owned()),
+                    macos: None,
                 },
                 transport: quiet_transport(Vec::new()),
                 clock: no_clock(),
@@ -850,7 +874,93 @@ pub fn status_reports() -> Vec<StatusReportCase> {
         description: "Rule-pack state and cumulative verdict counters with a paused kind.",
         value,
     });
+    reports.extend(macos_reports());
     reports
+}
+
+/// The status reports of a macOS endpoint.
+fn macos_reports() -> Vec<StatusReportCase> {
+    let report = |macos, problems| StatusReport {
+        rule_pack: None,
+        response: None,
+        addresses: Vec::new(),
+        endpoint: endpoint_status(macos_os(), KeyStorage::SecureEnclave),
+        documents: Vec::new(),
+        collection: CollectionStatus {
+            collection_mode: CollectionMode::Extended,
+            sysmon: SysmonStatus {
+                state: SysmonState::Absent,
+                version: None,
+            },
+            audit_policy: AuditPolicyState::Off,
+            macos: Some(macos),
+        },
+        transport: quiet_transport(Vec::new()),
+        clock: no_clock(),
+        hardware: macos_hardware(),
+        problems,
+    };
+    let with_versions = MacosCollectionStatus {
+        es_extension: MacosApproval::Approved,
+        full_disk_access: MacosApproval::Approved,
+        content_filter: MacosApproval::Approved,
+        es_extension_version: Some(SENTA_VERSION.to_owned()),
+        content_filter_version: Some("7".to_owned()),
+        es_dropped: 12,
+        link_dropped: 3,
+    };
+    let without_versions = MacosCollectionStatus {
+        es_extension: MacosApproval::Pending,
+        full_disk_access: MacosApproval::Revoked,
+        content_filter: MacosApproval::Approved,
+        es_extension_version: None,
+        content_filter_version: None,
+        es_dropped: 0,
+        link_dropped: 0,
+    };
+    let unknown_approval = MacosCollectionStatus {
+        content_filter: MacosApproval::Other("deferred".to_owned()),
+        ..with_versions.clone()
+    };
+    let missing = |target: &str| Problem::MacosApprovalMissing {
+        target: target.to_owned(),
+    };
+    let outdated = |target: &str| Problem::MacosExtensionOutdated {
+        target: target.to_owned(),
+    };
+    vec![
+        StatusReportCase {
+            variant: "macos_with_versions",
+            description: "A macOS endpoint with every approval and both extension versions; sysmon is none, audit_policy off, and the hardware has a serial number but no smbios_uuid.",
+            value: report(with_versions.clone(), Vec::new()),
+        },
+        StatusReportCase {
+            variant: "macos_without_versions",
+            description: "A macOS endpoint with a pending and a revoked approval and neither extension version.",
+            value: report(without_versions, Vec::new()),
+        },
+        StatusReportCase {
+            variant: "macos_unknown_approval",
+            description: "A macOS approval tag this crate does not know, read as Other.",
+            value: report(unknown_approval, Vec::new()),
+        },
+        StatusReportCase {
+            variant: "macos_problems",
+            description: "macos_approval_missing and macos_extension_outdated with each known target and an unknown one.",
+            value: report(
+                with_versions,
+                vec![
+                    missing("es_extension"),
+                    missing("full_disk_access"),
+                    missing("content_filter"),
+                    missing("future_target"),
+                    outdated("es_extension"),
+                    outdated("content_filter"),
+                    outdated("future_target"),
+                ],
+            ),
+        },
+    ]
 }
 
 /// An active list update case: its name, description and value.

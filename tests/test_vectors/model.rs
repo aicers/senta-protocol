@@ -53,10 +53,11 @@ pub enum Category {
     BlobTransport,
     Shell,
     RuleEvaluation,
+    Macos,
 }
 
 impl Category {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Jws,
         Self::TrustChain,
         Self::Keyset,
@@ -73,6 +74,7 @@ impl Category {
         Self::BlobTransport,
         Self::Shell,
         Self::RuleEvaluation,
+        Self::Macos,
     ];
 
     /// Returns the category's name, which is also its file's name without
@@ -95,6 +97,7 @@ impl Category {
             Self::BlobTransport => "blob_transport",
             Self::Shell => "shell",
             Self::RuleEvaluation => "rule_evaluation",
+            Self::Macos => "macos",
         }
     }
 
@@ -251,6 +254,7 @@ pub struct HardwareInput {
 pub enum MachineIdKind {
     Linux,
     Windows,
+    Macos,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

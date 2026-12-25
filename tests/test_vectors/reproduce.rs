@@ -135,6 +135,16 @@ fn reproduce_file(name: &str, bytes: &[u8], report: &mut Report<'_>) {
                 }
             }
         }
+        Category::Macos => {
+            if let Some(file) = parse::<VectorFile<crate::macos_cases::Case>>(bytes, report) {
+                if !file.keys.is_empty() {
+                    report.fail("keys", "the macOS file uses no key");
+                }
+                for error in crate::macos_cases::check(&file) {
+                    report.fail("macos", error);
+                }
+            }
+        }
         Category::Shell => {
             if let Some(file) = parse::<crate::shell_cases::File>(bytes, report) {
                 for error in crate::shell_cases::check(&file) {
@@ -546,6 +556,7 @@ fn run_hardware(case: &HardwareCase, report: &mut Report<'_>) {
     let machine_id = match case.input.machine_id_kind {
         MachineIdKind::Linux => MachineId::Linux(&case.input.machine_id),
         MachineIdKind::Windows => MachineId::Windows(&case.input.machine_id),
+        MachineIdKind::Macos => MachineId::Macos(&case.input.machine_id),
     };
     match machine_id_hash(machine_id, &salt) {
         Ok(hash) if b64(&hash) == case.expected.machine_id_hash => {}

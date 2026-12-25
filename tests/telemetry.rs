@@ -1216,10 +1216,10 @@ fn kind_families_by_range() {
 
 #[test]
 fn kind_registry_lists_the_defined_kinds() {
-    use OsFamily::{Linux, Windows};
+    use OsFamily::{Linux, Macos, Windows};
 
     let both = [Windows, Linux];
-    let table: [(u16, u16, &[OsFamily]); 42] = [
+    let table: [(u16, u16, &[OsFamily]); 54] = [
         (kind::SYSMON_PROCESS_CREATE, 1, &both),
         (kind::SYSMON_FILE_CREATE_TIME, 2, &[Windows]),
         (kind::SYSMON_NETWORK_CONNECT, 3, &both),
@@ -1247,6 +1247,18 @@ fn kind_registry_lists_the_defined_kinds() {
         (kind::WINDOWS_EVENT_LOG, 1000, &[Windows]),
         (kind::JOURNALD, 1100, &[Linux]),
         (kind::AUDITD, 1101, &[Linux]),
+        (kind::MACOS_PROCESS_EXEC, 1200, &[Macos]),
+        (kind::MACOS_PROCESS_EXIT, 1201, &[Macos]),
+        (kind::MACOS_FILE, 1202, &[Macos]),
+        (kind::MACOS_NETWORK, 1203, &[Macos]),
+        (kind::MACOS_MOUNT, 1204, &[Macos]),
+        (kind::MACOS_LOGIN, 1205, &[Macos]),
+        (kind::MACOS_ACCOUNT, 1206, &[Macos]),
+        (kind::MACOS_LAUNCH_ITEM, 1207, &[Macos]),
+        (kind::MACOS_INJECTION, 1208, &[Macos]),
+        (kind::MACOS_LIBRARY, 1209, &[Macos]),
+        (kind::MACOS_SECURITY, 1210, &[Macos]),
+        (kind::MACOS_UNIFIED_LOG, 1211, &[Macos]),
         (kind::HOST_OS, 1300, &both),
         (kind::HOST_HARDWARE, 1301, &both),
         (kind::HOST_INTERFACE, 1302, &both),
@@ -1272,7 +1284,7 @@ fn kind_registry_lists_the_defined_kinds() {
         assert_eq!(info.schema(), 1, "{number}");
     }
     let defined: BTreeSet<u16> = table.iter().map(|(number, _, _)| *number).collect();
-    assert_eq!(defined.len(), 42);
+    assert_eq!(defined.len(), 54);
     for number in 0..=u16::MAX {
         assert_eq!(
             kind::info(number).is_some(),
@@ -1356,6 +1368,36 @@ fn depth_process_keys_are_refused_only_when_sending() {
         record.header.process_key = None;
         assert!(record.validate().is_ok());
         assert!(record.to_bytes().is_ok());
+    }
+}
+
+#[test]
+fn only_the_unified_log_kind_of_macos_refuses_a_process_key() {
+    for kind in 1200..=1211 {
+        let mut record = record(full_header());
+        record.kind = kind;
+        let with_key = record.validate();
+        if kind == kind::MACOS_UNIFIED_LOG {
+            assert_eq!(with_key, Err(RecordEncodeError::ProcessKeyOnUnifiedLogKind));
+            assert_eq!(
+                record.to_bytes(),
+                Err(RecordEncodeError::ProcessKeyOnUnifiedLogKind)
+            );
+            // A receiver does not refuse it.
+            let mut raw = record_value(&Record {
+                kind: 1,
+                ..record.clone()
+            });
+            *field_mut(&mut raw, "kind") = int(i64::from(kind));
+            assert_eq!(Record::from_bytes(&encode(&raw)).unwrap(), record);
+        } else {
+            assert_eq!(with_key, Ok(()), "{kind}");
+            let bytes = record.to_bytes().unwrap();
+            assert_eq!(Record::from_bytes(&bytes).unwrap(), record);
+        }
+        record.header.process_key = None;
+        assert_eq!(record.validate(), Ok(()), "{kind}");
+        assert!(record.to_bytes().is_ok(), "{kind}");
     }
 }
 

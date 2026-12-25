@@ -5,7 +5,7 @@ of this crate: JWS verification, the install configuration trust chain,
 the key set, document version and command state machines, enrollment
 results and the hardware identifier hash; and for the CBOR encoding of
 control messages, the active list's updates, host-state snapshots
-endpoint collection-depth bodies and endpoint verdicts.
+endpoint collection-depth bodies, macOS records and endpoint verdicts.
 A signer, a verifier, an encoder or a decoder written in another language
 reads them to check that it follows the same rules as the crate: it builds the
 same
@@ -50,6 +50,7 @@ Each file holds one category, named by the file name without `.json`:
 | `active_list.json` | CBOR of the active list's updates |
 | `host_state.json` | host-state snapshot bodies and content hashes |
 | `endpoint_depth.json` | Sysmon, AMSI and ETW collection-depth bodies |
+| `macos.json` | macOS records of kinds 1200–1211 and process keys |
 | `verdict.json` | verdicts, summaries and sender boundaries |
 | `blob_transport.json` | blob sender bounds and standing admission |
 | `shell.json` | hybrid handshake, directional keys and protected shell frames |
@@ -89,7 +90,7 @@ with rulec.
 - Field names are snake_case.
 - Bytes are unpadded base64url (RFC 4648 section 5, no `=`), except in
   `control_cbor.json`, `active_list.json`, `host_state.json` and
-  `endpoint_depth.json` and `verdict.json`, which write
+  `endpoint_depth.json`, `macos.json` and `verdict.json`, which write
   bytes in standard base64 (see their section).
 - Times are RFC 3339 UTC strings, such as `2026-01-02T00:00:00Z`.
 - UUIDs are lowercase hyphenated strings.
@@ -108,7 +109,8 @@ this order:
 - `category`: the file's category, as in the table above.
 - `keys`: the keys the file's documents use; an empty list in
   `hardware_hash.json`, `control_cbor.json`, `active_list.json` and
-  `host_state.json` and `endpoint_depth.json`, which use none.
+  `host_state.json`, `endpoint_depth.json` and `macos.json`, which use
+  none.
 - `cases`: the cases. Each has a `name`, unique within the file, and a
   `description` for people to read.
 
@@ -639,6 +641,21 @@ value in the form of a compact JWS; nothing verifies it.
   a request, unavailable response and final three-byte chunk.
 - `status_report:rule_pack`: verified/applied versions, current hash and
   rule count, compilation error, cumulative counters and a paused kind.
+- `status_report:macos_with_versions`: a macOS endpoint's
+  `collection.macos` with every approval `approved`, both extension
+  versions and non-zero drop counts. Like the three below, it has the
+  required `sysmon.state` as `none` and `audit_policy` as `off`, which a
+  receiver does not show for macOS, and hardware with the
+  `IOPlatformSerialNumber` as `smbios_serial` and no `smbios_uuid`.
+- `status_report:macos_without_versions`: the same without
+  `es_extension_version` and `content_filter_version`, with a `pending`
+  and a `revoked` approval.
+- `status_report:macos_unknown_approval`: an approval tag the crate does
+  not know, `deferred`, for `content_filter`.
+- `status_report:macos_problems`: `macos_approval_missing` for
+  `es_extension`, `full_disk_access` and `content_filter`, and
+  `macos_extension_outdated` for `es_extension` and `content_filter`, each
+  also with a target the crate does not know.
 - `enroll_request:with_smbios`: a Windows endpoint's request whose
   hardware has `smbios_uuid` and `smbios_serial`.
 - `enroll_request:without_smbios`: a Linux endpoint's request in VDI
@@ -728,10 +745,11 @@ Each case verifies one install configuration's trust chain.
 Each case hashes one machine identifier.
 
 - `input.machine_id_kind`: `linux` for a Linux machine-id, `windows` for
-  a Windows MachineGuid.
+  a Windows MachineGuid, `macos` for a macOS IOPlatformUUID.
 - `input.machine_id`: the identifier as read. A machine-id is 32
   hexadecimal digits of either case. A MachineGuid is hexadecimal digits
-  of either case in the groups `8-4-4-4-12`, with or without braces.
+  of either case in the groups `8-4-4-4-12`, with or without braces. An
+  IOPlatformUUID is the same without braces; one in braces is refused.
 - `input.hw_salt`: the install's 32-byte `hw_salt`.
 - `expected.machine_id_hash`: the 32-byte hash.
 
@@ -740,8 +758,10 @@ ASCII `clumit-endpoint` followed by the 32 bytes of `hw_salt`. The 16
 bytes are the hexadecimal digits decoded in the order written: for a
 MachineGuid that is RFC 4122 byte order, the digits as they stand in the
 `8-4-4-4-12` notation, not the little-endian field order of the Windows
-`GUID` structure. A machine-id and a MachineGuid of the same 16 bytes,
-in either case and with or without braces, have the same hash.
+`GUID` structure. An IOPlatformUUID is read in the same order. A
+machine-id, a MachineGuid and an IOPlatformUUID of the same 16 bytes, in
+either case and, for a MachineGuid, with or without braces, have the same
+hash.
 
 ## Sequence files
 
@@ -990,6 +1010,59 @@ The `jws.json` collection-depth cases show policy member order and strict
 rejections. `control_cbor.json` adds a separate status report containing
 `tamper_repaired` with known and unknown targets and `maintenance_mode`
 with its `until` timestamp. Earlier cases retain their existing bytes.
+
+## macOS records and process keys
+
+`macos.json` contains records of the macOS kinds 1200–1211 and macOS
+process keys. Each case has `name`, `description`, `type` and `value`.
+
+A case of `type` `record` is a whole record, header and body, not the
+body alone: `cbor` is its bytes in standard base64, exactly those a
+record batch carries, and `value` their JSON view, with the encoding
+rules and the view of `control_cbor.json`. The fields that differ from the
+plain view are:
+
+- UUIDs: `header.endpoint_id`, `header.stream`, `body.flow_id`.
+- Times: `header.event_time`, `header.collected_at`,
+  `header.clock_offset.measured_at`, `body.ended_at`.
+- Other byte strings: `header.ips[]`, `header.default_route_ip`,
+  `body.local_ip` and `body.remote_ip`, each the 4 or 16 bytes of an
+  address; `header.process_key.value`, `body.previous_process_key`,
+  `body.parent_process_key` and `body.responsible_process_key`.
+
+`sha256` and `cdhash` are hexadecimal text in the CBOR too, as is every
+`value` of `body.fields`.
+
+Each kind has two records, `<kind>:<what>:full` and `<kind>:<what>:bare`,
+where `<what>` is the body's `action` in 1200–1203 and its `event` in
+1204–1211:
+
+- `full` has every optional field the kind, or that `event`, uses, and
+  every optional field of the header.
+  - `submitter_image` is present for `od_group_set`,
+    `btm_launch_item_add` and `tcc_modify`. The other events have none: it
+    is there only when a system daemon emitted the event for the principal
+    process.
+  - 1211 never has a `process_key` in its header, and its `process` has
+    only `process_id` and `image`.
+  - `od_group_set` repeats `member_name`; both the order and the repeats
+    are to be kept.
+  - `connect` shows every field at once, so it carries `remote_hostname`
+    beside `dns_query`.
+- `bare` has none of them, in the header or the body: the body is `action`
+  alone, `action` and `flow_id` in 1203, and `event` alone in 1204–1211.
+  A body whose fields a customer excluded still decodes.
+
+A case of `type` `process_key` makes a process key. `value` has
+`boot_uuid`, the boot session UUID (`kern.bootsessionuuid`), `pid` and
+`pidversion`; `process_key` is the resulting key's 24 bytes in standard
+base64: the UUID's 16 bytes in the order written, then `pid` and
+`pidversion` as 4 bytes each, big-endian. A header carries it as
+`{"os": "macos", "value": <the 24 bytes>}`, and the body's
+`previous_process_key`, `parent_process_key` and
+`responsible_process_key` as the 24 bytes alone. The cases are the key of
+the `full` records' headers, one whose every byte differs, and the
+smallest and largest `pid` and `pidversion`.
 
 ## Shell handshake and frames
 

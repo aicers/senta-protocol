@@ -15,7 +15,8 @@ const HASH_CONTEXT: &[u8] = b"clumit-endpoint";
 /// The number of hexadecimal digits in a Linux machine-id.
 const MACHINE_ID_DIGITS: usize = 32;
 
-/// The lengths of the hyphen-separated groups of a Windows MachineGuid.
+/// The lengths of the hyphen-separated groups of a Windows MachineGuid and
+/// a macOS IOPlatformUUID.
 const GUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
 
 /// The number of bytes a machine identifier stands for.
@@ -34,18 +35,22 @@ const MACHINE_ID_BYTES: usize = 16;
 /// a lowercase hyphenated UUID string,
 /// `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, and `smbios_serial` the SMBIOS
 /// system serial number exactly as read.
+///
+/// A macOS endpoint leaves `smbios_uuid` empty, and `smbios_serial` is its
+/// `IOPlatformSerialNumber`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Hardware {
     /// The hash of the machine identifier, from [`machine_id_hash`].
     #[serde(with = "cbor::bytes")]
     pub machine_id_hash: [u8; 32],
     /// The SMBIOS system UUID, which the sender writes as a lowercase
-    /// hyphenated UUID string, `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`. Not
-    /// checked on receipt.
+    /// hyphenated UUID string, `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`. Empty
+    /// on macOS. Not checked on receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smbios_uuid: Option<String>,
-    /// The SMBIOS system serial number, which the sender writes exactly as
-    /// read. Not checked on receipt.
+    /// The SMBIOS system serial number, or on macOS the
+    /// `IOPlatformSerialNumber`, which the sender writes exactly as read.
+    /// Not checked on receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smbios_serial: Option<String>,
 }
@@ -64,6 +69,10 @@ pub enum MachineId<'a> {
     /// order written, as RFC 4122 lays out a UUID, not the little-endian
     /// field order of the Windows `GUID` structure.
     Windows(&'a str),
+    /// A macOS IOPlatformUUID: hexadecimal digits of either case in groups
+    /// of 8, 4, 4, 4 and 12 joined by hyphens, with nothing around them;
+    /// braces are refused. Its bytes are the digits in the order written.
+    Macos(&'a str),
 }
 
 /// A machine identifier that does not follow the format of its kind.
@@ -75,6 +84,8 @@ pub enum InvalidMachineId {
     /// The Windows MachineGuid is not in the `8-4-4-4-12` form, optionally
     /// enclosed in braces.
     Windows,
+    /// The macOS IOPlatformUUID is not in the `8-4-4-4-12` form.
+    Macos,
 }
 
 impl fmt::Display for InvalidMachineId {
@@ -84,6 +95,7 @@ impl fmt::Display for InvalidMachineId {
             Self::Windows => {
                 "the Windows MachineGuid is not in the 8-4-4-4-12 form, optionally in braces"
             }
+            Self::Macos => "the macOS IOPlatformUUID is not in the 8-4-4-4-12 form",
         })
     }
 }
@@ -123,6 +135,7 @@ pub fn machine_id_hash(
     let key = match machine_id {
         MachineId::Linux(text) => parse_linux(text).ok_or(InvalidMachineId::Linux)?,
         MachineId::Windows(text) => parse_windows(text).ok_or(InvalidMachineId::Windows)?,
+        MachineId::Macos(text) => parse_uuid(text).ok_or(InvalidMachineId::Macos)?,
     };
     let mut mac = Hmac::<Sha256>::new_from_slice(&key).expect("HMAC accepts a key of any length");
     mac.update(HASH_CONTEXT);
@@ -147,8 +160,14 @@ fn parse_windows(text: &str) -> Option<[u8; MACHINE_ID_BYTES]> {
         (None, None) => text,
         _ => return None,
     };
+    parse_uuid(inner)
+}
+
+/// Reads hexadecimal digits in the `8-4-4-4-12` form as their 16 bytes, in
+/// the order written.
+fn parse_uuid(text: &str) -> Option<[u8; MACHINE_ID_BYTES]> {
     let mut out = [0; MACHINE_ID_BYTES];
-    let mut groups = inner.split('-');
+    let mut groups = text.split('-');
     let mut written = 0;
     for len in GUID_GROUPS {
         let group = groups.next()?;

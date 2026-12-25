@@ -66,6 +66,7 @@ pub mod host_state;
 pub mod ip;
 pub mod kind;
 pub mod logs;
+pub mod macos;
 mod net_state;
 mod receiver;
 mod record;

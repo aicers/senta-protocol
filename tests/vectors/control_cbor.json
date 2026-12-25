@@ -895,6 +895,252 @@
       "cbor": "qGhlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4GhbnZlcmRpY3RfcGF1c2Vko2RraW5kAWRmcm9tGxiGwOZ/SQAAYnRvGxiGwPR3kFgAaXJ1bGVfcGFja6hwdmVyaWZpZWRfdmVyc2lvbgNvYXBwbGllZF92ZXJzaW9uAmtwYWNrX3NoYTI1NlggBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwdqcnVsZV9jb3VudBkPoG1jb21waWxlX2Vycm9ybGludmFsaWQgcnVsZXNzdW1tYXJpemVkX3ZlcmRpY3RzGHt0dW5kZXRlcm1pbmVkX3JlY29yZHMEbHBhdXNlZF9raW5kc4IBGQPp"
     },
     {
+      "name": "status_report:macos_with_versions",
+      "description": "A macOS endpoint with every approval and both extension versions; sysmon is none, audit_policy off, and the hardware has a serial number but no smbios_uuid.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "macos",
+            "version": "15.5"
+          },
+          "key_storage": "secure_enclave",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [],
+        "collection": {
+          "collection_mode": "extended",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off",
+          "macos": {
+            "es_extension": "approved",
+            "full_disk_access": "approved",
+            "content_filter": "approved",
+            "es_extension_version": "1.0.0",
+            "content_filter_version": "7",
+            "es_dropped": 12,
+            "link_dropped": 3
+          }
+        },
+        "transport": {
+          "entries": [],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "G7CIrovweKiw0FjzW96SFn05GvqsKtCcM9qCKmm7Zy8=",
+          "smbios_serial": "C02XK0ABJGH5"
+        },
+        "problems": []
+      },
+      "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZW1hY29zZ3ZlcnNpb25kMTUuNWtrZXlfc3RvcmFnZW5zZWN1cmVfZW5jbGF2ZWZrZXlzZXSibnJlY292ZXJ5X2Vwb2NoAW5rZXlzZXRfdmVyc2lvbgJ0cmVjb3Zlcnlfa2V5X3ZlcnNpb24BaWRvY3VtZW50c4BqY29sbGVjdGlvbqRvY29sbGVjdGlvbl9tb2RlaGV4dGVuZGVkZnN5c21vbqFlc3RhdGVkbm9uZWxhdWRpdF9wb2xpY3ljb2ZmZW1hY29zp2xlc19leHRlbnNpb25oYXBwcm92ZWRwZnVsbF9kaXNrX2FjY2Vzc2hhcHByb3ZlZG5jb250ZW50X2ZpbHRlcmhhcHByb3ZlZHRlc19leHRlbnNpb25fdmVyc2lvbmUxLjAuMHZjb250ZW50X2ZpbHRlcl92ZXJzaW9uYTdqZXNfZHJvcHBlZAxsbGlua19kcm9wcGVkA2l0cmFuc3BvcnSlZ2VudHJpZXOAcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaJvbWFjaGluZV9pZF9oYXNoWCAbsIiui/B4qLDQWPNb3pIWfTka+qwq0Jwz2oIqabtnL21zbWJpb3Nfc2VyaWFsbEMwMlhLMEFCSkdINWhwcm9ibGVtc4A="
+    },
+    {
+      "name": "status_report:macos_without_versions",
+      "description": "A macOS endpoint with a pending and a revoked approval and neither extension version.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "macos",
+            "version": "15.5"
+          },
+          "key_storage": "secure_enclave",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [],
+        "collection": {
+          "collection_mode": "extended",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off",
+          "macos": {
+            "es_extension": "pending",
+            "full_disk_access": "revoked",
+            "content_filter": "approved",
+            "es_dropped": 0,
+            "link_dropped": 0
+          }
+        },
+        "transport": {
+          "entries": [],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "G7CIrovweKiw0FjzW96SFn05GvqsKtCcM9qCKmm7Zy8=",
+          "smbios_serial": "C02XK0ABJGH5"
+        },
+        "problems": []
+      },
+      "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZW1hY29zZ3ZlcnNpb25kMTUuNWtrZXlfc3RvcmFnZW5zZWN1cmVfZW5jbGF2ZWZrZXlzZXSibnJlY292ZXJ5X2Vwb2NoAW5rZXlzZXRfdmVyc2lvbgJ0cmVjb3Zlcnlfa2V5X3ZlcnNpb24BaWRvY3VtZW50c4BqY29sbGVjdGlvbqRvY29sbGVjdGlvbl9tb2RlaGV4dGVuZGVkZnN5c21vbqFlc3RhdGVkbm9uZWxhdWRpdF9wb2xpY3ljb2ZmZW1hY29zpWxlc19leHRlbnNpb25ncGVuZGluZ3BmdWxsX2Rpc2tfYWNjZXNzZ3Jldm9rZWRuY29udGVudF9maWx0ZXJoYXBwcm92ZWRqZXNfZHJvcHBlZABsbGlua19kcm9wcGVkAGl0cmFuc3BvcnSlZ2VudHJpZXOAcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaJvbWFjaGluZV9pZF9oYXNoWCAbsIiui/B4qLDQWPNb3pIWfTka+qwq0Jwz2oIqabtnL21zbWJpb3Nfc2VyaWFsbEMwMlhLMEFCSkdINWhwcm9ibGVtc4A="
+    },
+    {
+      "name": "status_report:macos_unknown_approval",
+      "description": "A macOS approval tag this crate does not know, read as Other.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "macos",
+            "version": "15.5"
+          },
+          "key_storage": "secure_enclave",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [],
+        "collection": {
+          "collection_mode": "extended",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off",
+          "macos": {
+            "es_extension": "approved",
+            "full_disk_access": "approved",
+            "content_filter": "deferred",
+            "es_extension_version": "1.0.0",
+            "content_filter_version": "7",
+            "es_dropped": 12,
+            "link_dropped": 3
+          }
+        },
+        "transport": {
+          "entries": [],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "G7CIrovweKiw0FjzW96SFn05GvqsKtCcM9qCKmm7Zy8=",
+          "smbios_serial": "C02XK0ABJGH5"
+        },
+        "problems": []
+      },
+      "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZW1hY29zZ3ZlcnNpb25kMTUuNWtrZXlfc3RvcmFnZW5zZWN1cmVfZW5jbGF2ZWZrZXlzZXSibnJlY292ZXJ5X2Vwb2NoAW5rZXlzZXRfdmVyc2lvbgJ0cmVjb3Zlcnlfa2V5X3ZlcnNpb24BaWRvY3VtZW50c4BqY29sbGVjdGlvbqRvY29sbGVjdGlvbl9tb2RlaGV4dGVuZGVkZnN5c21vbqFlc3RhdGVkbm9uZWxhdWRpdF9wb2xpY3ljb2ZmZW1hY29zp2xlc19leHRlbnNpb25oYXBwcm92ZWRwZnVsbF9kaXNrX2FjY2Vzc2hhcHByb3ZlZG5jb250ZW50X2ZpbHRlcmhkZWZlcnJlZHRlc19leHRlbnNpb25fdmVyc2lvbmUxLjAuMHZjb250ZW50X2ZpbHRlcl92ZXJzaW9uYTdqZXNfZHJvcHBlZAxsbGlua19kcm9wcGVkA2l0cmFuc3BvcnSlZ2VudHJpZXOAcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaJvbWFjaGluZV9pZF9oYXNoWCAbsIiui/B4qLDQWPNb3pIWfTka+qwq0Jwz2oIqabtnL21zbWJpb3Nfc2VyaWFsbEMwMlhLMEFCSkdINWhwcm9ibGVtc4A="
+    },
+    {
+      "name": "status_report:macos_problems",
+      "description": "macos_approval_missing and macos_extension_outdated with each known target and an unknown one.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "macos",
+            "version": "15.5"
+          },
+          "key_storage": "secure_enclave",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [],
+        "collection": {
+          "collection_mode": "extended",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off",
+          "macos": {
+            "es_extension": "approved",
+            "full_disk_access": "approved",
+            "content_filter": "approved",
+            "es_extension_version": "1.0.0",
+            "content_filter_version": "7",
+            "es_dropped": 12,
+            "link_dropped": 3
+          }
+        },
+        "transport": {
+          "entries": [],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "G7CIrovweKiw0FjzW96SFn05GvqsKtCcM9qCKmm7Zy8=",
+          "smbios_serial": "C02XK0ABJGH5"
+        },
+        "problems": [
+          {
+            "macos_approval_missing": {
+              "target": "es_extension"
+            }
+          },
+          {
+            "macos_approval_missing": {
+              "target": "full_disk_access"
+            }
+          },
+          {
+            "macos_approval_missing": {
+              "target": "content_filter"
+            }
+          },
+          {
+            "macos_approval_missing": {
+              "target": "future_target"
+            }
+          },
+          {
+            "macos_extension_outdated": {
+              "target": "es_extension"
+            }
+          },
+          {
+            "macos_extension_outdated": {
+              "target": "content_filter"
+            }
+          },
+          {
+            "macos_extension_outdated": {
+              "target": "future_target"
+            }
+          }
+        ]
+      },
+      "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZW1hY29zZ3ZlcnNpb25kMTUuNWtrZXlfc3RvcmFnZW5zZWN1cmVfZW5jbGF2ZWZrZXlzZXSibnJlY292ZXJ5X2Vwb2NoAW5rZXlzZXRfdmVyc2lvbgJ0cmVjb3Zlcnlfa2V5X3ZlcnNpb24BaWRvY3VtZW50c4BqY29sbGVjdGlvbqRvY29sbGVjdGlvbl9tb2RlaGV4dGVuZGVkZnN5c21vbqFlc3RhdGVkbm9uZWxhdWRpdF9wb2xpY3ljb2ZmZW1hY29zp2xlc19leHRlbnNpb25oYXBwcm92ZWRwZnVsbF9kaXNrX2FjY2Vzc2hhcHByb3ZlZG5jb250ZW50X2ZpbHRlcmhhcHByb3ZlZHRlc19leHRlbnNpb25fdmVyc2lvbmUxLjAuMHZjb250ZW50X2ZpbHRlcl92ZXJzaW9uYTdqZXNfZHJvcHBlZAxsbGlua19kcm9wcGVkA2l0cmFuc3BvcnSlZ2VudHJpZXOAcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaJvbWFjaGluZV9pZF9oYXNoWCAbsIiui/B4qLDQWPNb3pIWfTka+qwq0Jwz2oIqabtnL21zbWJpb3Nfc2VyaWFsbEMwMlhLMEFCSkdINWhwcm9ibGVtc4ehdm1hY29zX2FwcHJvdmFsX21pc3NpbmehZnRhcmdldGxlc19leHRlbnNpb26hdm1hY29zX2FwcHJvdmFsX21pc3NpbmehZnRhcmdldHBmdWxsX2Rpc2tfYWNjZXNzoXZtYWNvc19hcHByb3ZhbF9taXNzaW5noWZ0YXJnZXRuY29udGVudF9maWx0ZXKhdm1hY29zX2FwcHJvdmFsX21pc3NpbmehZnRhcmdldG1mdXR1cmVfdGFyZ2V0oXgYbWFjb3NfZXh0ZW5zaW9uX291dGRhdGVkoWZ0YXJnZXRsZXNfZXh0ZW5zaW9uoXgYbWFjb3NfZXh0ZW5zaW9uX291dGRhdGVkoWZ0YXJnZXRuY29udGVudF9maWx0ZXKheBhtYWNvc19leHRlbnNpb25fb3V0ZGF0ZWShZnRhcmdldG1mdXR1cmVfdGFyZ2V0"
+    },
+    {
       "name": "command_result:open_shell",
       "description": "A kind-specific output map embedded directly in the command result.",
       "type": "command_result",

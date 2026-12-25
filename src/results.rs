@@ -166,7 +166,9 @@ pub enum CommandResultKind {
         /// does not know. The codes are these.
         ///
         /// - Every kind (RFC 0033): `responder_unavailable`, `interrupted`,
-        ///   `superseded`, `timeout`, `internal`.
+        ///   `superseded`, `timeout`, `internal`, `unsupported_os`. A macOS
+        ///   endpoint ends every command but `diagnose` with
+        ///   `unsupported_os`.
         /// - `isolate`: `firewall_error`, `no_entry_address`, `lost_control`.
         /// - `release_isolation`: `firewall_error`.
         /// - `kill_process`: `not_found`, `mismatch`, `protected_process`,
@@ -183,7 +185,7 @@ pub enum CommandResultKind {
         ///   `insufficient_space`, `busy`, `evidence_exists`.
         /// - `collect_triage`: `insufficient_space`, `busy`,
         ///   `evidence_exists`.
-        /// - `collect_memory`: `unsupported_os`, `too_large`,
+        /// - `collect_memory`: `too_large`,
         ///   `memory_unavailable` (followed by `: <the last line AVML
         ///   wrote>`), `insufficient_space`, `busy`, `evidence_exists`.
         /// - `cancel_evidence`: only the codes common to the evidence kinds.
@@ -191,7 +193,7 @@ pub enum CommandResultKind {
         ///   `store_unpinned`, `store_unreachable`, `store_rejected`
         ///   (followed by `: <HTTP status>`), `url_expired`.
         /// - `run_script`: `interpreter_missing`, `queue_expired`, as well as the codes of every kind.
-        /// - `open_shell`: `unsupported_os`, `session_busy`, `interpreter_missing`, as well as the codes of every kind.
+        /// - `open_shell`: `session_busy`, `interpreter_missing`, as well as the codes of every kind.
         /// - `run_query`: `sql_error` (followed by `: <the SQLite message>`), `denied` (followed by `: <what was denied>`), `constraint_required` (followed by `: <the table>`), `memory_limit`, `busy`, `queue_expired`, as well as the codes of every kind.
         ///
         /// Codes with a suffix use `<code>: <description>`. Query `busy` means
