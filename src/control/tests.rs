@@ -1460,6 +1460,27 @@ fn unit_enums_round_trip_by_their_tags() {
         (MacosApproval::Approved, text("approved")),
         (MacosApproval::Revoked, text("revoked")),
     ]);
+    assert_shapes(vec![
+        (ResponderFullDiskAccess::Pending, text("pending")),
+        (ResponderFullDiskAccess::Approved, text("approved")),
+        (ResponderFullDiskAccess::Partial, text("partial")),
+        (ResponderFullDiskAccess::Revoked, text("revoked")),
+    ]);
+    assert_shapes(vec![
+        (CommandReadiness::Ready, text("ready")),
+        (CommandReadiness::Limited, text("limited")),
+        (CommandReadiness::Blocked, text("blocked")),
+    ]);
+    assert_shapes(vec![
+        (MissingRequirement::ContentFilter, text("content_filter")),
+        (MissingRequirement::FilterOutdated, text("filter_outdated")),
+        (
+            MissingRequirement::ResponderFullDiskAccess,
+            text("responder_full_disk_access"),
+        ),
+        (MissingRequirement::Es, text("es")),
+        (MissingRequirement::Responder, text("responder")),
+    ]);
 }
 
 #[test]
@@ -1658,6 +1679,21 @@ fn tag_rules_hold_for_every_enum() {
         &[],
     );
     assert_tag_rules(
+        ResponderFullDiskAccess::Other,
+        Some(("partial", ResponderFullDiskAccess::Partial)),
+        &[],
+    );
+    assert_tag_rules(
+        CommandReadiness::Other,
+        Some(("limited", CommandReadiness::Limited)),
+        &[],
+    );
+    assert_tag_rules(
+        MissingRequirement::Other,
+        Some(("es", MissingRequirement::Es)),
+        &[],
+    );
+    assert_tag_rules(
         DocumentSlotState::Other,
         Some(("pending_off_target", DocumentSlotState::PendingOffTarget)),
         &["halted"],
@@ -1675,6 +1711,7 @@ fn tag_rules_hold_for_every_enum() {
             "unknown_kid",
             "tamper_repaired",
             "maintenance_mode",
+            "quarantine_recovery_blocked",
             "macos_approval_missing",
             "macos_extension_outdated",
         ],
@@ -1727,6 +1764,14 @@ fn collection_depth_problem_fields_are_required_and_typed() {
             text("future_target"),
             Problem::MacosExtensionOutdated {
                 target: "future_target".into(),
+            },
+        ),
+        (
+            "quarantine_recovery_blocked",
+            "path",
+            text("/Users/kim/Library/Mail/example"),
+            Problem::QuarantineRecoveryBlocked {
+                path: "/Users/kim/Library/Mail/example".into(),
             },
         ),
         (
@@ -2319,6 +2364,7 @@ fn command_results_accept_exactly_one_mib_of_output_and_reject_oversized_wire_ma
 fn command_output_is_an_embedded_map_on_done_and_failed_and_bounded_on_decode() {
     let output = CommandOutput::encode(&RestoreFileOutput {
         path: "/tmp/example".into(),
+        dropped_attributes: None,
     })
     .unwrap();
     for result in [
@@ -2383,6 +2429,7 @@ fn response_status_and_addresses_round_trip_with_forward_compatible_isolation() 
             applied: false,
             last_error: Some("apply failed".into()),
             quarantined_files: u64::MAX,
+            commands: None,
         });
         report.addresses = vec![
             "192.0.2.1".parse().unwrap(),
@@ -2816,6 +2863,7 @@ fn macos_collection() -> MacosCollectionStatus {
         content_filter_version: Some("7".to_owned()),
         es_dropped: u64::MAX,
         link_dropped: 3,
+        responder_full_disk_access: None,
     }
 }
 
@@ -2914,4 +2962,260 @@ fn macos_problems_round_trip_with_known_and_unknown_targets() {
             ),
         ]);
     }
+}
+
+#[test]
+fn quarantine_recovery_blocked_round_trips_with_its_path() {
+    let path = "/Users/kim/Library/Mail/첨부.dmg";
+    assert_shapes(vec![(
+        Problem::QuarantineRecoveryBlocked {
+            path: path.to_owned(),
+        },
+        map(vec![(
+            "quarantine_recovery_blocked",
+            map(vec![("path", text(path))]),
+        )]),
+    )]);
+}
+
+#[test]
+fn responder_full_disk_access_round_trips_and_is_left_out_when_absent() {
+    let mut report = empty_report();
+    report.collection.macos = Some(macos_collection());
+    // The map without the field is pinned by
+    // `macos_collection_status_round_trips_and_is_left_out_when_absent`.
+    let mut without = typed_round_trip(&report, getter!(StatusReport));
+    let path = ["collection", "macos"];
+    let key = "responder_full_disk_access";
+    assert!(!has_key(at(&mut without, &path), key));
+    set_key(at(&mut without, &path), key, Value::Null);
+    let ControlMessage::StatusReport(null) = decode_body("status_report", &without).unwrap() else {
+        panic!("expected a status_report");
+    };
+    assert_eq!(null, report);
+
+    for (value, tag) in [
+        (ResponderFullDiskAccess::Pending, "pending"),
+        (ResponderFullDiskAccess::Approved, "approved"),
+        (ResponderFullDiskAccess::Partial, "partial"),
+        (ResponderFullDiskAccess::Revoked, "revoked"),
+        (
+            ResponderFullDiskAccess::Other("deferred".to_owned()),
+            "deferred",
+        ),
+    ] {
+        let macos = report.collection.macos.as_mut().unwrap();
+        macos.responder_full_disk_access = Some(value);
+        let mut with = typed_round_trip(&report, getter!(StatusReport));
+        let macos = at(&mut with, &path);
+        assert_eq!(*at(macos, &[key]), text(tag));
+        // The ES extension's approval stays a field of its own.
+        assert_eq!(*at(macos, &["full_disk_access"]), text("revoked"));
+    }
+}
+
+// --- the commands a macOS endpoint can carry out ---------------------------
+
+fn available(
+    kind: &str,
+    state: CommandReadiness,
+    missing: &[MissingRequirement],
+) -> CommandAvailability {
+    CommandAvailability {
+        kind: kind.to_owned(),
+        state,
+        missing: missing.to_vec(),
+    }
+}
+
+/// A report whose response subsystem lists `commands`.
+fn report_with_commands(commands: Option<Vec<CommandAvailability>>) -> StatusReport {
+    let mut report = empty_report();
+    report.response = Some(ResponseStatus {
+        isolation: IsolationState::None,
+        applied: true,
+        last_error: None,
+        quarantined_files: 0,
+        commands,
+    });
+    report
+}
+
+/// The CBOR of a `commands` entry.
+fn command_entry(kind: &str, state: &str, missing: &[&str]) -> Value {
+    map(vec![
+        ("kind", text(kind)),
+        ("state", text(state)),
+        (
+            "missing",
+            Value::Array(missing.iter().copied().map(text).collect()),
+        ),
+    ])
+}
+
+/// The CBOR of a report whose `commands` is `commands`.
+fn body_with_commands(commands: Value) -> Value {
+    let mut body = body_of(&report_with_commands(None).into());
+    set_key(at(&mut body, &["response"]), "commands", commands);
+    body
+}
+
+fn decoded_commands(body: &Value) -> Option<Vec<CommandAvailability>> {
+    let ControlMessage::StatusReport(report) = decode_body("status_report", body).unwrap() else {
+        panic!("expected a status_report");
+    };
+    report.response.unwrap().commands
+}
+
+#[test]
+fn a_response_status_without_commands_keeps_its_bytes() {
+    let mut body = typed_round_trip(&report_with_commands(None), getter!(StatusReport));
+    assert_eq!(
+        *at(&mut body, &["response"]),
+        map(vec![
+            ("isolation", text("none")),
+            ("applied", Value::Bool(true)),
+            ("quarantined_files", Value::from(0)),
+        ])
+    );
+    assert_eq!(decoded_commands(&body), None);
+    assert_eq!(decoded_commands(&body_with_commands(Value::Null)), None);
+}
+
+#[test]
+fn no_commands_and_an_empty_list_stay_apart() {
+    let empty = report_with_commands(Some(Vec::new()));
+    assert_ne!(empty, report_with_commands(None));
+    let mut body = typed_round_trip(&empty, getter!(StatusReport));
+    assert_eq!(
+        *at(&mut body, &["response", "commands"]),
+        Value::Array(Vec::new())
+    );
+    assert_eq!(decoded_commands(&body), Some(Vec::new()));
+}
+
+#[test]
+fn commands_round_trip_with_known_and_unknown_values() {
+    let report = report_with_commands(Some(vec![
+        available(
+            "isolate",
+            CommandReadiness::Blocked,
+            &[
+                MissingRequirement::ContentFilter,
+                MissingRequirement::FilterOutdated,
+            ],
+        ),
+        available("release_isolation", CommandReadiness::Ready, &[]),
+        available(
+            "run_script",
+            CommandReadiness::Limited,
+            &[
+                MissingRequirement::ResponderFullDiskAccess,
+                MissingRequirement::Es,
+                MissingRequirement::Responder,
+            ],
+        ),
+        available(
+            "future_command",
+            CommandReadiness::Other("degraded".to_owned()),
+            &[
+                MissingRequirement::Es,
+                MissingRequirement::Other("location".to_owned()),
+            ],
+        ),
+    ]));
+    let mut body = typed_round_trip(&report, getter!(StatusReport));
+    assert_eq!(
+        *at(&mut body, &["response", "commands"]),
+        Value::Array(vec![
+            command_entry("isolate", "blocked", &["content_filter", "filter_outdated"]),
+            command_entry("release_isolation", "ready", &[]),
+            command_entry(
+                "run_script",
+                "limited",
+                &["responder_full_disk_access", "es", "responder"]
+            ),
+            command_entry("future_command", "degraded", &["es", "location"]),
+        ])
+    );
+}
+
+#[test]
+fn commands_that_depart_from_the_senders_rules_are_not_refused() {
+    // `state` against `missing`, one kind twice, the kinds never listed,
+    // and one requirement twice.
+    let commands = vec![
+        available(
+            "isolate",
+            CommandReadiness::Ready,
+            &[MissingRequirement::Es],
+        ),
+        available("isolate", CommandReadiness::Blocked, &[]),
+        available("collect_memory", CommandReadiness::Ready, &[]),
+        available("diagnose", CommandReadiness::Limited, &[]),
+        available(
+            "",
+            CommandReadiness::Limited,
+            &[MissingRequirement::Es, MissingRequirement::Es],
+        ),
+    ];
+    typed_round_trip(&report_with_commands(Some(commands)), getter!(StatusReport));
+    // A Windows endpoint's report that carries the field reads too.
+    let mut report = report_with_commands(Some(Vec::new()));
+    report.endpoint.os = os();
+    typed_round_trip(&report, getter!(StatusReport));
+}
+
+#[test]
+fn a_commands_entry_needs_its_three_fields() {
+    let entry = command_entry("isolate", "blocked", &["content_filter"]);
+    let body = |entry: Value| body_with_commands(Value::Array(vec![entry]));
+    let expected = available(
+        "isolate",
+        CommandReadiness::Blocked,
+        &[MissingRequirement::ContentFilter],
+    );
+    let mut extended = entry.clone();
+    set_key(&mut extended, "future", Value::Bool(true));
+    for good in [entry.clone(), extended] {
+        assert_eq!(decoded_commands(&body(good)), Some(vec![expected.clone()]));
+    }
+    for key in ["kind", "state", "missing"] {
+        let mut without = entry.clone();
+        remove_key(&mut without, key);
+        assert_eq!(
+            body_error("status_report", &body(without)),
+            DecodeErrorKind::Invalid,
+            "without {key}"
+        );
+        for bad in [Value::Null, Value::from(1)] {
+            let mut mistyped = entry.clone();
+            set_key(&mut mistyped, key, bad);
+            assert_eq!(
+                body_error("status_report", &body(mistyped)),
+                DecodeErrorKind::Invalid,
+                "mistyped {key}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_change_in_a_commands_state_alone_sends_at_once() {
+    let report = |state| {
+        report_with_commands(Some(vec![
+            available("isolate", state, &[MissingRequirement::ContentFilter]),
+            available("release_isolation", CommandReadiness::Ready, &[]),
+        ]))
+    };
+    let sent = report(CommandReadiness::Limited);
+    let sent_at = Duration::from_secs(1_000);
+    let now = sent_at + Duration::from_secs(1);
+    let last = Some((sent_at, &sent));
+    assert!(!should_send_status_report(last, now, &sent));
+    assert!(should_send_status_report(
+        last,
+        now,
+        &report(CommandReadiness::Blocked)
+    ));
 }

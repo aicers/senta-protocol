@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{
-    AuditPolicyState, DocumentSlotState, DocumentTarget, Hardware, KeyStorage, KeysetPosition,
-    MacosApproval, Problem, SysmonState,
+    AuditPolicyState, CommandReadiness, DocumentSlotState, DocumentTarget, Hardware, KeyStorage,
+    KeysetPosition, MacosApproval, MissingRequirement, Problem, ResponderFullDiskAccess,
+    SysmonState,
 };
 use crate::connection::{ClockOffset, cbor};
 use crate::host::{CollectionMode, OsInfo};
@@ -148,7 +149,8 @@ pub struct CollectionStatus {
 pub struct MacosCollectionStatus {
     /// The approval of the ES extension.
     pub es_extension: MacosApproval,
-    /// The approval of full disk access.
+    /// The approval of the ES extension's full disk access. The engine's is
+    /// `responder_full_disk_access`.
     pub full_disk_access: MacosApproval,
     /// The approval of the content filter.
     pub content_filter: MacosApproval,
@@ -163,6 +165,13 @@ pub struct MacosCollectionStatus {
     /// The number of events the two extensions could not pass to the daemon
     /// and dropped, added up.
     pub link_dropped: u64,
+    /// The full disk access of the engine, `senta-responder`, which carries
+    /// out response commands; none from an endpoint that does not report it.
+    ///
+    /// It is optional for the user to grant, so its absence raises no
+    /// [`Problem::MacosApprovalMissing`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub responder_full_disk_access: Option<ResponderFullDiskAccess>,
 }
 
 /// The state of Sysmon, in a [`StatusReport`].
@@ -256,6 +265,42 @@ pub struct ResponseStatus {
     pub last_error: Option<String>,
     /// The number of quarantined files.
     pub quarantined_files: u64,
+    /// The response commands the endpoint can carry out, and what each
+    /// lacks now.
+    ///
+    /// Only a macOS endpoint fills it, since there the commands that work
+    /// depend on what the user approved on each Mac. Windows and Linux
+    /// endpoints leave it out.
+    ///
+    /// No field and an empty list are different: without the field, the
+    /// endpoint runs a version that does not know it; with an empty list, a
+    /// version that has no response command it can carry out yet. A `kind`
+    /// not in the list is a command that version of senta cannot carry out.
+    /// Two are never listed: `collect_memory`, which macOS endpoints do not
+    /// do, and `diagnose`, which is not a response command and is always
+    /// accepted.
+    ///
+    /// A sender lists each `kind` once and always in the same order. A
+    /// receiver gives the order no meaning, and does not refuse a report
+    /// that departs from any of these rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commands: Option<Vec<CommandAvailability>>,
+}
+
+/// Whether the endpoint can carry out one kind of command now, in
+/// [`ResponseStatus::commands`].
+///
+/// All three fields are required. Decoding checks their types alone: a
+/// `state` that does not go with `missing` is not refused.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct CommandAvailability {
+    /// The name of the command kind, as a signed command's `kind` writes it
+    /// (`isolate`, `kill_process`); unknown names are preserved.
+    pub kind: String,
+    /// Whether it works now.
+    pub state: CommandReadiness,
+    /// What it lacks; empty when it lacks nothing.
+    pub missing: Vec<MissingRequirement>,
 }
 
 /// The endpoint's rule-pack state and verdict counters.

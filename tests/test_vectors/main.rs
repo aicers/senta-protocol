@@ -42,7 +42,10 @@ use std::path::PathBuf;
 
 use senta_protocol::auth::active_list::{EntryState, ListUpdate};
 use senta_protocol::connection::cbor;
-use senta_protocol::control::{EnrollRequest, Problem, StatusReport};
+use senta_protocol::control::{
+    CommandReadiness, EnrollRequest, MissingRequirement, Problem, ResponderFullDiskAccess,
+    StatusReport,
+};
 use senta_protocol::standing::SuspendReason;
 
 use crate::generate::{compare, generate, is_vector_file};
@@ -377,6 +380,7 @@ fn active_list_cases_decode_to_the_values_they_stand_for() {
 fn problem_variant(problem: &Problem) -> &'static str {
     match problem {
         Problem::QuarantineStagingLost { .. } => "quarantine_staging_lost",
+        Problem::QuarantineRecoveryBlocked { .. } => "quarantine_recovery_blocked",
         Problem::SignatureRejected { .. } => "signature_rejected",
         Problem::UnknownKid { .. } => "unknown_kid",
         Problem::KeysetGap => "keyset_gap",
@@ -410,6 +414,7 @@ fn cbor_cases_cover_every_problem_and_every_entry_state() {
         problems,
         BTreeSet::from([
             "quarantine_staging_lost",
+            "quarantine_recovery_blocked",
             "signature_rejected",
             "unknown_kid",
             "keyset_gap",
@@ -466,6 +471,65 @@ fn cbor_cases_cover_every_problem_and_every_entry_state() {
     }
     assert_eq!(full, every_state, "Full");
     assert_eq!(diff, every_state, "Diff");
+}
+
+#[test]
+fn cbor_cases_cover_every_command_readiness_and_engine_access() {
+    let reports = cbor_cases::status_reports();
+    let (mut states, mut missing) = (BTreeSet::new(), BTreeSet::new());
+    let commands = reports
+        .iter()
+        .find(|case| case.variant == "macos_commands")
+        .and_then(|case| case.value.response.as_ref()?.commands.as_ref())
+        .expect("macos_commands has commands");
+    for command in commands {
+        states.insert(match &command.state {
+            CommandReadiness::Ready => "ready",
+            CommandReadiness::Limited => "limited",
+            CommandReadiness::Blocked => "blocked",
+            other => panic!("an unexpected state {other:?}"),
+        });
+        for requirement in &command.missing {
+            missing.insert(match requirement {
+                MissingRequirement::ContentFilter => "content_filter",
+                MissingRequirement::FilterOutdated => "filter_outdated",
+                MissingRequirement::ResponderFullDiskAccess => "responder_full_disk_access",
+                MissingRequirement::Es => "es",
+                MissingRequirement::Responder => "responder",
+                other => panic!("an unexpected requirement {other:?}"),
+            });
+        }
+    }
+    assert_eq!(states, BTreeSet::from(["ready", "limited", "blocked"]));
+    assert_eq!(
+        missing,
+        BTreeSet::from([
+            "content_filter",
+            "filter_outdated",
+            "responder_full_disk_access",
+            "es",
+            "responder",
+        ])
+    );
+
+    let access: BTreeSet<&str> = reports
+        .iter()
+        .filter_map(|case| {
+            let macos = case.value.collection.macos.as_ref()?;
+            Some(match macos.responder_full_disk_access.as_ref()? {
+                ResponderFullDiskAccess::Pending => "pending",
+                ResponderFullDiskAccess::Approved => "approved",
+                ResponderFullDiskAccess::Partial => "partial",
+                ResponderFullDiskAccess::Revoked => "revoked",
+                ResponderFullDiskAccess::Other(_) => "other",
+                other => panic!("an unexpected access {other:?}"),
+            })
+        })
+        .collect();
+    assert_eq!(
+        access,
+        BTreeSet::from(["pending", "approved", "partial", "revoked", "other"])
+    );
 }
 
 #[test]
@@ -643,14 +707,23 @@ fn command_output_vectors_decode_as_their_kind() {
             "list_processes" => {
                 output.decode::<ListProcessesOutput>().unwrap();
             }
-            "kill_process" | "failed_with_output" => {
-                output.decode::<KillProcessOutput>().unwrap();
+            "kill_process" | "failed_with_output" | "kill_process_respawned" => {
+                let decoded = output.decode::<KillProcessOutput>().unwrap();
+                assert_eq!(
+                    decoded.respawned,
+                    (case.variant == "kill_process_respawned").then_some(true)
+                );
             }
             "quarantine_file" => {
                 output.decode::<QuarantineFileOutput>().unwrap();
             }
-            "restore_file" => {
-                output.decode::<RestoreFileOutput>().unwrap();
+            "restore_file" | "restore_file_dropped_attributes" => {
+                let decoded = output.decode::<RestoreFileOutput>().unwrap();
+                assert_eq!(
+                    decoded.dropped_attributes,
+                    (case.variant == "restore_file_dropped_attributes")
+                        .then(|| vec!["com.apple.macl".to_owned(), "UF_COMPRESSED".to_owned()])
+                );
             }
             "collect_triage" | "collect_memory" => {
                 // The statement it carries verifies, and states the same
@@ -686,11 +759,15 @@ fn command_output_vectors_decode_as_their_kind() {
             | "upload_evidence_failed_before_any_part" => {
                 output.decode::<UploadEvidenceOutput>().unwrap();
             }
-            "run_script" | "run_script_timeout" => {
+            "run_script" | "run_script_timeout" | "run_script_left_running" => {
                 let decoded = output.decode::<RunScriptOutput>().unwrap();
                 assert_eq!(
                     decoded.exit_code,
-                    (case.variant == "run_script").then_some(0)
+                    (case.variant != "run_script_timeout").then_some(0)
+                );
+                assert_eq!(
+                    decoded.left_running,
+                    (case.variant == "run_script_left_running").then_some(2)
                 );
             }
             "cancel_evidence" => {

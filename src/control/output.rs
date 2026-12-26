@@ -53,6 +53,7 @@ pub const OUTPUT_LIMIT: usize = 1_048_576;
 ///
 /// let output = CommandOutput::encode(&RestoreFileOutput {
 ///     path: "/tmp/restored".into(),
+///     dropped_attributes: None,
 /// })?;
 /// // Choose this type from the original command's kind.
 /// let restored: RestoreFileOutput = output.decode()?;
@@ -372,7 +373,10 @@ pub struct ProcessRow {
     pub pid: u32,
     /// The parent process id.
     pub ppid: u32,
-    /// The Sysmon ProcessGuid bytes.
+    /// The process key: the Sysmon ProcessGuid bytes, or on macOS the 24
+    /// bytes that `senta_protocol::telemetry::macos::macos_process_key`
+    /// makes, which are the boot session UUID (16 bytes), the pid (4 bytes)
+    /// and the pidversion (4 bytes), both integers big-endian.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -427,6 +431,10 @@ pub struct KillProcessOutput {
     pub skipped: Vec<SkippedProcess>,
     /// Whether the target had already exited.
     pub already: bool,
+    /// Whether launchd started a process of the same path again within five
+    /// seconds of the termination. A sender carries it only when true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub respawned: Option<bool>,
 }
 /// The output of `quarantine_file`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -445,6 +453,14 @@ pub struct QuarantineFileOutput {
 pub struct RestoreFileOutput {
     /// The restored path.
     pub path: String,
+    /// The names of the attributes the restoration could not put back: an
+    /// extended attribute by its own name (`com.apple.macl`), a file flag by
+    /// the name of its constant in `sys/stat.h` (`UF_COMPRESSED`).
+    ///
+    /// A receiver shows the names as they are, without interpreting them. A
+    /// sender leaves the field out when every attribute was put back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropped_attributes: Option<Vec<String>>,
 }
 
 /// A script output stream of at most [`MAX_SCRIPT_STREAM_BYTES`] UTF-8 bytes.
@@ -489,8 +505,8 @@ impl From<ScriptStream> for String {
 pub struct RunScriptOutput {
     /// The process exit code, absent for a timeout (null also reads as absent).
     ///
-    /// Windows uses the DWORD unchanged; Linux uses 0–255, including
-    /// 128 + signal number for a process killed by a signal.
+    /// Windows uses the DWORD unchanged; Linux and macOS use 0–255,
+    /// including 128 + signal number for a process killed by a signal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<u32>,
     /// The captured standard output.
@@ -507,6 +523,11 @@ pub struct RunScriptOutput {
     pub finished_at: OutputTimestamp,
     /// The elapsed duration in milliseconds.
     pub duration_ms: u64,
+    /// The number of processes the script left behind that could not be
+    /// terminated. It may be zero; without the field, the endpoint does not
+    /// report the number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_running: Option<u64>,
 }
 
 /// What a memory image's evidence output records of it, as the statement's
@@ -702,6 +723,7 @@ mod tests {
             // Clock corrections do not make an output invalid.
             finished_at: OutputTimestamp::new("2026-01-01T00:00:00Z".parse().unwrap()).unwrap(),
             duration_ms: u64::MAX,
+            left_running: None,
         }
     }
 
@@ -927,6 +949,7 @@ mod tests {
                 reason: "future_reason".into(),
             }],
             already: false,
+            respawned: None,
         });
         round_trip(QuarantineFileOutput {
             quarantine_id: QuarantineId::new(Uuid::nil()),
@@ -936,13 +959,120 @@ mod tests {
         });
         round_trip(RestoreFileOutput {
             path: "example".into(),
+            dropped_attributes: None,
         });
+    }
+
+    /// Checks that `base`, whose optional field `key` is empty, encodes to
+    /// exactly the map `legacy`, the one written before the field existed;
+    /// that this map, also with a null under `key`, reads as `base`; and that
+    /// each value of `filled` adds `key` alone, at the end, and comes back.
+    fn assert_added_field<T>(
+        base: &T,
+        legacy: Vec<(&str, Value)>,
+        key: &str,
+        filled: Vec<(T, Value)>,
+    ) where
+        T: Serialize + DeserializeOwned + PartialEq + fmt::Debug,
+    {
+        let legacy_bytes = cbor::to_vec(&map(legacy.clone())).unwrap();
+        assert_eq!(
+            CommandOutput::encode(base).unwrap().as_bytes(),
+            legacy_bytes
+        );
+        assert_eq!(&cbor::from_slice::<T>(&legacy_bytes).unwrap(), base);
+        let with = |value: Value| {
+            let mut entries = legacy.clone();
+            entries.push((key, value));
+            cbor::to_vec(&map(entries)).unwrap()
+        };
+        assert_eq!(&cbor::from_slice::<T>(&with(Value::Null)).unwrap(), base);
+        for (value, field) in filled {
+            let bytes = with(field);
+            let encoded = CommandOutput::encode(&value).unwrap();
+            assert_eq!(encoded.as_bytes(), bytes);
+            assert_eq!(encoded.decode::<T>().unwrap(), value);
+        }
+        assert!(cbor::from_slice::<T>(&with(Value::Text("mistyped".into()))).is_err());
+    }
+
+    #[test]
+    fn respawned_round_trips_and_is_left_out_when_absent() {
+        let output = |respawned| KillProcessOutput {
+            killed: Vec::new(),
+            skipped: Vec::new(),
+            already: true,
+            respawned,
+        };
+        assert_added_field(
+            &output(None),
+            vec![
+                ("killed", Value::Array(Vec::new())),
+                ("skipped", Value::Array(Vec::new())),
+                ("already", Value::Bool(true)),
+            ],
+            "respawned",
+            // A sender never carries false, but a receiver takes it.
+            [true, false]
+                .map(|value| (output(Some(value)), Value::Bool(value)))
+                .into(),
+        );
+    }
+
+    #[test]
+    fn dropped_attributes_round_trip_and_are_left_out_when_absent() {
+        let output = |names: Option<&[&str]>| RestoreFileOutput {
+            path: "example".into(),
+            dropped_attributes: names
+                .map(|names| names.iter().copied().map(str::to_owned).collect()),
+        };
+        let cases: [&[&str]; 2] = [&["com.apple.macl", "UF_COMPRESSED", "unknown"], &[]];
+        assert_added_field(
+            &output(None),
+            vec![("path", Value::Text("example".into()))],
+            "dropped_attributes",
+            cases
+                .map(|names| {
+                    let field = names.iter().map(|&name| name.into()).collect();
+                    (output(Some(names)), Value::Array(field))
+                })
+                .into(),
+        );
+    }
+
+    #[test]
+    fn left_running_round_trips_and_is_left_out_when_absent() {
+        let output = |left_running| RunScriptOutput {
+            left_running,
+            ..script_output(Some(137))
+        };
+        assert_added_field(
+            &output(None),
+            vec![
+                ("exit_code", Value::from(137)),
+                ("stdout", Value::Text("안녕 🌍".into())),
+                ("stderr", Value::Text(String::new())),
+                ("stdout_truncated", Value::Bool(false)),
+                ("stderr_truncated", Value::Bool(true)),
+                ("started_at", Value::Text("2026-01-01T00:01:00.000Z".into())),
+                (
+                    "finished_at",
+                    Value::Text("2026-01-01T00:00:00.000Z".into()),
+                ),
+                ("duration_ms", Value::from(u64::MAX)),
+            ],
+            "left_running",
+            [0, 2, u64::MAX]
+                .map(|count| (output(Some(count)), Value::from(count)))
+                .into(),
+        );
     }
 
     #[test]
     fn command_results_carry_outputs_with_unknown_keys_ciborium_cannot_hold() {
         let output = CommandOutput::encode(&RestoreFileOutput {
             path: "/tmp/example".into(),
+            dropped_attributes: None,
         })
         .unwrap();
         let message = CommandResult {

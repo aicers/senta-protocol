@@ -16,17 +16,18 @@ use senta_protocol::auth::jws::Typ;
 use senta_protocol::connection::{ClockOffset, cbor};
 use senta_protocol::control::{
     AllowEntry, AllowProtocol, AuditPolicyState, CancelEvidenceOutput, Cidr, ClockStatus,
-    CollectionStatus, CommandOutput, CommandResult, DocumentSlot, DocumentSlotState,
-    DocumentTarget, EndpointStatus, EnrollRequest, EnrollToken, EntryStatus, EvidenceFormat,
-    EvidenceId, EvidenceMemoryOutput, EvidenceOutput, EvidenceStateBefore, Hardware, InUseDocument,
-    IsolateOutput, IsolationState, KeyStorage, KeysetPosition, KillProcessOutput, KilledProcess,
-    ListProcessesOutput, MachineId, MacosApproval, MacosCollectionStatus, OpenShellOutput,
-    OutputHash, OutputTimestamp, PinnedIngress, Problem, ProcessRow, QuarantineFileOutput,
-    QuarantineId, QueryColumn, QueryColumnType, QueryValue, ReleaseIsolationOutput, ResponseStatus,
-    RestoreFileOutput, RunQueryOutput, RunScriptOutput, ScriptStream, ShellCloseReason,
-    ShellClosed, ShellClosedAck, ShellData, ShellDirection, ShellSessionId, SkippedProcess,
-    StatusReport, SysmonState, SysmonStatus, TransportStatus, UploadEvidenceOutput, UploadedPart,
-    machine_id_hash,
+    CollectionStatus, CommandAvailability, CommandOutput, CommandReadiness, CommandResult,
+    DocumentSlot, DocumentSlotState, DocumentTarget, EndpointStatus, EnrollRequest, EnrollToken,
+    EntryStatus, EvidenceFormat, EvidenceId, EvidenceMemoryOutput, EvidenceOutput,
+    EvidenceStateBefore, Hardware, InUseDocument, IsolateOutput, IsolationState, KeyStorage,
+    KeysetPosition, KillProcessOutput, KilledProcess, ListProcessesOutput, MachineId,
+    MacosApproval, MacosCollectionStatus, MissingRequirement, OpenShellOutput, OutputHash,
+    OutputTimestamp, PinnedIngress, Problem, ProcessRow, QuarantineFileOutput, QuarantineId,
+    QueryColumn, QueryColumnType, QueryValue, ReleaseIsolationOutput, ResponderFullDiskAccess,
+    ResponseStatus, RestoreFileOutput, RunQueryOutput, RunScriptOutput, ScriptStream,
+    ShellCloseReason, ShellClosed, ShellClosedAck, ShellData, ShellDirection, ShellSessionId,
+    SkippedProcess, StatusReport, SysmonState, SysmonStatus, TransportStatus, UploadEvidenceOutput,
+    UploadedPart, machine_id_hash,
 };
 use senta_protocol::host::{CollectionMode, OsFamily, OsInfo};
 use senta_protocol::results::{CommandResultKind, DocumentResult};
@@ -834,6 +835,7 @@ pub fn status_reports() -> Vec<StatusReportCase> {
             applied: false,
             last_error: Some("application failed".into()),
             quarantined_files: 3,
+            commands: None,
         });
         value.addresses = vec!["192.0.2.1".parse().unwrap(), "2001:db8::1".parse().unwrap()];
         reports.push(StatusReportCase {
@@ -908,6 +910,7 @@ fn macos_reports() -> Vec<StatusReportCase> {
         content_filter_version: Some("7".to_owned()),
         es_dropped: 12,
         link_dropped: 3,
+        responder_full_disk_access: None,
     };
     let without_versions = MacosCollectionStatus {
         es_extension: MacosApproval::Pending,
@@ -917,10 +920,25 @@ fn macos_reports() -> Vec<StatusReportCase> {
         content_filter_version: None,
         es_dropped: 0,
         link_dropped: 0,
+        responder_full_disk_access: None,
     };
     let unknown_approval = MacosCollectionStatus {
         content_filter: MacosApproval::Other("deferred".to_owned()),
         ..with_versions.clone()
+    };
+    let with_engine_access = |access| MacosCollectionStatus {
+        responder_full_disk_access: Some(access),
+        ..with_versions.clone()
+    };
+    let with_commands = |commands| StatusReport {
+        response: Some(ResponseStatus {
+            isolation: IsolationState::None,
+            applied: true,
+            last_error: None,
+            quarantined_files: 0,
+            commands: Some(commands),
+        }),
+        ..report(with_versions.clone(), Vec::new())
     };
     let missing = |target: &str| Problem::MacosApprovalMissing {
         target: target.to_owned(),
@@ -948,7 +966,7 @@ fn macos_reports() -> Vec<StatusReportCase> {
             variant: "macos_problems",
             description: "macos_approval_missing and macos_extension_outdated with each known target and an unknown one.",
             value: report(
-                with_versions,
+                with_versions.clone(),
                 vec![
                     missing("es_extension"),
                     missing("full_disk_access"),
@@ -960,6 +978,126 @@ fn macos_reports() -> Vec<StatusReportCase> {
                 ],
             ),
         },
+        StatusReportCase {
+            variant: "macos_commands",
+            description: "The response commands with every state and every missing requirement, put together to cover them, not as one Mac would report them.",
+            value: with_commands(every_command_readiness()),
+        },
+        StatusReportCase {
+            variant: "macos_commands_empty",
+            description: "An empty commands list: a version that knows the field and has no response command yet, unlike a report without the field.",
+            value: with_commands(Vec::new()),
+        },
+        StatusReportCase {
+            variant: "macos_commands_unknown_values",
+            description: "A command kind, a state and a missing requirement this crate does not know, each kept as it is.",
+            value: with_commands(vec![
+                command("future_command", CommandReadiness::Ready, &[]),
+                command(
+                    "isolate",
+                    CommandReadiness::Other("degraded".to_owned()),
+                    &[
+                        MissingRequirement::ContentFilter,
+                        MissingRequirement::Other("future_requirement".to_owned()),
+                    ],
+                ),
+            ]),
+        },
+        StatusReportCase {
+            variant: "macos_responder_full_disk_access_pending",
+            description: "The engine's full disk access never approved, while that of the ES extension is; no problem is raised.",
+            value: report(
+                with_engine_access(ResponderFullDiskAccess::Pending),
+                Vec::new(),
+            ),
+        },
+        StatusReportCase {
+            variant: "macos_responder_full_disk_access_approved",
+            description: "The engine's full disk access approved.",
+            value: report(
+                with_engine_access(ResponderFullDiskAccess::Approved),
+                Vec::new(),
+            ),
+        },
+        StatusReportCase {
+            variant: "macos_responder_full_disk_access_partial",
+            description: "The engine can open only some of the folders checked.",
+            value: report(
+                with_engine_access(ResponderFullDiskAccess::Partial),
+                Vec::new(),
+            ),
+        },
+        StatusReportCase {
+            variant: "macos_responder_full_disk_access_revoked",
+            description: "The engine's full disk access withdrawn after it was approved.",
+            value: report(
+                with_engine_access(ResponderFullDiskAccess::Revoked),
+                Vec::new(),
+            ),
+        },
+        StatusReportCase {
+            variant: "macos_responder_full_disk_access_unknown",
+            description: "An engine full disk access tag this crate does not know, read as Other.",
+            value: report(
+                with_engine_access(ResponderFullDiskAccess::Other("deferred".to_owned())),
+                Vec::new(),
+            ),
+        },
+        StatusReportCase {
+            variant: "quarantine_recovery_blocked",
+            description: "The cleanup after an interrupted quarantine that macOS prevents, by the original file path.",
+            value: report(
+                with_engine_access(ResponderFullDiskAccess::Revoked),
+                vec![Problem::QuarantineRecoveryBlocked {
+                    path: "/Users/kim/Library/Mail/example.dmg".to_owned(),
+                }],
+            ),
+        },
+    ]
+}
+
+fn command(
+    kind: &str,
+    state: CommandReadiness,
+    missing: &[MissingRequirement],
+) -> CommandAvailability {
+    CommandAvailability {
+        kind: kind.to_owned(),
+        state,
+        missing: missing.to_vec(),
+    }
+}
+
+/// Command entries with every known readiness and missing requirement.
+fn every_command_readiness() -> Vec<CommandAvailability> {
+    vec![
+        command(
+            "isolate",
+            CommandReadiness::Blocked,
+            &[
+                MissingRequirement::ContentFilter,
+                MissingRequirement::FilterOutdated,
+            ],
+        ),
+        command("release_isolation", CommandReadiness::Ready, &[]),
+        command(
+            "list_processes",
+            CommandReadiness::Blocked,
+            &[MissingRequirement::Responder],
+        ),
+        command(
+            "kill_process",
+            CommandReadiness::Limited,
+            &[MissingRequirement::Es],
+        ),
+        command(
+            "run_script",
+            CommandReadiness::Limited,
+            &[
+                MissingRequirement::ResponderFullDiskAccess,
+                MissingRequirement::Es,
+            ],
+        ),
     ]
 }
 
@@ -1280,6 +1418,7 @@ pub fn command_results() -> Vec<CommandResultCase> {
                     reason: "protected_process".into(),
                 }],
                 already: false,
+                respawned: None,
             },
         ),
         result(
@@ -1295,6 +1434,7 @@ pub fn command_results() -> Vec<CommandResultCase> {
             "restore_file",
             &RestoreFileOutput {
                 path: "/tmp/example".into(),
+                dropped_attributes: None,
             },
         ),
     ];
@@ -1308,6 +1448,7 @@ pub fn command_results() -> Vec<CommandResultCase> {
                 reason: "future_reason".into(),
             }],
             already: false,
+            respawned: None,
         },
     );
     failed.value.result = CommandResultKind::Failed {
@@ -1324,6 +1465,7 @@ pub fn command_results() -> Vec<CommandResultCase> {
         started_at: at,
         finished_at: at,
         duration_ms: 10,
+        left_running: None,
     };
     cases.push(result("run_script", &output));
     let mut timeout = result(
@@ -1332,13 +1474,41 @@ pub fn command_results() -> Vec<CommandResultCase> {
             exit_code: None,
             stdout: ScriptStream::new("started\n".into()).unwrap(),
             duration_ms: 60_000,
-            ..output
+            ..output.clone()
         },
     );
     timeout.value.result = CommandResultKind::Failed {
         reason: "timeout".into(),
     };
     cases.push(timeout);
+    cases.extend([
+        result(
+            "kill_process_respawned",
+            &KillProcessOutput {
+                killed: vec![KilledProcess {
+                    pid: 501,
+                    image_path: "/usr/local/bin/example-agent".into(),
+                }],
+                skipped: Vec::new(),
+                already: false,
+                respawned: Some(true),
+            },
+        ),
+        result(
+            "restore_file_dropped_attributes",
+            &RestoreFileOutput {
+                path: "/Users/kim/Downloads/example.dmg".into(),
+                dropped_attributes: Some(vec!["com.apple.macl".into(), "UF_COMPRESSED".into()]),
+            },
+        ),
+        result(
+            "run_script_left_running",
+            &RunScriptOutput {
+                left_running: Some(2),
+                ..output
+            },
+        ),
+    ]);
     cases
 }
 

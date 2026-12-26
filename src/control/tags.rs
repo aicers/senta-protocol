@@ -65,6 +65,7 @@ const MACOS_APPROVAL_MISSING: &str = "macos_approval_missing";
 const MACOS_EXTENSION_OUTDATED: &str = "macos_extension_outdated";
 
 const QUARANTINE_STAGING_LOST: &str = "quarantine_staging_lost";
+const QUARANTINE_RECOVERY_BLOCKED: &str = "quarantine_recovery_blocked";
 const ISOLATED: &str = "isolated";
 const RELEASED_LOCALLY: &str = "released_locally";
 const UNKNOWN: &str = "unknown";
@@ -72,6 +73,17 @@ const UNKNOWN: &str = "unknown";
 const APPROVED: &str = "approved";
 const REJECTED: &str = "rejected";
 const REVOKED: &str = "revoked";
+const PARTIAL: &str = "partial";
+
+const READY: &str = "ready";
+const LIMITED: &str = "limited";
+const BLOCKED: &str = "blocked";
+
+const CONTENT_FILTER: &str = "content_filter";
+const FILTER_OUTDATED: &str = "filter_outdated";
+const RESPONDER_FULL_DISK_ACCESS: &str = "responder_full_disk_access";
+const ES: &str = "es";
+const RESPONDER: &str = "responder";
 
 /// Why REview rejected an enrollment request.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -160,6 +172,74 @@ pub enum MacosApproval {
     /// Approved once and withdrawn since, tagged `revoked`.
     Revoked,
     /// A state this version of the crate does not know, by its tag.
+    Other(String),
+}
+
+/// The full disk access of the macOS engine, `senta-responder`, the program
+/// that carries out response commands.
+///
+/// macOS grants it apart from the full disk access of the Endpoint Security
+/// (ES) extension, which is a [`MacosApproval`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ResponderFullDiskAccess {
+    /// Never approved, tagged `pending`.
+    Pending,
+    /// Approved, tagged `approved`.
+    Approved,
+    /// Only some of the folders checked can be opened, tagged `partial`.
+    ///
+    /// Choosing only a few folders on macOS 27.3 has no effect on the
+    /// engine, so it is [`Pending`](Self::Pending) or
+    /// [`Revoked`](Self::Revoked), not this.
+    Partial,
+    /// Approved once and withdrawn since, tagged `revoked`.
+    Revoked,
+    /// A state this version of the crate does not know, by its tag.
+    Other(String),
+}
+
+/// Whether the endpoint can carry out a kind of command now, in a
+/// [`CommandAvailability`](super::CommandAvailability).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CommandReadiness {
+    /// All of it works, tagged `ready`.
+    Ready,
+    /// It works, but some of it cannot be done, tagged `limited`.
+    Limited,
+    /// It does not work now, tagged `blocked`.
+    Blocked,
+    /// A state this version of the crate does not know, by its tag.
+    Other(String),
+}
+
+/// Something a kind of command lacks on the endpoint, in a
+/// [`CommandAvailability`](super::CommandAvailability).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum MissingRequirement {
+    /// The content filter extension or its configuration is not approved,
+    /// or is turned off, tagged `content_filter`.
+    ContentFilter,
+    /// The content filter extension running is an old version that does not
+    /// know network isolation, tagged `filter_outdated`. Restarting the Mac
+    /// and logging in replaces it.
+    FilterOutdated,
+    /// The engine's full disk access is not
+    /// [`Approved`](ResponderFullDiskAccess::Approved), tagged
+    /// `responder_full_disk_access`.
+    ResponderFullDiskAccess,
+    /// Endpoint Security (ES) collection is not running, tagged `es`: the
+    /// `es_extension` or the `full_disk_access` of the ES extension, in
+    /// [`MacosCollectionStatus`](super::MacosCollectionStatus), is not
+    /// [`Approved`](MacosApproval::Approved).
+    Es,
+    /// The engine, `senta-responder`, cannot be reached, tagged
+    /// `responder`: the user turned it off in the background items, its
+    /// version differs, or it does not start.
+    Responder,
+    /// A requirement this version of the crate does not know, by its tag.
     Other(String),
 }
 
@@ -336,11 +416,26 @@ pub enum Problem {
         /// The staging directory inode.
         inode: u64,
     },
+    /// macOS keeps the endpoint from cleaning up after an interrupted file
+    /// quarantine or restoration, because the engine has no full disk
+    /// access, tagged `quarantine_recovery_blocked`.
+    ///
+    /// Status reports carry it until the cleanup is finished.
+    QuarantineRecoveryBlocked {
+        /// The original file path.
+        path: String,
+    },
     /// An approval senta needs on macOS is missing or was withdrawn, tagged
     /// `macos_approval_missing`.
+    ///
+    /// The engine's full disk access is optional, so its absence does not
+    /// raise this. It is reported in
+    /// [`MacosCollectionStatus::responder_full_disk_access`](super::MacosCollectionStatus::responder_full_disk_access)
+    /// alone.
     MacosApprovalMissing {
-        /// What is not approved: `es_extension`, `full_disk_access` or
-        /// `content_filter`; unknown names are preserved.
+        /// What is not approved: `es_extension`, `full_disk_access` (that of
+        /// the ES extension, not the engine's) or `content_filter`; unknown
+        /// names are preserved.
         target: String,
     },
     /// A macOS system extension runs a version that cannot talk to the
@@ -469,6 +564,27 @@ unit_tags!(MacosApproval, "a macOS approval tag, or a one-entry map from a tag",
     Pending => PENDING,
     Approved => APPROVED,
     Revoked => REVOKED,
+});
+
+unit_tags!(ResponderFullDiskAccess, "an engine full disk access tag, or a one-entry map from a tag", {
+    Pending => PENDING,
+    Approved => APPROVED,
+    Partial => PARTIAL,
+    Revoked => REVOKED,
+});
+
+unit_tags!(CommandReadiness, "a command readiness tag, or a one-entry map from a tag", {
+    Ready => READY,
+    Limited => LIMITED,
+    Blocked => BLOCKED,
+});
+
+unit_tags!(MissingRequirement, "a missing requirement tag, or a one-entry map from a tag", {
+    ContentFilter => CONTENT_FILTER,
+    FilterOutdated => FILTER_OUTDATED,
+    ResponderFullDiskAccess => RESPONDER_FULL_DISK_ACCESS,
+    Es => ES,
+    Responder => RESPONDER,
 });
 
 /// The field map `{"reason": ...}`, borrowed to encode and owned to decode.
@@ -663,6 +779,11 @@ struct StagingFields<P> {
     inode: u64,
 }
 
+#[derive(Serialize, Deserialize)]
+struct PathFields<P> {
+    path: P,
+}
+
 impl Serialize for Problem {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let tag = match self {
@@ -690,6 +811,15 @@ impl Serialize for Problem {
                         path: path.as_str(),
                         device: *device,
                         inode: *inode,
+                    },
+                );
+            }
+            Self::QuarantineRecoveryBlocked { path } => {
+                return serialize_entry(
+                    serializer,
+                    QUARANTINE_RECOVERY_BLOCKED,
+                    &PathFields {
+                        path: path.as_str(),
                     },
                 );
             }
@@ -762,6 +892,7 @@ impl Serialize for Problem {
 pub(crate) enum ProblemContent {
     VerdictPaused,
     QuarantineStagingLost,
+    QuarantineRecoveryBlocked,
     TamperRepaired,
     MacosApprovalMissing,
     MacosExtensionOutdated,
@@ -779,6 +910,9 @@ impl Tagged for Problem {
         Class::Unit(match tag {
             QUARANTINE_STAGING_LOST => {
                 return Class::Content(ProblemContent::QuarantineStagingLost);
+            }
+            QUARANTINE_RECOVERY_BLOCKED => {
+                return Class::Content(ProblemContent::QuarantineRecoveryBlocked);
             }
             TAMPER_REPAIRED => return Class::Content(ProblemContent::TamperRepaired),
             MACOS_APPROVAL_MISSING => {
@@ -822,6 +956,10 @@ impl Tagged for Problem {
                     device,
                     inode,
                 }
+            }
+            ProblemContent::QuarantineRecoveryBlocked => {
+                let PathFields { path } = map.next_value::<PathFields<String>>()?;
+                Self::QuarantineRecoveryBlocked { path }
             }
             ProblemContent::TamperRepaired => {
                 let TargetFields { target } = map.next_value::<TargetFields<String>>()?;

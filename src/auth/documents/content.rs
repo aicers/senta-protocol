@@ -1601,13 +1601,18 @@ pub struct ListProcessesArgs {
     pub include_command_line: bool,
 }
 
-/// A nonempty ProcessGuid byte value as unpadded base64url.
+/// A nonempty process key byte value as unpadded base64url.
+///
+/// It is a Sysmon ProcessGuid, or on macOS the 24 bytes that
+/// `senta_protocol::telemetry::macos::macos_process_key` makes: the boot
+/// session UUID (16 bytes), the pid (4 bytes) and the pidversion (4 bytes),
+/// both integers big-endian. Only that it is not empty is checked.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "Base64UrlBytes", into = "Base64UrlBytes")]
 pub struct CommandProcessKey(Base64UrlBytes);
 
 impl CommandProcessKey {
-    /// Returns the ProcessGuid bytes.
+    /// Returns the process key bytes.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         self.0.as_bytes()
@@ -1636,7 +1641,8 @@ impl From<CommandProcessKey> for Base64UrlBytes {
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "RawProcessTarget", into = "RawProcessTarget")]
 pub enum ProcessTarget {
-    /// A Sysmon ProcessGuid.
+    /// A process key: a Sysmon ProcessGuid, or the macOS value
+    /// [`CommandProcessKey`] describes.
     ProcessKey(CommandProcessKey),
     /// A process matched by all three identity fields.
     Pid {
