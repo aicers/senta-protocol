@@ -166,9 +166,24 @@ pub enum CommandResultKind {
         /// does not know. The codes are these.
         ///
         /// - Every kind (RFC 0033): `responder_unavailable`, `interrupted`,
-        ///   `superseded`, `timeout`, `internal`, `unsupported_os`. A macOS
-        ///   endpoint ends every command but `diagnose` with
-        ///   `unsupported_os`.
+        ///   `superseded`, `timeout`, `internal`, `unsupported_os`,
+        ///   `filter_unavailable`, `not_permitted`, `not_local`,
+        ///   `unsupported_volume`.
+        ///   - `unsupported_os` ends a command that the endpoint's operating
+        ///     system, or the version of senta it runs, cannot carry out.
+        ///     `collect_memory` on macOS always ends with it.
+        ///   - `filter_unavailable` (followed by `: <situation>`): the macOS
+        ///     content filter is not on, so `isolate` cannot be carried out.
+        ///     The situation is `pending`, `revoked`, `off` (approved but
+        ///     turned off) or `outdated` (an old version that does not know
+        ///     isolation).
+        ///   - `not_permitted`: a macOS approval is missing, or another
+        ///     protection of macOS prevented it.
+        ///   - `not_local`: the file's content is not on this Mac (iCloud
+        ///     and the like). It is not downloaded.
+        ///   - `unsupported_volume`: a file on this volume cannot be
+        ///     quarantined or restored safely (a volume that ignores
+        ///     ownership, a network volume and the like).
         /// - `isolate`: `firewall_error`, `no_entry_address`, `lost_control`.
         /// - `release_isolation`: `firewall_error`.
         /// - `kill_process`: `not_found`, `mismatch`, `protected_process`,

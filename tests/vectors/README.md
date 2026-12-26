@@ -611,7 +611,10 @@ its `quarantine_id` is lowercase hyphenated UUID text. These are already
 text in CBOR, so the view leaves them unchanged. Pinned ingress IPs and
 status-report `addresses` are IP text, including IPv6 in compressed form.
 Missing `response` or `rule_pack` means none; missing `addresses` means an
-empty list. Each is omitted when empty.
+empty list. Each is omitted when empty. `response.commands` differs: when
+missing, the endpoint does not know the field, and an empty list is
+written as one, `[]`, and means that it has no response command yet. The
+two must stay apart when a report is decoded and encoded again.
 
 In `output.rows[][]` only, `{"$bytes":"<standard base64>"}` denotes a
 CBOR byte string and `{"$float64":"<16 lowercase hex digits>"}` denotes
@@ -656,6 +659,26 @@ value in the form of a compact JWS; nothing verifies it.
   `es_extension`, `full_disk_access` and `content_filter`, and
   `macos_extension_outdated` for `es_extension` and `content_filter`, each
   also with a target the crate does not know.
+- `status_report:macos_commands`: `response.commands` with the `state`s
+  `ready`, `limited` and `blocked` and the `missing` values
+  `content_filter`, `filter_outdated`, `responder_full_disk_access`, `es`
+  and `responder`. An entry has `kind`, `state` and `missing`, all
+  required; `missing` is `[]` when nothing is. The entries are put together
+  to cover the values, not as one Mac would report them.
+- `status_report:macos_commands_empty`: `response.commands` as an empty
+  list, which is not the same as the missing key of the `response_*` cases.
+- `status_report:macos_commands_unknown_values`: a `kind`,
+  `future_command`, a `state`, `degraded`, and a `missing` value,
+  `future_requirement`, that the crate does not know, each to be kept.
+- `status_report:macos_responder_full_disk_access_pending`, `_approved`,
+  `_partial` and `_revoked`: the full disk access of the engine that
+  carries out response commands, in
+  `collection.macos.responder_full_disk_access`, with each value;
+  `_unknown` has `deferred`, which the crate does not know. The
+  `full_disk_access` beside it is the Endpoint Security extension's. The
+  engine's is optional, so none of them has a `macos_approval_missing`.
+- `status_report:quarantine_recovery_blocked`: the original file path of a
+  quarantine whose cleanup macOS prevents.
 - `enroll_request:with_smbios`: a Windows endpoint's request whose
   hardware has `smbios_uuid` and `smbios_serial`.
 - `enroll_request:without_smbios`: a Linux endpoint's request in VDI
@@ -711,8 +734,15 @@ value in the form of a compact JWS; nothing verifies it.
   `timeout`, no `exit_code` key and the output collected before timeout.
   Script output keys are `exit_code` (omitted when absent), `stdout`,
   `stderr`, `stdout_truncated`, `stderr_truncated`, `started_at`,
-  `finished_at`, `duration_ms`, in that order. Each stream is at most
-  458,752 UTF-8 bytes.
+  `finished_at`, `duration_ms`, `left_running` (omitted when absent), in
+  that order. Each stream is at most 458,752 UTF-8 bytes.
+- `command_result:kill_process_respawned`: a `kill_process` output with
+  `respawned` true, the only value a sender writes.
+- `command_result:restore_file_dropped_attributes`: a `restore_file` output
+  whose `dropped_attributes` names an extended attribute and a file flag.
+- `command_result:run_script_left_running`: a `run_script` output with
+  `left_running` 2. Zero is written too: a missing key means that the
+  endpoint does not report the number.
 
 The `isolate` output's `store_unpinned`, which tells whether the evidence
 store could not be pinned through isolation, is required.

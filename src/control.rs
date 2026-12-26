@@ -18,6 +18,10 @@
 //! support local verdict evaluation include [`RulePackStatus`] in their
 //! status reports and report paused kinds with [`Problem::VerdictPaused`].
 //!
+//! A macOS endpoint lists the response commands it can carry out now in
+//! [`ResponseStatus::commands`], each a [`CommandAvailability`], since they
+//! depend on what the user approved on that Mac.
+//!
 //! Signed documents travel as JWS strings, carried exactly as received:
 //! nothing here checks their compact form, header or signature. Taking a
 //! chain, processing documents and judging commands belong to the state
@@ -110,13 +114,14 @@ pub use self::output::{
     ShellSessionId, SkippedProcess, UploadEvidenceOutput, UploadedPart,
 };
 pub use self::status::{
-    ClockStatus, CollectionStatus, DocumentSlot, EndpointStatus, EntryStatus, InUseDocument,
-    MacosCollectionStatus, ResponseStatus, RulePackStatus, STATUS_REPORT_INTERVAL, StatusReport,
-    SysmonStatus, TransportStatus, should_send_status_report,
+    ClockStatus, CollectionStatus, CommandAvailability, DocumentSlot, EndpointStatus, EntryStatus,
+    InUseDocument, MacosCollectionStatus, ResponseStatus, RulePackStatus, STATUS_REPORT_INTERVAL,
+    StatusReport, SysmonStatus, TransportStatus, should_send_status_report,
 };
 pub use self::tags::{
-    AuditPolicyState, DocumentSlotState, DocumentTarget, EnrollOutcome, EnrollRejectReason,
-    IsolationState, KeyStorage, MacosApproval, PendingReason, Problem, SysmonState,
+    AuditPolicyState, CommandReadiness, DocumentSlotState, DocumentTarget, EnrollOutcome,
+    EnrollRejectReason, IsolationState, KeyStorage, MacosApproval, MissingRequirement,
+    PendingReason, Problem, ResponderFullDiskAccess, SysmonState,
 };
 pub use crate::evidence::{
     EvidenceFormat, MAX_COLLECT_FILE_BYTES, MAX_COLLECT_MEMORY_BYTES, MAX_COLLECT_TRIAGE_BYTES,
