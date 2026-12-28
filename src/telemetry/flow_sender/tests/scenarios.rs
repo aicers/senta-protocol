@@ -513,7 +513,10 @@ fn an_ack_raises_k_only_with_the_right_to_acknowledge_and_within_c() {
     h.collect_n(1, 1..=3);
     // No right yet: an ack past K disconnects and changes nothing.
     let store = h.stream.store().clone();
-    assert_eq!(h.ack(stream, 1), [SenderAction::Disconnect]);
+    assert_eq!(
+        h.ack_expecting_disconnect(stream, 1),
+        [SenderAction::Disconnect]
+    );
     assert_eq!(h.stream.store(), &store);
     assert_eq!(h.flow().acknowledged, 0);
     assert_eq!(h.stream.connection(), None);
@@ -522,7 +525,10 @@ fn an_ack_raises_k_only_with_the_right_to_acknowledge_and_within_c() {
     h.hello(E1, K1);
     h.resume(stream, 0, None);
     // C is 3: past it disconnects.
-    assert_eq!(h.ack(stream, 4), [SenderAction::Disconnect]);
+    assert_eq!(
+        h.ack_expecting_disconnect(stream, 4),
+        [SenderAction::Disconnect]
+    );
     assert_eq!(h.flow().acknowledged, 0);
 
     h.connect();
@@ -580,7 +586,10 @@ fn after_a_new_stream_on_the_same_connection_its_acks_wait_for_its_resume_info()
     assert!(h.stream.connection().is_some());
     // The new stream's, before its resume_info, disconnects.
     let store = h.stream.store().clone();
-    assert_eq!(h.ack(new, 1), [SenderAction::Disconnect]);
+    assert_eq!(
+        h.ack_expecting_disconnect(new, 1),
+        [SenderAction::Disconnect]
+    );
     assert_eq!(h.stream.store(), &store);
     assert_eq!(h.flow().acknowledged, 0);
 }
@@ -1123,7 +1132,9 @@ fn collected_records_moved_on_reset_make_room_for_returned_copies_before_the_lim
     let old = h.flow().stream;
     h.collect(record(2, 1));
     h.collect(record(1, 2));
+    h.stream.tick(h.wall, h.now).unwrap();
     h.ack(old, 2);
+    assert_eq!(h.flow().acknowledged, 2);
     h.close();
     h.collect(record(3, 10));
     h.collect(record(3, 11));
@@ -1195,7 +1206,9 @@ fn a_returned_copy_kept_by_the_collection_buffer_is_not_lost_on_reset() {
     let old = h.flow().stream;
     h.collect(record(2, 1));
     h.collect(record(1, 2));
+    h.stream.tick(h.wall, h.now).unwrap();
     h.ack(old, 2);
+    assert_eq!(h.flow().acknowledged, 2);
     h.close();
     h.collect(record(3, 11));
     h.connect();
@@ -1559,7 +1572,9 @@ fn closed_returns_copies_of_kinds_not_accepted_and_moves_them_when_the_list_wide
     let old = h.flow().stream;
     h.collect(record(2, 1));
     h.collect(record(1, 2));
+    h.stream.tick(h.wall, h.now).unwrap();
     h.ack(old, 2);
+    assert_eq!(h.flow().acknowledged, 2);
     h.close();
     h.connect();
     assert_eq!(open_of(&h.hello(E1, K1)), Some(old));
@@ -1671,7 +1686,9 @@ fn copies_returned_to_a_full_collection_buffer_on_closed_are_counted_unsupported
     let old = h.flow().stream;
     h.collect(record(2, 1));
     h.collect(record(1, 2));
+    h.stream.tick(h.wall, h.now).unwrap();
     h.ack(old, 2);
+    assert_eq!(h.flow().acknowledged, 2);
     h.close();
     h.collect(record(3, 10));
     h.collect(record(3, 11));
