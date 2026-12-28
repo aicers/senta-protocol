@@ -260,6 +260,22 @@ impl std::error::Error for SenderError {
 /// (retention, acknowledged copies, the node move); and then does the
 /// input's own work.
 ///
+/// # Batching
+///
+/// With no acknowledgement outstanding on the current connection, all
+/// sendable records leave immediately. Otherwise only batches for which
+/// the next record would exceed the byte limit are sent; a dropped
+/// sequence number also ends a batch. Reaching the window boundary alone
+/// does not fill a batch. Dropped ranges are announced as soon as the
+/// send cursor reaches them.
+///
+/// Partial batches wait until all outstanding sends (including dropped
+/// ranges) are acknowledged, a batch fills, or the caller invokes
+/// [`tick`](Self::tick). Each tick flushes everything the window permits,
+/// even while acknowledgements are outstanding. Call tick at least as
+/// often as the maximum acceptable batching delay; handling deadlines
+/// inside collect or receive does not flush partial batches.
+///
 /// # Connections
 ///
 /// [`connect`](Self::connect) names a new connection to the current
@@ -388,10 +404,18 @@ impl<S: SenderStore> SenderStream<S> {
         &mut self,
         rules: impl FnOnce(&mut Core, &mut Vec<SenderAction>) -> T,
     ) -> Result<(T, Vec<SenderAction>), SenderError> {
+        self.run_with_flush(false, rules)
+    }
+
+    fn run_with_flush<T>(
+        &mut self,
+        flush: bool,
+        rules: impl FnOnce(&mut Core, &mut Vec<SenderAction>) -> T,
+    ) -> Result<(T, Vec<SenderAction>), SenderError> {
         let snapshot = self.core.snapshot();
         let mut actions = Vec::new();
         let value = rules(&mut self.core, &mut actions);
-        self.core.pump(&mut actions);
+        self.core.pump(flush, &mut actions);
         let change = self.core.state.change(Core::snapshot_meta(&snapshot));
         if !change.is_empty()
             && let Err(error) = self.store.commit(&change)
@@ -610,8 +634,8 @@ impl<S: SenderStore> SenderStream<S> {
         .map(|((), actions)| actions)
     }
 
-    /// Handles the deadlines alone: retention, acknowledged copies, and
-    /// the node move.
+    /// Handles retention, acknowledged copies and the node move, then
+    /// flushes all records the send window permits.
     ///
     /// # Errors
     ///
@@ -621,7 +645,7 @@ impl<S: SenderStore> SenderStream<S> {
         wall: Timestamp,
         now: Duration,
     ) -> Result<Vec<SenderAction>, SenderError> {
-        self.run(|core, out| core.deadlines(wall, now, out))
+        self.run_with_flush(true, |core, out| core.deadlines(wall, now, out))
             .map(|((), actions)| actions)
     }
 

@@ -113,6 +113,7 @@ fn moved_records_are_numbered_from_one_without_gaps() {
     for n in 1..=20 {
         all.extend(sent(&h.collect(record(if n % 3 == 0 { 2 } else { 1 }, n))));
     }
+    all.extend(sent(&h.stream.tick(h.wall, h.now).unwrap()));
     assert_eq!(seqs(&all), (1..=20).collect::<Vec<_>>());
     for record in &all {
         assert_eq!(record.seq, record.n);
@@ -125,7 +126,7 @@ fn resent_records_are_the_same_bytes_and_hash() {
     let mut h = registered();
     h.establish(E1, K1);
     let stream = h.flow().stream;
-    let first = sent(&h.collect_n(1, 1..=3));
+    let first = sent(&h.collect_and_flush_n(1, 1..=3));
     h.close();
     h.connect();
     assert_eq!(open_of(&h.hello(E1, K1)), Some(stream));
@@ -182,7 +183,8 @@ fn a_record_past_256_kib_is_dropped_as_too_large() {
     assert_eq!(drops(&actions), [(2, 2, DropReason::TooLarge)]);
     assert_eq!(h.stream.status().dropped_ranges, 1);
     // The next record follows it.
-    assert_eq!(seqs(&sent(&h.collect(record(1, 3)))), [3]);
+    assert!(h.collect(record(1, 3)).is_empty());
+    assert_eq!(seqs(&sent(&h.stream.tick(h.wall, h.now).unwrap())), [3]);
     h.check_invariants();
 }
 
@@ -194,7 +196,7 @@ fn queue_overflow_deletes_acknowledged_copies_first() {
     h.stream.register(EP).unwrap();
     h.establish(E1, K1);
     let stream = h.flow().stream;
-    h.collect_n(1, 1..=3);
+    h.collect_and_flush_n(1, 1..=3);
     h.ack(stream, 2);
 
     h.collect(record(1, 4));
@@ -396,7 +398,8 @@ fn the_window_stops_new_records_at_10000_past_k() {
     assert_eq!(h.stream.core.state.ledger.len(), 10_000);
     h.check_invariants();
 
-    let records = sent(&h.ack(stream, 5));
+    assert!(h.ack(stream, 5).is_empty());
+    let records = sent(&h.stream.tick(h.wall, h.now).unwrap());
     assert_eq!(seqs(&records), [10_001, 10_002, 10_003, 10_004, 10_005]);
     h.check_invariants();
 }
@@ -588,7 +591,7 @@ fn decision_2_sends_the_rest_from_one_on_a_new_stream() {
     h.establish(E1, K12);
     let old = h.flow().stream;
     h.collect(record(2, 1));
-    h.collect_n(1, 2..=3);
+    h.collect_and_flush_n(1, 2..=3);
     h.close();
     h.connect();
     h.hello(E1, K1);
@@ -609,7 +612,7 @@ fn three_sent() -> (H, Uuid, Vec<Sent>) {
     let mut h = registered();
     h.establish(E1, K1);
     let stream = h.flow().stream;
-    let records = sent(&h.collect_n(1, 1..=3));
+    let records = sent(&h.collect_and_flush_n(1, 1..=3));
     h.close();
     h.connect();
     assert_eq!(open_of(&h.hello(E1, K1)), Some(stream));
@@ -701,7 +704,7 @@ fn step_4_finds_the_hash_of_a_sent_record_whose_body_expired() {
         h.stream.register(EP).unwrap();
         h.establish(E1, K1);
         let stream = h.flow().stream;
-        let records = sent(&h.collect_n(1, 1..=3));
+        let records = sent(&h.collect_and_flush_n(1, 1..=3));
         h.close();
         h.wall = wall(100);
         h.stream.tick(h.wall, h.now).unwrap();
@@ -878,7 +881,7 @@ fn step_5_passes_sent_numbers_whose_bodies_expired() {
     h.stream.register(EP).unwrap();
     h.establish(E1, K1);
     let stream = h.flow().stream;
-    h.collect_n(1, 1..=3);
+    h.collect_and_flush_n(1, 1..=3);
     h.close();
     h.wall = wall(100);
     h.stream.tick(h.wall, h.now).unwrap();
@@ -1003,6 +1006,7 @@ fn renumbering_keeps_the_order_and_changes_only_stream_and_seq() {
     for (n, kind) in [(1, 1), (2, 2), (3, 1), (4, 2), (5, 1)] {
         first.extend(sent(&h.collect(record(kind, n))));
     }
+    first.extend(sent(&h.stream.tick(h.wall, h.now).unwrap()));
     h.close();
     h.connect();
     h.hello(E1, K1);
@@ -1088,6 +1092,7 @@ fn copies_returned_to_a_full_collection_buffer_and_deleted_there_are_lost_on_res
     let old = h.flow().stream;
     h.collect(record(2, 1));
     h.collect(record(1, 2));
+    h.stream.tick(h.wall, h.now).unwrap();
     h.ack(old, 2);
     h.close();
     h.collect(record(3, 10));
@@ -1210,7 +1215,7 @@ fn a_renumbered_copy_dropped_by_the_queue_limit_is_reported_once() {
     h.stream.register(EP).unwrap();
     h.establish(E1, K1);
     let old = h.flow().stream;
-    h.collect_n(1, 1..=3);
+    h.collect_and_flush_n(1, 1..=3);
     h.ack(old, 3);
     h.close();
     // Restarted with room for two records: the copies stay until the
@@ -1244,7 +1249,7 @@ fn a_record_stored_then_expired_and_acknowledged_at_step_6_is_lost_without_a_cop
     h.stream.register(EP).unwrap();
     h.establish(E1, K1);
     let old = h.flow().stream;
-    let records = sent(&h.collect_n(1, 1..=3));
+    let records = sent(&h.collect_and_flush_n(1, 1..=3));
     h.close();
     h.wall = wall(100);
     h.stream.tick(h.wall, h.now).unwrap();
@@ -1517,6 +1522,7 @@ fn closed_renumbers_copies_unacknowledged_records_and_dropped_numbers_in_order()
     h.collect(record(1, 1));
     h.collect(record_of_len(1, 2, MAX_RECORD_LEN + 1, old, 2));
     h.collect(record(1, 3));
+    h.stream.tick(h.wall, h.now).unwrap();
     h.ack(old, 3);
     h.close();
     h.collect(record_of_len(1, 4, MAX_RECORD_LEN + 1, old, 4));
@@ -1584,6 +1590,7 @@ fn copies_resent_on_closed_keep_their_retention_from_the_reset() {
     h.collect(record(1, 1));
     h.collect(record(2, 2));
     h.wall = wall(90);
+    h.stream.tick(h.wall, h.now).unwrap();
     h.ack(old, 2);
     h.wall = wall(95);
     h.close();
@@ -1979,7 +1986,9 @@ fn records_left_without_sequence_state_are_renumbered_by_the_next_stream() {
     h.establish(E1, K12);
     let old = h.flow().stream;
     let first = sent(&h.collect(record(1, 1)));
+    h.ack(old, 1);
     let second = sent(&h.collect(record(2, 2)));
+    h.ack(old, 2);
     let third = sent(&h.collect(record(1, 3)));
     h.close();
     let leftovers: Vec<SenderRecovered> = [&first, &second, &third]
@@ -2360,4 +2369,149 @@ fn sender_opens_legacy_metadata_without_a_dropped_record_count() {
     let opened = SenderStream::open(store, h.stream.core.config, h.now).unwrap();
     assert_eq!(opened.dropped_records(), 0);
     assert_eq!(opened.status().dropped_ranges, 1);
+}
+
+fn batch_counts(actions: &[SenderAction]) -> Vec<usize> {
+    messages(actions)
+        .iter()
+        .filter_map(|m| match m {
+            TelemetryMessage::RecordBatch(b) => Some(b.records().len()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn outstanding_ack_coalesces_a_thousand_records() {
+    let mut h = registered();
+    h.establish(E1, K1);
+    let stream = h.flow().stream;
+    assert_eq!(batch_counts(&h.collect(record(1, 0))), [1]);
+    assert!(h.collect_n(1, 1..=1000).is_empty());
+    assert_eq!(h.stream.core.state.ledger.len(), 1);
+    let actions = h.ack(stream, 1);
+    assert_eq!(batch_counts(&actions), [1000]);
+    assert_eq!(seqs(&sent(&actions)), (2..=1001).collect::<Vec<_>>());
+    assert!(h.collect(record(1, 1001)).is_empty());
+    assert!(h.ack(stream, 500).is_empty());
+    assert_eq!(batch_counts(&h.ack(stream, 1001)), [1]);
+}
+
+#[test]
+fn tick_flushes_without_an_ack_but_collect_deadlines_do_not() {
+    let mut h = registered();
+    h.establish(E1, K1);
+    h.collect(record(1, 0));
+    h.advance(1);
+    assert!(h.collect_n(1, 1..=10).is_empty());
+    assert_eq!(batch_counts(&h.stream.tick(h.wall, h.now).unwrap()), [10]);
+}
+
+#[test]
+fn full_batches_leave_the_tail_until_tick() {
+    let mut h = registered();
+    h.establish(E1, K1);
+    h.collect(record(1, 0));
+    let mut actions = Vec::new();
+    for n in 1..=6 {
+        actions.extend(h.collect(record_padded(1, n, 250_000)));
+    }
+    assert_eq!(batch_counts(&actions), [4]);
+    assert_eq!(batch_counts(&h.stream.tick(h.wall, h.now).unwrap()), [2]);
+}
+
+#[test]
+fn a_drop_ends_a_waiting_batch_and_itself_waits_for_ack() {
+    let mut h = registered();
+    h.establish(E1, K1);
+    let stream = h.flow().stream;
+    h.collect(record(1, 0));
+    assert!(h.collect(record(1, 1)).is_empty());
+    let actions = h.collect(record_of_len(1, 2, MAX_RECORD_LEN + 1, stream, 3));
+    assert_eq!(kinds_sent(&actions), ["record_batch", "dropped_range"]);
+    assert_eq!(seqs(&sent(&actions)), [2]);
+    assert!(h.collect(record(1, 3)).is_empty());
+    assert!(h.ack(stream, 2).is_empty());
+    assert_eq!(seqs(&sent(&h.ack(stream, 3))), [4]);
+}
+
+#[test]
+fn failed_flush_keeps_waiting_records_for_the_next_call() {
+    let mut h = registered();
+    h.establish(E1, K1);
+    h.collect(record(1, 0));
+    h.collect_n(1, 1..=10);
+    h.stream.store_mut().fail_next_commits(1);
+    assert!(h.stream.tick(h.wall, h.now).is_err());
+    assert_eq!(h.flow().sent, 1);
+    assert_eq!(batch_counts(&h.stream.tick(h.wall, h.now).unwrap()), [10]);
+}
+
+#[test]
+fn small_window_openings_do_not_repeat_small_batches() {
+    let mut h = registered();
+    h.collect_n(1, 1..=5);
+    assert_eq!(batch_counts(&h.establish(E1, K1)), [5]);
+    let stream = h.flow().stream;
+    // Fill the initial window with five-record batches, as an older
+    // sender (or a caller ticking frequently) can do.
+    for first in (6..=10000).step_by(5) {
+        assert!(h.collect_n(1, first..=first + 4).is_empty());
+        assert_eq!(batch_counts(&h.stream.tick(h.wall, h.now).unwrap()), [5]);
+    }
+    assert_eq!(h.flow().sent, 10000);
+    assert!(h.collect_n(1, 10001..=30000).is_empty());
+    let mut a = 5;
+    while h.flow().sent < 30000 {
+        let before = h.flow().sent;
+        let actions = h.ack(stream, a);
+        assert!(batch_counts(&actions).iter().all(|n| *n > 5));
+        assert!(h.flow().sent - h.flow().acknowledged <= engine::WINDOW);
+        if h.flow().sent == before && a == before {
+            panic!("all acknowledgements must release the tail");
+        }
+        a = (a + 5).min(h.flow().sent);
+    }
+    h.check_invariants();
+}
+
+#[test]
+fn simulated_hundred_records_per_second_with_eighty_ms_acks() {
+    use std::collections::{BTreeMap, VecDeque};
+    let mut h = registered();
+    h.establish(E1, K1);
+    let stream = h.flow().stream;
+    let mut replies = VecDeque::new();
+    let mut counts = BTreeMap::<usize, usize>::new();
+    // 1,000 arrivals, 10 ms apart. At a shared timestamp ACKs arrive
+    // before collection. No tick is needed: every ACK arrives in 80 ms.
+    for ms in 0..=10100 {
+        h.now = Duration::from_millis(ms);
+        let mut actions = Vec::new();
+        while replies.front().is_some_and(|&(at, _)| at == ms) {
+            let (_, a) = replies.pop_front().unwrap();
+            actions.extend(h.ack(stream, a));
+        }
+        if ms < 10000 && ms % 10 == 0 {
+            actions.extend(h.collect(record(1, ms / 10)));
+        }
+        for message in messages(&actions) {
+            if let TelemetryMessage::RecordBatch(batch) = message {
+                *counts.entry(batch.records().len()).or_default() += 1;
+                let last = Record::from_bytes(batch.records().last().unwrap()).unwrap();
+                replies.push_back((ms + 80, last.header.seq));
+            }
+        }
+    }
+    eprintln!("80 ms ACK / 100 records/s: {counts:?}");
+    assert_eq!(h.flow().acknowledged, 1000);
+    assert_eq!(
+        counts
+            .iter()
+            .map(|(size, count)| size * count)
+            .sum::<usize>(),
+        1000
+    );
+    // On the old pump this histogram was {1: 1000}.
+    assert_eq!(counts.values().sum::<usize>(), 126);
 }

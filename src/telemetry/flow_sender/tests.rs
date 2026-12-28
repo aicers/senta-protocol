@@ -284,6 +284,16 @@ impl H {
         actions
     }
 
+    fn collect_and_flush_n(
+        &mut self,
+        kind: u16,
+        ns: std::ops::RangeInclusive<u64>,
+    ) -> Vec<SenderAction> {
+        let mut actions = self.collect_n(kind, ns);
+        actions.extend(self.stream.tick(self.wall, self.now).unwrap());
+        actions
+    }
+
     fn entries(&mut self, list: &[Uuid]) -> Vec<SenderAction> {
         self.stream
             .set_entries(list.to_vec(), self.wall, self.now)

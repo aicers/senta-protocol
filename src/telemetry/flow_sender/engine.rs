@@ -906,7 +906,7 @@ impl Core {
     // ----- Sending -----
 
     /// Sends what the current connection may send.
-    pub(super) fn pump(&mut self, out: &mut Vec<SenderAction>) {
+    pub(super) fn pump(&mut self, flush: bool, out: &mut Vec<SenderAction>) {
         let Some(flow) = self.state.meta.flow else {
             return;
         };
@@ -917,6 +917,7 @@ impl Core {
             return;
         };
         let state = &mut self.state;
+        let full_only = !flush && cap > state.meta.k;
         let mut cursor = conn.cursor;
         loop {
             let (m, limit) = (state.meta.m, state.meta.k.saturating_add(WINDOW));
@@ -936,25 +937,37 @@ impl Core {
                 state.announce(cursor, to);
                 to
             } else {
-                let mut records = Vec::new();
                 let mut total = 0;
                 let mut seq = cursor;
-                while seq <= m && seq <= limit {
+                let mut full = false;
+                while seq <= m {
                     let Some(queued) = state.queue.get(&seq) else {
+                        full = state.dropped_at(seq).is_some();
                         break;
                     };
                     if total + queued.bytes.len() > MAX_BATCH_LEN {
+                        full = true;
+                        break;
+                    }
+                    if seq > limit {
                         break;
                     }
                     total += queued.bytes.len();
-                    records.push(queued.bytes.clone());
-                    if state.ledger.get(&seq) != Some(&queued.hash) {
-                        state.ledger.insert(seq, queued.hash);
-                    }
                     seq += 1;
                 }
-                if records.is_empty() {
+                if seq == cursor || (full_only && !full) {
                     break;
+                }
+                let mut records = Vec::new();
+                for sent_seq in cursor..seq {
+                    let queued = state
+                        .queue
+                        .get(&sent_seq)
+                        .expect("the batch contains only consecutive queued records");
+                    records.push(queued.bytes.clone());
+                    if state.ledger.get(&sent_seq) != Some(&queued.hash) {
+                        state.ledger.insert(sent_seq, queued.hash);
+                    }
                 }
                 let batch = RecordBatch::new(flow.stream, records).expect(
                     "no queued record is longer than MAX_RECORD_LEN, and the batch was cut at \
