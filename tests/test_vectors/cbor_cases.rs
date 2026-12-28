@@ -82,6 +82,12 @@ pub const STATUS_REPORT: Schema = Schema {
         &["documents", "[]", "target", "endpoint"],
         &["documents", "[]", "target", "customer"],
         &["transport", "entries", "[]", "entry_id"],
+        &[
+            "problems",
+            "[]",
+            "quarantine_recovery_pending",
+            "command_id",
+        ],
     ],
     times: &[
         &["response", "isolation", "isolated", "since"],
@@ -853,6 +859,15 @@ pub fn status_reports() -> Vec<StatusReportCase> {
     reports.push(StatusReportCase {
         variant: "quarantine_staging_lost",
         description: "A missing quarantine staging directory.",
+        value,
+    });
+    let mut value = reports.first().unwrap().value.clone();
+    value.problems = vec![Problem::QuarantineRecoveryPending {
+        command_id: uuid(&fixtures::command_id(1)),
+    }];
+    reports.push(StatusReportCase {
+        variant: "quarantine_recovery_pending",
+        description: "A quarantine command whose recovery has not finished, by its command id.",
         value,
     });
     let mut value = reports.first().unwrap().value.clone();

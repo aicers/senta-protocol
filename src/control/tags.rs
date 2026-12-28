@@ -66,6 +66,7 @@ const MACOS_EXTENSION_OUTDATED: &str = "macos_extension_outdated";
 
 const QUARANTINE_STAGING_LOST: &str = "quarantine_staging_lost";
 const QUARANTINE_RECOVERY_BLOCKED: &str = "quarantine_recovery_blocked";
+const QUARANTINE_RECOVERY_PENDING: &str = "quarantine_recovery_pending";
 const ISOLATED: &str = "isolated";
 const RELEASED_LOCALLY: &str = "released_locally";
 const UNKNOWN: &str = "unknown";
@@ -424,6 +425,23 @@ pub enum Problem {
     QuarantineRecoveryBlocked {
         /// The original file path.
         path: String,
+    },
+    /// The recovery of a quarantine command whose result is already stored
+    /// has not finished, tagged `quarantine_recovery_pending`.
+    ///
+    /// The original file may not be back in its place yet. This does not
+    /// say that the file is lost.
+    ///
+    /// Each command has a problem of its own. Once its recovery finishes and
+    /// its record is deleted, status reports no longer carry it. The
+    /// endpoint decides when to raise it, and this crate does not check
+    /// that decision.
+    ///
+    /// It carries no path, file name or original error text. The target
+    /// file is found by looking up the command by its `command_id`.
+    QuarantineRecoveryPending {
+        /// The id of the quarantine command, as sixteen UUID bytes.
+        command_id: Uuid,
     },
     /// An approval senta needs on macOS is missing or was withdrawn, tagged
     /// `macos_approval_missing`.
@@ -784,6 +802,12 @@ struct PathFields<P> {
     path: P,
 }
 
+#[derive(Serialize, Deserialize)]
+struct CommandIdFields {
+    #[serde(with = "cbor::uuid")]
+    command_id: Uuid,
+}
+
 impl Serialize for Problem {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let tag = match self {
@@ -820,6 +844,15 @@ impl Serialize for Problem {
                     QUARANTINE_RECOVERY_BLOCKED,
                     &PathFields {
                         path: path.as_str(),
+                    },
+                );
+            }
+            Self::QuarantineRecoveryPending { command_id } => {
+                return serialize_entry(
+                    serializer,
+                    QUARANTINE_RECOVERY_PENDING,
+                    &CommandIdFields {
+                        command_id: *command_id,
                     },
                 );
             }
@@ -893,6 +926,7 @@ pub(crate) enum ProblemContent {
     VerdictPaused,
     QuarantineStagingLost,
     QuarantineRecoveryBlocked,
+    QuarantineRecoveryPending,
     TamperRepaired,
     MacosApprovalMissing,
     MacosExtensionOutdated,
@@ -913,6 +947,9 @@ impl Tagged for Problem {
             }
             QUARANTINE_RECOVERY_BLOCKED => {
                 return Class::Content(ProblemContent::QuarantineRecoveryBlocked);
+            }
+            QUARANTINE_RECOVERY_PENDING => {
+                return Class::Content(ProblemContent::QuarantineRecoveryPending);
             }
             TAMPER_REPAIRED => return Class::Content(ProblemContent::TamperRepaired),
             MACOS_APPROVAL_MISSING => {
@@ -960,6 +997,10 @@ impl Tagged for Problem {
             ProblemContent::QuarantineRecoveryBlocked => {
                 let PathFields { path } = map.next_value::<PathFields<String>>()?;
                 Self::QuarantineRecoveryBlocked { path }
+            }
+            ProblemContent::QuarantineRecoveryPending => {
+                let CommandIdFields { command_id } = map.next_value()?;
+                Self::QuarantineRecoveryPending { command_id }
             }
             ProblemContent::TamperRepaired => {
                 let TargetFields { target } = map.next_value::<TargetFields<String>>()?;

@@ -577,7 +577,8 @@ Any other byte string is standard base64 with padding, as `cbor` is.
 - `StatusReport`:
   - UUIDs: `documents[].target.group`, `documents[].target.endpoint`,
     `documents[].target.customer`, `transport.entries[].entry_id`,
-    `response.isolation.isolated.command_id`.
+    `response.isolation.isolated.command_id`,
+    `problems[].quarantine_recovery_pending.command_id`.
   - Times: `transport.entries[].last_success_at`,
     `clock.offset.measured_at`, `problems[].maintenance_mode.until`,
     `response.isolation.isolated.since`,
@@ -709,6 +710,8 @@ value in the form of a compact JWS; nothing verifies it.
   The `none` case has `applied: false` and `last_error`.
 - `status_report:quarantine_staging_lost`: the original file path and
   staging directory device/inode.
+- `status_report:quarantine_recovery_pending`: the id of a quarantine
+  command whose recovery has not finished, with no path or error text.
 - `command_result:isolate`, `release_isolation`, `list_processes`,
   `kill_process`, `quarantine_file` and `restore_file`: a `done` result
   with the corresponding output type, including process-key bytes.
