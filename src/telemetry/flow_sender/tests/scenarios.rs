@@ -2448,6 +2448,74 @@ fn failed_flush_keeps_waiting_records_for_the_next_call() {
 }
 
 #[test]
+fn receive_deadlines_do_not_flush_a_waiting_batch() {
+    let mut h = registered();
+    h.establish(E1, K1);
+    let stream = h.flow().stream;
+    h.collect(record(1, 0));
+    h.collect_n(1, 1..=10);
+    h.advance(1);
+    assert!(h.ack(stream, 0).is_empty());
+    assert_eq!(h.flow().sent, 1);
+    assert_eq!(batch_counts(&h.ack(stream, 1)), [10]);
+}
+
+#[test]
+fn failed_ack_flush_restores_the_ack_and_waiting_batch() {
+    check_atomic(
+        || {
+            let mut h = registered();
+            h.establish(E1, K1);
+            h.collect(record(1, 0));
+            assert!(h.collect_n(1, 1..=10).is_empty());
+            h
+        },
+        |h| {
+            let stream = h.flow().stream;
+            let id = h.fresh_id();
+            h.stream.receive(
+                h.conn.unwrap(),
+                &TelemetryMessage::Ack(Ack { stream, a: 1 }),
+                id,
+                h.wall,
+                h.now,
+            )
+        },
+    );
+}
+
+#[test]
+fn an_exact_byte_limit_waits_until_the_next_record_would_exceed_it() {
+    let mut h = registered();
+    h.establish(E1, K1);
+    let stream = h.flow().stream;
+    h.collect(record(1, 0));
+    let count = MAX_BATCH_LEN / MAX_RECORD_LEN;
+    assert_eq!(count * MAX_RECORD_LEN, MAX_BATCH_LEN);
+    for n in 1..=u64::try_from(count).unwrap() {
+        assert!(
+            h.collect(record_of_len(1, n, MAX_RECORD_LEN, stream, n + 1))
+                .is_empty()
+        );
+    }
+    let actions = h.collect(record(1, 99));
+    assert_eq!(batch_counts(&actions), [count]);
+    let batch = messages(&actions)
+        .into_iter()
+        .find_map(|message| match message {
+            TelemetryMessage::RecordBatch(batch) => Some(batch),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(
+        batch.records().iter().map(Vec::len).sum::<usize>(),
+        MAX_BATCH_LEN
+    );
+    assert_eq!(batch_counts(&h.stream.tick(h.wall, h.now).unwrap()), [1]);
+    h.check_invariants();
+}
+
+#[test]
 fn small_window_openings_do_not_repeat_small_batches() {
     let mut h = registered();
     h.collect_n(1, 1..=5);
