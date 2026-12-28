@@ -329,7 +329,28 @@ impl H {
     }
 
     fn ack(&mut self, stream: Uuid, a: u64) -> Vec<SenderAction> {
-        self.recv(TelemetryMessage::Ack(Ack { stream, a }))
+        let connection = self.stream.connection().expect("the ack has a connection");
+        let actions = self.recv(TelemetryMessage::Ack(Ack { stream, a }));
+        assert!(
+            !actions.contains(&SenderAction::Disconnect),
+            "ack {a} was rejected; use ack_expecting_disconnect for an intentional refusal"
+        );
+        assert_eq!(
+            self.stream.connection(),
+            Some(connection),
+            "ack {a} ended its connection"
+        );
+        actions
+    }
+
+    fn ack_expecting_disconnect(&mut self, stream: Uuid, a: u64) -> Vec<SenderAction> {
+        let actions = self.recv(TelemetryMessage::Ack(Ack { stream, a }));
+        assert!(
+            actions.contains(&SenderAction::Disconnect),
+            "ack {a} was expected to be refused"
+        );
+        assert_eq!(self.stream.connection(), None);
+        actions
     }
 
     fn close(&mut self) -> Vec<SenderAction> {
