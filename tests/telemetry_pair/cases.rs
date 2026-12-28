@@ -209,6 +209,7 @@ fn a_lost_ack_then_an_expired_body_acknowledged_at_step_6_is_lost_on_reset() {
     run(
         &mut w,
         &[
+            Tick,
             ToEntry(5),
             LoseReply,
             LoseReply,

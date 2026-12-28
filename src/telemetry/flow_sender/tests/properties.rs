@@ -195,6 +195,41 @@ impl Run {
                 self.h.advance(secs);
                 let actions = self.h.stream.tick(self.h.wall, self.h.now).unwrap();
                 self.take(&actions);
+                if let Some(conn) = self.h.stream.core.conn.as_ref()
+                    && conn.authority.is_some()
+                {
+                    let meta = &self.h.stream.core.state.meta;
+                    let end = meta.m.min(meta.k.saturating_add(engine::WINDOW));
+                    assert!(conn.cursor > end);
+                    let stream = meta.flow.unwrap().stream;
+                    let stored = self
+                        .entries
+                        .streams
+                        .get(&stream)
+                        .copied()
+                        .unwrap_or_default();
+                    let mut in_transit = BTreeSet::new();
+                    for message in &self.outbox {
+                        match message {
+                            TelemetryMessage::RecordBatch(batch) if batch.stream() == stream => {
+                                for bytes in batch.records() {
+                                    in_transit
+                                        .insert(Record::from_bytes(bytes).unwrap().header.seq);
+                                }
+                            }
+                            TelemetryMessage::DroppedRange(range) if range.stream == stream => {
+                                in_transit.extend(range.from..=range.to);
+                            }
+                            _ => {}
+                        }
+                    }
+                    for seq in meta.k + 1..=end {
+                        assert!(
+                            seq <= stored.a || in_transit.contains(&seq),
+                            "tick left sequence {seq} unsent and unannounced"
+                        );
+                    }
+                }
             }
             87..=90 => {
                 self.snapshots.push(self.h.stream.store().clone());
