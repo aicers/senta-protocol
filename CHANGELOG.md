@@ -4,6 +4,13 @@ This file documents recent notable changes to this project. The format of this
 file is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.1](https://github.com/aicers/senta-protocol/compare/0.11.0...0.11.1) - 2026-12-28
+
+### Other
+
+- *(telemetry)* restore acknowledged-copy coverage ([#143](https://github.com/aicers/senta-protocol/pull/143))
+- *(telemetry)* batch records while awaiting acknowledgements ([#140](https://github.com/aicers/senta-protocol/pull/140))
+
 ## [0.11.0](https://github.com/aicers/senta-protocol/compare/0.10.0...0.11.0) - 2026-12-26
 
 ### Added
