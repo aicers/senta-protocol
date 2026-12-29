@@ -821,6 +821,65 @@
       "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4Ghd3F1YXJhbnRpbmVfc3RhZ2luZ19sb3N0o2RwYXRobC90bXAvZXhhbXBsZWZkZXZpY2UYKmVpbm9kZRkwOQ=="
     },
     {
+      "name": "status_report:quarantine_recovery_pending",
+      "description": "A quarantine command whose recovery has not finished, by its command id.",
+      "type": "status_report",
+      "value": {
+        "endpoint": {
+          "senta_version": "1.0.0",
+          "os": {
+            "family": "linux",
+            "version": "6.8.0-45-generic"
+          },
+          "key_storage": "file",
+          "keyset": {
+            "recovery_epoch": 1,
+            "keyset_version": 2
+          },
+          "recovery_key_version": 1
+        },
+        "documents": [
+          {
+            "typ": "senta-addresses",
+            "state": "current",
+            "untrusted": false
+          }
+        ],
+        "collection": {
+          "collection_mode": "essential",
+          "sysmon": {
+            "state": "none"
+          },
+          "audit_policy": "off"
+        },
+        "transport": {
+          "entries": [
+            {
+              "entry_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+            }
+          ],
+          "buffered_records": 0,
+          "buffered_bytes": 0,
+          "dropped_ranges": 0,
+          "unsupported_dropped": 0
+        },
+        "clock": {
+          "exceeds_tolerance": false
+        },
+        "hardware": {
+          "machine_id_hash": "obEm8+SdW189hC+vcV/af3ADwMRzEcumoF5ypxsZ/uM="
+        },
+        "problems": [
+          {
+            "quarantine_recovery_pending": {
+              "command_id": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01"
+            }
+          }
+        ]
+      },
+      "cbor": "p2hlbmRwb2ludKVtc2VudGFfdmVyc2lvbmUxLjAuMGJvc6JmZmFtaWx5ZWxpbnV4Z3ZlcnNpb25wNi44LjAtNDUtZ2VuZXJpY2trZXlfc3RvcmFnZWRmaWxlZmtleXNldKJucmVjb3ZlcnlfZXBvY2gBbmtleXNldF92ZXJzaW9uAnRyZWNvdmVyeV9rZXlfdmVyc2lvbgFpZG9jdW1lbnRzgaNjdHlwb3NlbnRhLWFkZHJlc3Nlc2VzdGF0ZWdjdXJyZW50aXVudHJ1c3RlZPRqY29sbGVjdGlvbqNvY29sbGVjdGlvbl9tb2RlaWVzc2VudGlhbGZzeXNtb26hZXN0YXRlZG5vbmVsYXVkaXRfcG9saWN5Y29mZml0cmFuc3BvcnSlZ2VudHJpZXOBoWhlbnRyeV9pZFCg7ryZnAtO+Ltta7m9OAoRcGJ1ZmZlcmVkX3JlY29yZHMAbmJ1ZmZlcmVkX2J5dGVzAG5kcm9wcGVkX3JhbmdlcwBzdW5zdXBwb3J0ZWRfZHJvcHBlZABlY2xvY2uhcWV4Y2VlZHNfdG9sZXJhbmNl9GhoYXJkd2FyZaFvbWFjaGluZV9pZF9oYXNoWCChsSbz5J1bXz2EL69xX9p/cAPAxHMRy6agXnKnGxn+42hwcm9ibGVtc4GheBtxdWFyYW50aW5lX3JlY292ZXJ5X3BlbmRpbmehamNvbW1hbmRfaWRQwO68mZwLTvi7bWu5vTgKAQ=="
+    },
+    {
       "name": "status_report:rule_pack",
       "description": "Rule-pack state and cumulative verdict counters with a paused kind.",
       "type": "status_report",

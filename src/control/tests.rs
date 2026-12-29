@@ -1712,6 +1712,7 @@ fn tag_rules_hold_for_every_enum() {
             "tamper_repaired",
             "maintenance_mode",
             "quarantine_recovery_blocked",
+            "quarantine_recovery_pending",
             "macos_approval_missing",
             "macos_extension_outdated",
         ],
@@ -1773,6 +1774,12 @@ fn collection_depth_problem_fields_are_required_and_typed() {
             Problem::QuarantineRecoveryBlocked {
                 path: "/Users/kim/Library/Mail/example".into(),
             },
+        ),
+        (
+            "quarantine_recovery_pending",
+            "command_id",
+            uuid_value(id(21)),
+            Problem::QuarantineRecoveryPending { command_id: id(21) },
         ),
         (
             "maintenance_mode",
@@ -2976,6 +2983,100 @@ fn quarantine_recovery_blocked_round_trips_with_its_path() {
             map(vec![("path", text(path))]),
         )]),
     )]);
+}
+
+/// The CBOR of a `quarantine_recovery_pending` problem under `tag`.
+fn recovery_pending(tag: &str, command_id: Value) -> Value {
+    map(vec![(tag, map(vec![("command_id", command_id)]))])
+}
+
+#[test]
+fn quarantine_recovery_pending_round_trips_with_its_command_id() {
+    let problem = Problem::QuarantineRecoveryPending { command_id: id(21) };
+    let encoded = recovery_pending("quarantine_recovery_pending", uuid_value(id(21)));
+    assert_shapes(vec![(problem.clone(), encoded.clone())]);
+
+    let mut report = empty_report();
+    report.problems = vec![
+        problem,
+        Problem::QuarantineRecoveryPending { command_id: id(22) },
+    ];
+    let mut body = typed_round_trip(&report, getter!(StatusReport));
+    assert_eq!(*at(&mut body, &["problems", "0"]), encoded);
+}
+
+#[test]
+fn quarantine_recovery_pending_refuses_a_command_id_that_is_not_a_uuid() {
+    for command_id in [
+        Value::Bytes(vec![]),
+        Value::Bytes(vec![0; 15]),
+        Value::Bytes(vec![0; 17]),
+        text("00000000-0000-0000-0000-000000000015"),
+        Value::from(21),
+    ] {
+        let problem = recovery_pending("quarantine_recovery_pending", command_id.clone());
+        assert_eq!(
+            decode::<Problem>(&problem).unwrap_err(),
+            DecodeErrorKind::Invalid,
+            "{command_id:?}"
+        );
+        let mut body = body_of(&empty_report().into());
+        set_key(&mut body, "problems", Value::Array(vec![problem]));
+        assert_eq!(
+            body_error("status_report", &body),
+            DecodeErrorKind::Invalid,
+            "{command_id:?}"
+        );
+    }
+}
+
+#[test]
+fn a_reader_without_quarantine_recovery_pending_keeps_its_tag_alone() {
+    // An enum that has no such tag reads it as a version of `Problem`
+    // without it does: both decode through the same visitor.
+    let tag = "quarantine_recovery_pending";
+    assert_eq!(
+        decode::<DocumentSlotState>(&recovery_pending(tag, uuid_value(id(21)))).unwrap(),
+        DocumentSlotState::Other(tag.to_owned())
+    );
+
+    // A problem of the same shape under a tag `Problem` does not know
+    // leaves the rest of the report readable.
+    let mut expected = empty_report();
+    expected.problems = vec![
+        Problem::Other("from_a_newer_version".to_owned()),
+        Problem::KeysetGap,
+    ];
+    let mut body = body_of(&expected.clone().into());
+    *at(&mut body, &["problems", "0"]) =
+        recovery_pending("from_a_newer_version", uuid_value(id(21)));
+    let ControlMessage::StatusReport(report) = decode_body("status_report", &body).unwrap() else {
+        panic!("expected a status_report");
+    };
+    assert_eq!(report, expected);
+}
+
+#[test]
+fn quarantine_recovery_pending_sends_at_once_when_it_appears_changes_or_clears() {
+    let with =
+        |command_ids: &[u8]| {
+            let mut report = full_report();
+            report.problems.extend(command_ids.iter().map(|&n| {
+                Problem::QuarantineRecoveryPending {
+                    command_id: Uuid::from_bytes([n; 16]),
+                }
+            }));
+            report
+        };
+    let sent_at = Duration::from_secs(1_000);
+    let due = |sent: &StatusReport, current: &StatusReport| {
+        should_send_status_report(Some((sent_at, sent)), sent_at, current)
+    };
+    assert!(due(&with(&[]), &with(&[1])));
+    assert!(due(&with(&[1]), &with(&[1, 2])));
+    assert!(due(&with(&[1]), &with(&[2])));
+    assert!(due(&with(&[1]), &with(&[])));
+    assert!(!due(&with(&[1]), &with(&[1])));
 }
 
 #[test]

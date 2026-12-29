@@ -381,6 +381,7 @@ fn problem_variant(problem: &Problem) -> &'static str {
     match problem {
         Problem::QuarantineStagingLost { .. } => "quarantine_staging_lost",
         Problem::QuarantineRecoveryBlocked { .. } => "quarantine_recovery_blocked",
+        Problem::QuarantineRecoveryPending { .. } => "quarantine_recovery_pending",
         Problem::SignatureRejected { .. } => "signature_rejected",
         Problem::UnknownKid { .. } => "unknown_kid",
         Problem::KeysetGap => "keyset_gap",
@@ -415,6 +416,7 @@ fn cbor_cases_cover_every_problem_and_every_entry_state() {
         BTreeSet::from([
             "quarantine_staging_lost",
             "quarantine_recovery_blocked",
+            "quarantine_recovery_pending",
             "signature_rejected",
             "unknown_kid",
             "keyset_gap",
